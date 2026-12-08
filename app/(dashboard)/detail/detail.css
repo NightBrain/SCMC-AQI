@@ -5,46 +5,16 @@
            ========================================================== */
         :root {
             --font-main: var(--font-prompt), 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
-            --theme-color: #10b981;
-            color-scheme: dark;
-            --bg-page: #060b11;
-            --bg-card: rgba(16, 25, 38, 0.88);
-            --bg-card-sub: rgba(255, 255, 255, 0.04);
-            --border-card: rgba(255, 255, 255, 0.08);
-            --border-card-hover: rgba(255, 255, 255, 0.18);
-            --text-1: #ffffff;
-            --text-2: #a3b1c6;
-            --text-3: #64748b;
-            --glass-1: rgba(255, 255, 255, 0.08);
-            --glass-2: rgba(255, 255, 255, 0.12);
-            --glass-hover: rgba(255, 255, 255, 0.1);
-            --pill-bg: rgba(255, 255, 255, 0.05);
-            --tabs-bg: rgba(0, 0, 0, 0.35);
-            --pin-bg: #ffffff;
-            --pin-border: #000000;
-            --shadow: rgba(0, 0, 0, 0.55);
-            --num-shadow: rgba(0, 0, 0, 0.6);
-            --bg-glow: var(--theme-color);
-            --bg-glow-2: rgba(56, 189, 248, 0.08);
-            --bg-mid: #0c1624;
-            --bg-edge: #060b11;
-            --theme-text: var(--theme-color);
-            --chart-grid: rgba(255, 255, 255, 0.08);
-            --chart-text: #94a3b8;
-            --chart-dot: #060b11;
-            --radius: 2rem;
-            --radius-sm: 1.9rem;
-            --gap: 0.9rem;
-        }
-
-        /* ---------- ธีมสว่าง ---------- */
-        html[data-theme="light"] {
+            --theme-color: #00CCFF;
+            --theme-on: #1a1a1a;
             color-scheme: light;
             --bg-page: #eaf0f6;
             --bg-card: rgba(255, 255, 255, 0.9);
             --bg-card-sub: rgba(15, 23, 42, 0.04);
             --border-card: rgba(15, 23, 42, 0.1);
             --border-card-hover: rgba(15, 23, 42, 0.24);
+            /* มินิมอล: การ์ดแยกจากพื้นด้วยเงาบาง ๆ แทนเส้นขอบ */
+            --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0.5rem 1.4rem -0.6rem rgba(15, 23, 42, 0.12);
             --text-1: #0f172a;
             --text-2: #475569;
             --text-3: #64748b;
@@ -61,10 +31,13 @@
             --bg-glow-2: rgba(56, 189, 248, 0.16);
             --bg-mid: #f8fafc;
             --bg-edge: #e3ebf3;
-            --theme-text: var(--theme-text-light, #059669);
+            --theme-text: var(--theme-text-light, #0099CC);
             --chart-grid: rgba(15, 23, 42, 0.1);
             --chart-text: #64748b;
             --chart-dot: #ffffff;
+            --radius: 2rem;
+            --radius-sm: 1.9rem;
+            --gap: 0.9rem;
         }
 
         html {
@@ -107,76 +80,94 @@
             gap: 1.3rem;
         }
 
-        /* ---------- Header (ข้อมูลรอง: เล็กสุดของหน้า) ---------- */
+        /* ---------- Header (ข้อมูลรอง: เล็กสุดของหน้า) ----------
+           ซ้าย: โลโก้ + ชื่อ / สถานี  ขวา: ป้ายสถานะ (สด · อัปเดตล่าสุด) + ปุ่ม */
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-shrink: 0;
             gap: 1rem;
-            border-bottom: 1px solid var(--border-card);
-            padding-bottom: 0.8rem;
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 0.7rem;
+            gap: 0.8rem;
             min-width: 0;
         }
 
+        /* โลโก้ SCMC (วงกลมสีม่วง) */
         .brand-badge {
-            background: var(--theme-color);
-            /* ผสมขาวให้ป้ายสว่างกว่าแสงพื้นหลัง (เบราว์เซอร์ที่ไม่รองรับ color-mix ใช้บรรทัดบน) */
-            background: color-mix(in srgb, var(--theme-color) 68%, #fff);
-            color: #04210f;
-            font-weight: 800;
-            font-size: calc((1.1rem) / var(--tz, 1));
-            padding: 0.2rem 0.6rem;
-            border-radius: 999px;
-            transition: background 0.8s;
-            box-shadow: 0 0 14px var(--theme-color);
-            white-space: nowrap;
+            flex-shrink: 0;
+            width: 2.8rem;
+            height: 2.8rem;
+            border-radius: 50%;
+            box-shadow: 0 0.3rem 0.8rem rgba(104, 106, 168, 0.3);
         }
 
         .brand-title {
-            font-size: calc((1.65rem) / var(--tz, 1));
-            font-weight: 700;
-            letter-spacing: -0.01em;
             display: flex;
-            align-items: baseline;
-            flex-wrap: wrap;
-            column-gap: 0.5rem;
+            flex-direction: column;
+            gap: 0.1rem;
+            font-size: calc((1.45rem) / var(--tz, 1));
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
+            min-width: 0;
         }
 
         .brand-sub {
-            font-size: calc((1.05rem) / var(--tz, 1));
-            color: var(--text-1);
-            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: calc((0.85rem) / var(--tz, 1));
+            font-weight: 500;
+            letter-spacing: 0;
+            color: var(--text-3);
             white-space: nowrap;
-            padding: 0.1rem 0.8rem;
-            border-radius: 999px;
-            background: var(--glass-1);
-            border: 1px solid var(--border-card-hover);
         }
 
         .header-meta {
             display: flex;
             align-items: center;
-            gap: 0.9rem;
-            font-size: calc((1.05rem) / var(--tz, 1));
+            gap: 0.6rem;
+            font-size: calc((0.92rem) / var(--tz, 1));
             color: var(--text-2);
             flex-shrink: 0;
             white-space: nowrap;
         }
 
+        /* ป้ายสถานะ: จุดสด · เวลาอัปเดตล่าสุด รวมเป็นชิ้นเดียว */
+        .live-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            height: 2.4rem;
+            padding: 0 1rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.75);
+            border: 1px solid var(--border-card);
+        }
+
+        .live-chip b {
+            font-weight: 700;
+            color: var(--theme-text);
+        }
+
+        .meta-sep {
+            width: 1px;
+            height: 1em;
+            background: var(--border-card-hover);
+        }
+
         .live-dot {
-            width: 0.6rem;
-            height: 0.6rem;
+            width: 0.55rem;
+            height: 0.55rem;
             border-radius: 50%;
             background: var(--theme-color);
             display: inline-block;
-            box-shadow: 0 0 10px var(--theme-color);
+            box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--theme-color) 22%, transparent);
             animation: pulse-dot 2s infinite ease-in-out;
         }
 
@@ -186,26 +177,32 @@
         }
 
         .btn-refresh {
-            background: var(--bg-card-sub);
+            height: 2.4rem;
+            padding: 0 1rem;
+            background: rgba(255, 255, 255, 0.75);
             border: 1px solid var(--border-card);
             color: var(--text-1);
-            padding: 0.35rem 0.8rem;
             border-radius: 999px;
-            font-size: calc((1rem) / var(--tz, 1));
-            cursor: pointer;
+            font: inherit;
+            font-size: calc((0.92rem) / var(--tz, 1));
             font-weight: 600;
+            cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 0.4rem;
-            transition: all 0.2s;
+            gap: 0.45rem;
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
         }
+
+        .btn-refresh i { color: var(--text-3); transition: color 0.2s; }
 
         a.btn-refresh { text-decoration: none; }
 
         .btn-refresh:hover {
-            background: var(--glass-hover);
-            border-color: var(--border-card-hover);
+            background: #fff;
+            border-color: color-mix(in srgb, var(--theme-color) 45%, transparent);
         }
+
+        .btn-refresh:hover i { color: var(--theme-text); }
 
         /* ---------- Main: 2 คอลัมน์ ---------- */
         .main-layout {
@@ -215,11 +212,16 @@
             gap: 2rem;
             min-height: 0;
             overflow: hidden;
+            /* เผื่อพื้นที่ให้เงาการ์ด (เลือก/โฮเวอร์) ไม่ถูกตัดเป็นเหลี่ยมที่ขอบ: padding + margin ติดลบ ขนาดเลย์เอาต์เท่าเดิม */
+            padding: var(--shadow-room);
+            margin: calc(-1 * var(--shadow-room));
         }
+
+        .main-layout, .right-layout { --shadow-room: 1.2rem; }
 
         .glass-panel {
             background: var(--bg-card);
-            border: 1px solid var(--border-card);
+            border: 1px solid transparent;
             border-radius: 2.8rem;
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
@@ -233,13 +235,14 @@
 
         /* ---------- LEFT: Hero (สำคัญที่สุด) ---------- */
         .hero-panel {
-            padding: 2.3rem 2.6rem 2.1rem;
-            gap: 1.2rem;
+            padding: 1.9rem 2rem 1.8rem;
+            gap: 1rem;
             justify-content: space-between;
             container-type: size;
         }
 
         .hero-panel::before {
+            display: none;
             content: '';
             position: absolute;
             top: 0;
@@ -265,35 +268,67 @@
             font-weight: 600;
         }
 
-        .hero-status-pill {
-            font-size: calc((1.9rem) / var(--tz, 1));
-            font-weight: 700;
-            line-height: 1.2;
-            color: var(--theme-text);
-            background: var(--pill-bg);
-            padding: 0.3rem 1.1rem;
-            border-radius: 50px;
-            border: 1px solid var(--glass-2);
-            box-shadow: 0 0 16px var(--shadow);
+        /* หมายเหตุใต้กล่องตัวเลข: AQI เป็นค่าเฉลี่ยย้อนหลัง 24 ชม. (คำนวณ ณ 07:00 น.) ไม่ใช่ค่ารายชั่วโมง */
+        .hero-note {
+            align-self: center; /* อยู่ใต้กล่องตัวเลข กึ่งกลาง เป็นคำอธิบายของตัวเลข */
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin: -0.45rem 0 -0.2rem;
+            color: var(--text-3); /* ข้อความรองสีเทา ไม่แย่งความสนใจจากตัวเลข */
+            font-size: calc((0.8rem) / var(--tz, 1));
+            font-weight: 500;
+            line-height: 1.3;
         }
 
-        /* หน้ายิ้มอยู่เหนือเลข AQI คนละบรรทัด และใช้ขนาดเดียวกัน (--aqi-size)
-           หน้ายิ้มสูงเท่าตัวเลข (ตัวเลขฟอนต์ Prompt 900 สูง 0.714 ของขนาดฟอนต์)
-           ขนาดคำนวณจากทั้งความกว้างและความสูงที่ว่างจริงของการ์ด */
+        /* ป้ายระดับคุณภาพ: อยู่ใต้ตัวเลข AQI บนพื้นที่สีของระดับ */
+        .hero-status-pill {
+            margin-top: calc(var(--aqi-size) * 0.26);
+            font-size: calc((max(1.25rem, min(2.4rem, calc(var(--aqi-size) * 0.24)))) / var(--tz, 1));
+            font-weight: 700;
+            line-height: 1.2;
+            /* พื้นสีทางการของระดับ AQI สีเดียว ตัวหนังสือสีตามเกณฑ์ (เข้มบนสีอ่อน ขาวบนแดง) */
+            color: var(--theme-on);
+            background: var(--theme-color);
+            padding: 0.3em 1.15em;
+            border-radius: 999px;
+            border: none;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08), 0 0.3rem 0.8rem rgba(15, 23, 42, 0.1);
+            transition: background 0.8s;
+            white-space: nowrap;
+        }
+
+        /* กล่องสีของระดับ: เป็น container ของตัวเอง ให้หน้ายิ้ม ตัวเลข และป้ายระดับ
+           ย่อขยายตามขนาดจริงของกล่องนี้ (cqw/cqh = ความกว้าง/สูงด้านในกล่อง) จึงเต็มกล่องพอดีทุกจอ */
         .hero-center {
-            --aqi-size: max(6rem, min(22rem, var(--aqi-w, 44cqw), calc((100cqh - 24rem) / 1.65)));
+            container-type: size;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            gap: calc(var(--aqi-size) * 0.06);
+            justify-content: space-evenly; /* ที่ว่างที่เหลือแบ่งเท่าๆ กัน บน/กลาง/ล่าง */
             flex: 1;
             min-height: 0;
+            padding: 1.1rem 1rem;
+            border-radius: 1.4rem;
+            background: #fff; /* พื้นขาวล้วน ไม่ผสมสีระดับ (ไม่ทำพาสเทล) */
+            transition: background 0.8s;
         }
 
+        /* --aqi-size = ขนาดตัวเลข: จำกัดด้วยความกว้าง (--num-em = ความกว้างเลขคู่หน่วย em ตั้งจาก JS)
+           และความสูง (หน้ายิ้ม ~1.15 + ตัวเลข/คำบรรยาย/ป้าย ~2 เท่าของตัวเลข) */
+        .hero-center > * {
+            --aqi-size: max(3rem, min(17rem, calc(96cqw / var(--num-em, 4.6)), calc(100cqh / 3.15)));
+        }
+
+        /* หน้ายิ้มใหญ่: ขยายเต็มความสูงที่เหลือในกล่อง (1–2.6 เท่าของตัวเลข และไม่เกิน 64% ของความกว้างกล่อง)
+           SVG วาดวงกลมกึ่งกลางกล่องตามด้านที่สั้นกว่า จึงคงเป็นวงกลมเสมอ */
         .hero-mascot-box {
-            width: calc(var(--aqi-size) * 0.72);
-            height: calc(var(--aqi-size) * 0.72);
+            width: 100%;
+            flex: 1 1 0;
+            min-height: calc(var(--aqi-size) * 1);
+            max-height: min(calc(var(--aqi-size) * 2.6), 64cqw);
+            margin-bottom: calc(var(--aqi-size) * 0.18);
+            filter: drop-shadow(0 0.35rem 0.7rem rgba(15, 23, 42, 0.16));
             flex-shrink: 0;
             animation: mascot-float 3.5s ease-in-out infinite;
         }
@@ -307,7 +342,49 @@
             display: flex;
             flex-direction: column;
             align-items: center;
+            align-self: stretch;
             min-width: 0;
+        }
+
+        /* เลข AQI | PM2.5 เฉลี่ย วางคู่กัน ขนาดเท่ากัน คั่นด้วยเส้นบาง */
+        .hero-nums {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* 2 ช่องกว้างเท่ากัน เส้นคั่นอยู่กึ่งกลางใต้หน้ายิ้มพอดี */
+            align-items: center;
+            justify-items: center;
+            width: 100%;
+            column-gap: calc(var(--aqi-size) * 0.2);
+        }
+
+        .hero-num {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: calc(var(--aqi-size) * 0.17);
+        }
+
+        .hero-num-sep {
+            align-self: stretch;
+            width: 2px;
+            margin: calc(var(--aqi-size) * 0.05) 0;
+            border-radius: 2px;
+            background: rgba(15, 23, 42, 0.1);
+        }
+
+        .hero-num-cap {
+            font-size: calc((max(0.8rem, min(1.25rem, calc(var(--aqi-size) * 0.14)))) / var(--tz, 1));
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--text-2);
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+        }
+
+        .hero-num-cap small {
+            font-size: 0.78em;
+            font-weight: 600;
+            letter-spacing: 0;
+            color: var(--text-3);
         }
 
         .hero-aqi-num {
@@ -328,129 +405,345 @@
             margin-top: 0.5rem;
         }
 
-        /* 3 คำแนะนำ: ข้อมูลที่คนทั่วไปอยากรู้ที่สุดรองจาก AQI */
+        /* 3 คำแนะนำ: แถบเดียวแบ่ง 3 ช่องด้วยเส้นบาง
+           บรรทัดบน = ไอคอนเทา + หัวข้อ, บรรทัดล่าง = คำแนะนำตัวหนา */
         .hero-actions {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            border-radius: 1.1rem;
+            background: #fff;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            transition: background 0.8s, border-color 0.8s;
         }
 
         .act-item {
             display: flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: space-between;
-            gap: 0.6rem;
-            background: var(--bg-card-sub);
-            border: 1px solid var(--border-card);
-            padding: 0.7rem 1.7rem;
-            border-radius: var(--radius-sm);
-            transition: transform 0.2s, border-color 0.2s;
+            justify-content: center;
+            gap: 0.3rem;
+            min-width: 0;
+            padding: 0.8rem 0.5rem;
+            text-align: center;
         }
 
-        .act-item:hover {
-            border-color: var(--border-card-hover);
-            transform: translateX(4px);
-        }
+        .act-item + .act-item { border-left: 1px solid rgba(15, 23, 42, 0.08); }
 
         .act-left {
             display: flex;
             align-items: center;
-            gap: 0.6rem;
-            font-size: calc((1.15rem) / var(--tz, 1));
-            color: var(--text-2);
-            font-weight: 500;
-            min-width: 0;
+            justify-content: center;
+            gap: 0.35rem;
+            max-width: 100%;
+            color: var(--text-3);
         }
 
         .act-icon-wrap {
-            width: 2.7rem;
-            height: 2.7rem;
-            border-radius: 1.2rem;
-            background: var(--glass-1);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: calc((1.3rem) / var(--tz, 1));
-            color: #38bdf8;
             flex-shrink: 0;
+            font-size: calc((min(0.8rem, 3.5cqw)) / var(--tz, 1));
+            color: var(--theme-text);
+        }
+
+        .act-icon-wrap i { animation: none; }
+
+        .act-left > span {
+            min-width: 0;
+            font-size: calc((min(0.8rem, 3.5cqw)) / var(--tz, 1));
+            font-weight: 500;
+            line-height: 1.25;
         }
 
         .act-right {
-            font-size: calc((1.45rem) / var(--tz, 1));
+            max-width: 100%;
+            font-size: calc((min(1.05rem, 4.4cqw)) / var(--tz, 1));
             font-weight: 700;
-            color: var(--text-1);
+            line-height: 1.25;
+            color: var(--theme-text);
+        }
+
+        /* ปุ่ม i ข้างหัวการ์ด AQI: เปิดกล่องอธิบายเกณฑ์ AQI ของประเทศไทย */
+        .info-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.5em;
+            height: 1.5em;
+            margin-left: 0.3em;
+            padding: 0;
+            vertical-align: middle;
+            border-radius: 50%;
+            border: 1.5px solid var(--text-3);
+            background: transparent;
+            color: var(--text-2);
+            font-family: Georgia, 'Times New Roman', serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 0.95em;
+            line-height: 1;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+
+        .info-btn:hover,
+        .info-btn[aria-expanded="true"] {
+            background: var(--text-1);
+            border-color: var(--text-1);
+            color: #fff;
+        }
+
+
+        /* ปุ่ม i มุมขวาบนของการ์ดแต่ละค่า: วางในระยะขอบการ์ด ไม่เบียดเนื้อหา */
+        .stat-card, .weather-card { position: relative; }
+
+        .card-info {
+            position: absolute;
+            top: 0.55rem;
+            right: 0.55rem;
+            z-index: 2;
+            margin: 0;
+            width: 1.3rem;
+            height: 1.3rem;
+            border: none;
+            background: transparent;
+            color: var(--text-3);
+            font-size: calc((0.72rem) / var(--tz, 1));
+            opacity: 0.6;
+        }
+
+        .card-info:hover, .card-info[aria-expanded="true"],
+        .is-selected .card-info {
+            opacity: 1;
+            background: color-mix(in srgb, var(--cx) 14%, #fff);
+            color: var(--cx);
+        }
+
+        .card-info:hover { background: var(--cx); color: #fff; }
+
+        .trend-tools { display: inline-flex; align-items: center; gap: 0.45rem; }
+        .trend-tools .info-btn { margin: 0; font-size: calc((0.85rem) / var(--tz, 1)); }
+
+        /* popup คำอธิบายการ์ด: หัวสีของค่านั้น + ค่าล่าสุด / รายการคำอธิบาย / แถบเกณฑ์ */
+        .info-modal .aqi-modal-box { width: min(38rem, 100%); }
+        .info-modal .aqi-modal-head::after { background: var(--mc); }
+
+        .info-modal .aqi-modal-head {
+            align-items: center;
+            gap: 0.85rem;
+            padding: 1.3rem 1.3rem 1.2rem 1.4rem;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--mc) 13%, #fff), #fff 70%);
+        }
+
+        .info-modal .aqi-modal-icon {
+            width: 3.1rem;
+            height: 3.1rem;
+            border-radius: 1rem;
+            background: var(--mc);
+            color: #fff;
+            font-size: calc((1.35rem) / var(--tz, 1));
+            box-shadow: 0 0.4rem 1rem color-mix(in srgb, var(--mc) 35%, transparent);
+        }
+
+        .info-modal .aqi-modal-title h2 { font-size: calc((1.45rem) / var(--tz, 1)); }
+        .info-modal .aqi-modal-close { align-self: flex-start; background: rgba(255, 255, 255, 0.8); }
+
+        .info-hero-now {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            flex-shrink: 0;
+            line-height: 1.1;
             text-align: right;
         }
 
-        /* Spectrum Bar */
-        .scale-box {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-            flex-shrink: 0;
+        .info-hero-now:empty { display: none; }
+        .info-hero-label { font-size: calc((0.75rem) / var(--tz, 1)); font-weight: 600; color: var(--text-3); }
+
+        .info-hero-val {
+            font-size: calc((1.9rem) / var(--tz, 1));
+            font-weight: 800;
+            color: var(--mc);
+            white-space: nowrap;
         }
 
-        .scale-bar {
-            height: 0.8rem;
-            border-radius: 999px;
-            display: flex;
-            gap: 4px;
-            position: relative;
-            background: var(--glass-1);
-        }
-
-        .scale-seg {
-            flex: 1;
-            height: 100%;
-            border-radius: 999px;
-        }
-
-        .scale-pin {
-            position: absolute;
-            top: -0.25rem;
-            width: 0.8rem;
-            height: calc(100% + 0.5rem);
-            background: var(--pin-bg);
-            border-radius: 999px;
-            transform: translateX(-50%);
-            box-shadow: 0 0 12px var(--shadow);
-            border: 2px solid var(--pin-border);
-            transition: left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .scale-labels {
-            display: flex;
-            gap: 4px;
+        .info-hero-val small {
+            margin-left: 0.25em;
+            font-size: 0.45em;
+            font-weight: 600;
             color: var(--text-2);
-            font-size: calc((0.88rem) / var(--tz, 1));
-            font-weight: 500;
-            line-height: 1.3;
-            margin-top: 0.35rem;
         }
 
-        .scale-labels span {
-            flex: 1;
-            min-width: 0;
-            text-align: center;
-        }
-
-        .scale-labels b {
-            display: block;
+        .info-hero-status {
+            margin-top: 0.25rem;
+            padding: 0.15rem 0.65rem;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--mc) 15%, #fff);
             color: var(--text-1);
-            font-size: 1.05em;
+            font-size: calc((0.8rem) / var(--tz, 1));
             font-weight: 700;
             white-space: nowrap;
-            margin-bottom: 2px;
+        }
+
+        .info-modal .aqi-modal-body { padding: 1.2rem 1.4rem 1.3rem; background: #fff; }
+
+        .info-facts {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+        }
+
+        .info-facts li { display: flex; align-items: flex-start; gap: 0.8rem; }
+
+        .info-fact-icon {
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            width: 2.2rem;
+            height: 2.2rem;
+            border-radius: 0.75rem;
+            background: color-mix(in srgb, var(--mc) 12%, #fff);
+            color: var(--mc);
+            font-size: calc((0.95rem) / var(--tz, 1));
+        }
+
+        .info-facts b {
+            display: block;
+            font-size: calc((0.82rem) / var(--tz, 1));
+            font-weight: 700;
+            color: var(--text-3);
+            letter-spacing: 0.02em;
+        }
+
+        .info-facts p {
+            margin: 0.1rem 0 0;
+            font-size: calc((0.98rem) / var(--tz, 1));
+            line-height: 1.55;
+            color: var(--text-1);
+        }
+
+        .info-scale {
+            margin-top: 1.2rem;
+            padding: 0.9rem 1rem 0.85rem;
+            border-radius: 1rem;
+            background: #f8fafc;
+            border: 1px solid var(--border-card);
+        }
+
+        .info-scale-title {
+            margin-bottom: 1.5rem;
+            font-size: calc((0.82rem) / var(--tz, 1));
+            font-weight: 700;
+            color: var(--text-3);
+        }
+
+        .info-scale-bar {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+            gap: 0.25rem;
+        }
+
+        .info-scale-bar li {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 0;
+            text-align: center;
+            opacity: 0.6;
+        }
+
+        .info-scale-bar li.is-now { opacity: 1; }
+
+        .info-scale-seg {
+            align-self: stretch;
+            height: 0.5rem;
+            margin-bottom: 0.45rem;
+            background: var(--lc);
+        }
+
+        .info-scale-bar li:first-child .info-scale-seg { border-radius: 999px 0 0 999px; }
+        .info-scale-bar li:last-child .info-scale-seg { border-radius: 0 999px 999px 0; }
+        .info-scale-bar li.is-now .info-scale-seg { height: 0.75rem; margin-top: -0.125rem; margin-bottom: 0.32rem; border-radius: 999px; }
+
+        .info-scale-bar b {
+            font-size: calc((0.82rem) / var(--tz, 1));
+            font-weight: 700;
+            line-height: 1.25;
+            color: var(--text-1);
+        }
+
+        .info-scale-bar small {
+            margin-top: 0.1rem;
+            font-size: calc((0.72rem) / var(--tz, 1));
+            color: var(--text-2);
+            white-space: nowrap;
+        }
+
+        /* ป้าย "ตอนนี้" ลอยเหนือช่องที่ตรงกับค่าปัจจุบัน */
+        .info-scale-now {
+            position: absolute;
+            bottom: calc(100% + 0.3rem);
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.1rem 0.5rem;
+            border-radius: 999px;
+            background: var(--text-1);
+            color: #fff;
+            font-size: calc((0.68rem) / var(--tz, 1));
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .info-scale-now::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -0.25rem;
+            border: 0.25rem solid transparent;
+            border-top-color: var(--text-1);
+        }
+
+        .info-note {
+            display: flex;
+            gap: 0.4rem;
+            margin: 0.9rem 0 0;
+            font-size: calc((0.78rem) / var(--tz, 1));
+            line-height: 1.5;
+            color: var(--text-3);
+        }
+
+        .info-note i { margin-top: 0.2em; }
+
+        /* จอเตี้ย (มือถือเล็ก): บีบระยะให้ทุกระดับพอดีโดยไม่ต้องเลื่อน */
+        @media (max-height: 700px) {
+            .info-modal .aqi-modal-head { padding: 0.9rem 1rem 0.8rem 1.1rem; }
+            .info-modal .aqi-modal-icon { width: 2.5rem; height: 2.5rem; }
+            .info-modal .aqi-modal-body { padding: 0.8rem 1rem 0.9rem; }
+            .info-hero-val { font-size: calc((1.55rem) / var(--tz, 1)); }
+            .info-facts { gap: 0.55rem; }
+            .info-fact-icon { width: 1.8rem; height: 1.8rem; }
+            .info-facts p { font-size: calc((0.86rem) / var(--tz, 1)); line-height: 1.42; }
+            .info-scale { margin-top: 0.75rem; padding: 0.6rem 0.7rem; }
+            .info-scale-title { margin-bottom: 1.25rem; }
+            .info-note { margin-top: 0.55rem; font-size: calc((0.72rem) / var(--tz, 1)); line-height: 1.4; }
         }
 
         /* ---------- RIGHT ---------- */
         .right-layout {
             display: flex;
             flex-direction: column;
-            gap: 1rem;
+            gap: 1.3rem;
             min-height: 0;
             min-width: 0;
             overflow: hidden;
+            padding: var(--shadow-room);
+            margin: calc(-1 * var(--shadow-room));
         }
 
         .section-label {
@@ -462,15 +755,28 @@
             display: flex;
             align-items: center;
             gap: 0.4rem;
+            /* ป้าย "ค่ารายชั่วโมง" อยู่ขวาบรรทัดเดียวกันเสมอ ถ้าที่ไม่พอให้ชื่อหัวข้อตัดบรรทัดแทน */
+            flex-wrap: nowrap;
         }
 
-        /* 70% เนื้อหา (มลพิษ + สภาพอากาศ) / 30% กราฟ */
-        .right-top {
-            flex: 0 0 calc(70% - 0.5rem); /* 70% พอดี หักส่วนของช่องว่างระหว่างบล็อกแล้ว */
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 1.7rem;
+        /* ป้ายบอกว่าค่าในหมวดเป็นค่าเฉลี่ยรายชั่วโมง */
+        /* ชื่อภาษาอังกฤษไม่ถูกตัดกลางคำ: จอแคบให้ลงบรรทัดใหม่ทั้งก้อน */
+        .section-en { white-space: nowrap; }
+
+        .section-note {
+            font-size: calc((0.8rem) / var(--tz, 1));
+            font-weight: 600;
+            letter-spacing: 0;
+            color: var(--text-2);
+            background: var(--pill-bg);
+            border: 1px solid var(--border-card);
+            padding: 0.05rem 0.6rem;
+            border-radius: 999px;
+            white-space: nowrap;
+            /* ป้ายชิดขวาสุดของหัวข้อ ตรงกับขอบการ์ดด้านล่าง (เหมือนป้ายหน่วยของกราฟ 24 ชม.) */
+            margin-left: auto;
+            flex-shrink: 0;
+            align-self: center;
         }
 
         .section-wrap {
@@ -480,8 +786,9 @@
             min-height: 0;
         }
 
-        .right-top > .section-wrap:nth-child(1) { flex: 7 1 0; }
-        .right-top > .section-wrap:nth-child(2) { flex: 4 1 0; }
+        /* คอลัมน์ขวาเรียง มลพิษ / กราฟ 24 ชม. (กลาง) / สภาพอากาศ สัดส่วนความสูงราว 45 : 30 : 25 */
+        .right-layout > .section-wrap:first-child { flex: 5.8 1 0; }
+        .right-layout > .section-wrap:last-child { flex: 5.8 1 0; }
 
         /* 5 มลพิษ */
         .pollutants-grid {
@@ -494,29 +801,28 @@
         }
 
         .stat-card, .weather-card { --cx: var(--c, #fff); }
-        html[data-theme="light"] .stat-badge { --bc-text: var(--bcl, #475569); }
-        html[data-theme="light"] .act-icon-wrap { filter: brightness(0.78) saturate(1.2); }
-        html[data-theme="light"] .stat-card,
-        html[data-theme="light"] .weather-card { --cx: var(--c, #0f172a); }
+        .stat-card,
+        .weather-card { --cx: var(--c, #0f172a); }
         /* ธีมสว่าง: สีตัวเลขเข้มและสดกว่าธีมมืด เพื่อให้อ่านชัดบนพื้นขาว */
-        html[data-theme="light"] .stat-card:nth-child(1) { --cx: #0b8fe0; }
-        html[data-theme="light"] .stat-card:nth-child(2) { --cx: #e58200; }
-        html[data-theme="light"] .stat-card:nth-child(3) { --cx: #db2777; }
-        html[data-theme="light"] .stat-card:nth-child(4) { --cx: #9333ea; }
-        html[data-theme="light"] .stat-card:nth-child(5) { --cx: #4fa80a; }
-        html[data-theme="light"] .weather-card:nth-child(1) { --cx: #ea580c; }
-        html[data-theme="light"] .weather-card:nth-child(2) { --cx: #0aa0c8; }
-        html[data-theme="light"] .weather-card:nth-child(3) { --cx: #0aa874; }
-        html[data-theme="light"] .weather-card:nth-child(4) { --cx: #8450f2; }
+        .stat-card:nth-child(1) { --cx: #0b8fe0; }
+        .stat-card:nth-child(2) { --cx: #e58200; }
+        .stat-card:nth-child(3) { --cx: #db2777; }
+        .stat-card:nth-child(4) { --cx: #9333ea; }
+        .stat-card:nth-child(5) { --cx: #4fa80a; }
+        .weather-card:nth-child(1) { --cx: #ea580c; }
+        .weather-card:nth-child(2) { --cx: #0aa0c8; }
+        .weather-card:nth-child(3) { --cx: #0aa874; }
+        .weather-card:nth-child(4) { --cx: #8450f2; }
 
         .stat-card {
             background: var(--bg-card);
-            border: 1px solid var(--border-card);
+            border: 1px solid transparent;
+            box-shadow: var(--card-shadow);
             border-radius: var(--radius-sm);
-            padding: 1.3rem 1.5rem 1.4rem;
+            padding: 1rem 1rem 0.85rem 1.1rem;
             display: flex;
             flex-direction: column;
-            gap: 0.55rem;
+            gap: 0.35rem;
             overflow: hidden;
             min-width: 0;
             container-type: size;
@@ -528,10 +834,57 @@
             transform: translateY(-2px);
         }
 
+        /* กดการ์ดเพื่อดูกราฟ 24 ชม. ของค่านั้น: การ์ดที่เลือกมีขอบสีของค่า */
+        .stat-card, .weather-card {
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .stat-card.is-selected, .weather-card.is-selected,
+        .stat-card.is-selected:hover, .weather-card.is-selected:hover {
+            border-color: var(--cx);
+            box-shadow: 0 0 0 1px var(--cx), 0 0.4rem 1.2rem color-mix(in srgb, var(--cx) 22%, transparent);
+        }
+
+        .stat-card:focus-visible, .weather-card:focus-visible {
+            outline: 2px solid var(--cx);
+            outline-offset: 2px;
+        }
+
         .stat-top {
             display: flex;
             align-items: center;
             min-width: 0;
+        }
+
+        /* ชื่อไทยบรรทัดเดียวท้ายการ์ด (คั่นด้วยเส้นบาง): ยื่นเข้าไปในระยะขอบขวาได้ และไม่เล็กกว่า ~10px
+           ถ้าการ์ดแคบจนไม่พอจริง ๆ จะตัดบรรทัดได้เฉพาะระหว่างคำ (<span>) */
+        .stat-name-th {
+            display: block;
+            min-width: 0;
+            margin: 0 -0.8rem;
+            padding-top: 0.45rem;
+            text-align: center;
+            font-size: calc((max(0.66rem, min(1rem, calc((100cqw + 1.6rem - 1.7rem) / 10.6)))) / var(--tz, 1));
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-2);
+        }
+
+        .stat-name-th span { display: inline-block; white-space: nowrap; }
+
+        /* การ์ดมลพิษ: ทุกอย่างอยู่กึ่งกลาง ปุ่ม i ต่อท้ายชื่อไทย */
+        .stat-card .stat-top { justify-content: center; }
+        .stat-card .stat-name-box { width: auto; }
+        .stat-card .stat-val-group { align-items: center; }
+        .stat-name-th .card-info {
+            position: static;
+            display: inline-flex;
+            vertical-align: middle;
+            margin: -0.15em 0 0 0.35em;
+            width: 1.25rem;
+            height: 1.25rem;
+            font-size: calc((0.7rem) / var(--tz, 1));
         }
 
         .stat-name-box {
@@ -555,8 +908,11 @@
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            background: color-mix(in srgb, var(--c, #fff) 16%, transparent);
-            border-color: color-mix(in srgb, var(--c, #fff) 38%, transparent);
+            /* มินิมอล: ไม่มีวงกลมพื้นสี เหลือไอคอนสีอย่างเดียว */
+            width: auto;
+            height: auto;
+            background: none;
+            border: none;
         }
 
         .stat-name-text {
@@ -580,6 +936,12 @@
             font-size: calc((min(1.1rem, 12.5cqw)) / var(--tz, 1));
             font-weight: 600;
             color: var(--text-2);
+            /* ชื่อสารภาษาไทยยาว: แบ่งเป็นท่อน <span> (เช่น ไนโตรเจน / ไดออกไซด์) ขึ้นบรรทัดใหม่ได้เฉพาะระหว่างท่อน */
+            line-height: 1.2;
+        }
+
+        .stat-name-text small span {
+            display: inline-block;
             white-space: nowrap;
         }
 
@@ -601,7 +963,7 @@
 
         .stat-val {
             font-size: calc((2.6rem) / var(--tz, 1));
-            font-size: calc((max(1.8rem, min(5.2rem, calc(100cqw / var(--w, 2.4)), calc((100cqh - 9.4rem - min(3.6rem, 34cqw)) / 1.05)))) / var(--tz, 1));
+            font-size: calc((max(1.5rem, min(4.2rem, calc(80cqw / var(--w, 2.4)), calc((100cqh - min(1.6rem, 17cqw) * 1.25 - min(1.15rem, 13cqw) * 1.2 - 3.2rem) / 1.3)))) / var(--tz, 1));
             font-weight: 700;
             line-height: 1.05;
             color: var(--cx);
@@ -613,60 +975,9 @@
             color: var(--text-2);
         }
 
-        .stat-status-row {
-            display: flex;
-            align-items: center;
-            min-width: 0;
-        }
 
-        .stat-badge {
-            --bc-text: var(--bc, var(--text-2));
-            color: var(--bc-text);
-            font-size: calc((0.95rem) / var(--tz, 1));
-            font-size: calc((min(1.15rem, 13cqw)) / var(--tz, 1));
-            font-weight: 700;
-            padding: 0.15rem 0.75rem;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
 
-        .stat-desc {
-            font-size: calc((0.9rem) / var(--tz, 1));
-            font-size: calc((min(1.15rem, 12cqw)) / var(--tz, 1));
-            color: var(--text-2);
-            white-space: normal;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-width: 0;
-            line-height: 1.3;
-        }
 
-        .stat-status-row {
-            flex-wrap: wrap;
-            gap: 0.3rem 0.5rem;
-        }
-
-        .stat-status-row .stat-desc {
-            flex: 1 0 100%;
-        }
-
-        .stat-badge {
-            flex-shrink: 0;
-        }
-
-        .stat-meter {
-            height: 8px;
-            background: var(--glass-1);
-            border-radius: 999px;
-            margin-top: 0.3rem;
-            overflow: hidden;
-        }
-
-        .stat-fill {
-            height: 100%;
-            border-radius: 999px;
-            transition: width 0.8s;
-        }
 
         /* 4 สภาพอากาศ */
         .weather-grid {
@@ -680,19 +991,22 @@
 
         .weather-card {
             background: var(--bg-card);
-            border: 1px solid var(--border-card);
+            border: 1px solid transparent;
+            box-shadow: var(--card-shadow);
             border-radius: var(--radius-sm);
-            padding: 1.25rem 1.6rem;
+            padding: 1.25rem 1rem;
             display: grid;
             align-items: center;
             gap: 0.8rem;
             transition: border-color 0.2s;
             overflow: hidden;
             min-width: 0;
-            grid-template-columns: auto minmax(0, 1fr);
+            /* ทุกอย่างอยู่กึ่งกลาง: ไอคอน+ชื่อ / ค่า / เส้นคั่น + คำบรรยาย + ปุ่ม i */
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, auto) minmax(0, 1fr);
             grid-template-rows: auto minmax(0, 1fr) auto;
-            grid-template-areas: "icon label" "val val" "hint hint";
-            column-gap: 0.7rem;
+            grid-template-areas: ". icon label ." "val val val val" "hint hint hint hint";
+            text-align: center;
+            column-gap: 0;
             row-gap: 0.35rem;
             container-type: size;
         }
@@ -708,15 +1022,15 @@
             width: min(3.2rem, 20cqw);
             height: 3rem;
             height: min(3.2rem, 20cqw);
-            border-radius: 1.6rem;
-            background: color-mix(in srgb, var(--c, #fff) 16%, transparent);
-            border: 1px solid color-mix(in srgb, var(--c, #fff) 38%, transparent);
+            width: auto;
+            height: auto;
             color: var(--cx);
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
             grid-area: icon;
+            margin-right: 0.6rem;
         }
 
         .weather-info {
@@ -754,18 +1068,52 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            grid-area: hint;
+            min-width: 0;
         }
 
-        /* กราฟ 24 ชม. กินพื้นที่ที่เหลือทั้งหมด */
+        .weather-foot {
+            grid-area: hint;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            margin: 0 -0.8rem;
+            padding-top: 0.4rem;
+        }
+
+        .weather-foot .card-info {
+            position: static;
+            flex-shrink: 0;
+            margin: 0 0 0 0.35em;
+            width: 1.25rem;
+            height: 1.25rem;
+            font-size: calc((0.7rem) / var(--tz, 1));
+        }
+
+        /* เดสก์ท็อป: ตัวเลขทุกการ์ด (มลพิษ + สภาพอากาศ) ขนาดเดียวกัน (--val-size ตั้งจาก JS = ขนาดที่เล็กที่สุดที่พอดี)
+           มือถือ/จอแนวตั้งไม่ใช้ เพราะการ์ดสภาพอากาศแคบ จะทำให้ตัวเลขมลพิษเล็กลงมาก */
+        @media (min-width: 951px) and (orientation: landscape) {
+            .right-layout.vals-synced .stat-val,
+            .right-layout.vals-synced .weather-val-box { font-size: var(--val-size); }
+        }
+        @media (max-width: 950px), (orientation: portrait) {
+            .right-layout.vals-synced .stat-val { font-size: var(--stat-size); }
+        }
+
+        /* กราฟมินิมอล: จุดรายชั่วโมงซ่อนไว้ (ยังชี้/แตะดูค่าได้) โชว์เฉพาะจุดล่าสุด */
+        .c-dot { opacity: 0; transition: opacity 0.15s; }
+        .c-dot:hover, .c-dot:last-of-type { opacity: 1; }
+
+        /* กราฟ 24 ชม. อยู่กลางคอลัมน์ขวา */
         .trend-panel {
             background: var(--bg-card);
-            border: 1px solid var(--border-card);
+            border: 1px solid transparent;
+            box-shadow: var(--card-shadow);
             border-radius: var(--radius-sm);
             padding: 1.3rem 2.3rem 1.2rem;
             display: flex;
             flex-direction: column;
-            flex: 1 1 0;
+            flex: 4.1 1 0;
             min-height: 0;
             min-width: 0;
             overflow: hidden;
@@ -789,31 +1137,20 @@
             gap: 0.4rem;
         }
 
-        .tab-btn-group {
-            display: flex;
-            gap: 4px;
-            background: var(--tabs-bg);
-            padding: 2px;
-            border-radius: 999px;
+        /* ชื่อค่าที่กราฟแสดงอยู่ (เปลี่ยนตามการ์ดที่กด) */
+        .trend-metric {
             flex-shrink: 0;
-        }
-
-        .tab-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-2);
-            padding: 0.2rem 0.65rem;
+            padding: 0.2rem 0.8rem;
             border-radius: 999px;
+            background: var(--tabs-bg);
+            color: var(--trend-c, var(--text-1));
             font-size: calc((1rem) / var(--tz, 1));
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
-        .tab-btn.active {
-            background: var(--glass-2);
-            color: var(--text-1);
-        }
+        /* ไอคอนหัวกราฟ: สีเดียวกับเส้นกราฟของค่าที่เลือก */
+        .trend-icon { color: var(--trend-c, #38bdf8); transition: color 0.4s; }
 
         .chart-box {
             flex: 1;
@@ -910,31 +1247,28 @@
            ========================================================== */
         /* จอกว้างแบนมาก (เช่น 21:9): ความสูงจำกัด จึงลดระยะภายในการ์ดลงเล็กน้อย */
         @media (min-width: 951px) and (min-aspect-ratio: 2/1) {
-            .right-top { gap: 1.1rem; }
+            .right-layout { gap: 0.9rem; }
+            .trend-panel { flex-grow: 3.2; } /* จอเตี้ย: แบ่งความสูงจากกราฟให้การ์ด 2 แถวที่สูงเท่ากัน */
             .section-label { margin-bottom: 0.3rem; }
-            .stat-card { gap: 0.3rem; padding: 0.9rem 1.2rem 0.95rem; }
-            .stat-status-row { gap: 0.1rem 0.4rem; }
-            .stat-meter { margin-top: 0.1rem; }
-            .weather-card { padding: 0.8rem 1.3rem; row-gap: 0.1rem; }
+            .stat-card { gap: 0.15rem; padding: 0.75rem 1rem 0.7rem 1.1rem; }
+            .stat-name-th { padding-top: 0.25rem; }
+            .weather-card { padding: 0.8rem 1rem; row-gap: 0.1rem; }
         }
 
         /* เดสก์ท็อป: หัวการ์ด AQI อยู่บรรทัดเดียว ไม่ตัดขึ้นบรรทัดใหม่ */
         @media (min-width: 951px) and (orientation: landscape) {
             .hero-top-row { flex-wrap: nowrap; }
             .hero-label { font-size: calc((min(1.1rem, 4.1cqw)) / var(--tz, 1)); white-space: nowrap; }
-            .hero-status-pill { font-size: calc((min(1.9rem, 6cqw)) / var(--tz, 1)); white-space: nowrap; }
         }
 
         @media (max-width: 950px), (orientation: portrait) {
             .stat-val { font-size: calc((min(5.2rem, calc(100cqw / var(--w, 2.4)))) / var(--tz, 1)); }
             .weather-card, .stat-card { container-type: inline-size; }
             .trend-panel { padding: 0.8rem 1.2rem 0.8rem; }
-            .act-item { padding: 0.6rem 1.1rem; }
             .trend-header { flex-wrap: wrap; }
             .trend-title { white-space: nowrap; }
-            .header-meta #txt-updated { order: 5; flex-basis: 100%; }
             .btn-refresh .btn-text { display: none; }
-            .btn-refresh { padding: 0.45rem 0.8rem; }
+            .btn-refresh { padding: 0; width: 2.4rem; justify-content: center; }
             .weather-val-box { font-size: calc((min(4.4rem, calc(100cqw / var(--ww, 4)))) / var(--tz, 1)); }
 
             html {
@@ -960,6 +1294,17 @@
             }
 
             .brand-title { font-size: calc((1.15rem) / var(--tz, 1)); }
+            .brand-badge { width: 2.4rem; height: 2.4rem; }
+            /* มือถือ: คำแนะนำเป็นรายการ 3 แถว (หัวข้อซ้าย / คำแนะนำขวา) */
+            .hero-actions { grid-template-columns: 1fr; }
+            .act-item { flex-direction: row; justify-content: space-between; gap: 0.8rem; padding: 0.65rem 0.95rem; text-align: left; }
+            .act-item + .act-item { border-left: 0; border-top: 1px solid rgba(15, 23, 42, 0.08); }
+            .act-left > span, .act-icon-wrap { font-size: calc((0.85rem) / var(--tz, 1)); }
+            .act-right { font-size: calc((0.95rem) / var(--tz, 1)); text-align: right; }
+            /* มือถือ: แถวบน = โลโก้/ชื่อ + ปุ่มไอคอน, แถวล่าง = ป้ายสถานะเต็มความกว้าง */
+            .header-meta { display: contents; }
+            .brand { flex: 1 1 0; }
+            .live-chip { order: 5; flex: 1 1 100%; justify-content: center; min-width: 0; padding: 0 0.8rem; font-size: calc((0.88rem) / var(--tz, 1)); }
 
             .header-meta {
                 flex-shrink: 1;
@@ -974,20 +1319,17 @@
                 flex-direction: column;
                 gap: 0.9rem;
                 overflow: visible;
+                --shadow-room: 0px;
             }
 
             .right-layout {
                 gap: 0.9rem;
                 overflow: visible;
+                --shadow-room: 0px;
             }
 
-            .right-top {
-                flex: none;
-                gap: 0.9rem;
-            }
-
-            .right-top > .section-wrap:nth-child(1),
-            .right-top > .section-wrap:nth-child(2) { flex: none; }
+            .right-layout > .section-wrap:first-child,
+            .right-layout > .section-wrap:last-child { flex: none; }
 
             .pollutants-grid, .weather-grid {
                 flex: none;
@@ -995,13 +1337,11 @@
             }
 
             .hero-panel { padding: 1.3rem 1.4rem 1.2rem; container-type: inline-size; }
-            .hero-status-pill { font-size: calc((1.35rem) / var(--tz, 1)); }
-            .hero-center { padding: 0.4rem 0; }
-            .hero-val-group { align-items: flex-start; }
-            .hero-center { --aqi-size: min(9rem, var(--aqi-w-row, 33cqw)); flex-direction: row; gap: calc(var(--aqi-size) * 0.1); }
-            .act-left { font-size: calc((1rem) / var(--tz, 1)); }
-            .act-right { font-size: calc((1.15rem) / var(--tz, 1)); }
-            .scale-labels { font-size: calc((0.75rem) / var(--tz, 1)); }
+            .hero-status-pill { font-size: calc((1.3rem) / var(--tz, 1)); }
+            .hero-center { padding: 0.9rem 0.8rem; }
+            .hero-center { container-type: inline-size; }
+            .hero-center > * { --aqi-size: max(3rem, min(8rem, calc(96cqw / var(--num-em, 4.6)))); }
+            .hero-mascot-box { flex: none; height: calc(var(--aqi-size) * 1.3); min-height: 0; }
 
             .pollutants-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1020,4 +1360,51 @@
                 height: 16rem;
             }
 
+        }
+
+        /* ==========================================================
+           Liquid Glass แบบเบา ๆ
+           - พื้นหลังมีแสงสีจาง ๆ ตามระดับ AQI ให้กระจกมีอะไรให้หักเห
+           - ป้าย/ปุ่มเล็กเป็นเม็ดกระจกใส มีแสงสะท้อนขอบบน
+           - การ์ดโปร่งแสงขึ้นนิดเดียว + เส้นแสงขอบบน (ตัวเลขยังคมเหมือนเดิม)
+           ลบบล็อกนี้ทั้งบล็อกเพื่อกลับเป็นการ์ดขาวทึบแบบเดิม
+           ========================================================== */
+        :root {
+            /* การ์ดขาวเกือบทึบ: เนื้อหาอยู่บนพื้นขาวสะอาด สีพื้นหลังแค่ล้อมกรอบ ไม่กลบตัวเลข */
+            --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.74));
+            --glass-edge: rgba(255, 255, 255, 0.8);
+            --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.3);
+        }
+
+        /* พื้นหลังโทนเดียว: เทาอมสีระดับ AQI + แสงสีระดับที่มุมบนซ้าย/กลาง/มุมล่างขวา (ไม่ใช้ม่วง/ชมพู/ฟ้าหลายสี ซึ่งดูเป็นพื้นหลังสำเร็จรูป) */
+        html, body {
+            background-color: color-mix(in srgb, var(--theme-color) 12%, #eef1f4);
+            background-image:
+                radial-gradient(ellipse 60% 70% at 0% 0%, color-mix(in srgb, var(--theme-color) 42%, transparent) 0%, transparent 100%),
+                radial-gradient(ellipse 45% 55% at 70% 45%, color-mix(in srgb, var(--theme-color) 16%, transparent) 0%, transparent 100%),
+                radial-gradient(ellipse 55% 65% at 100% 100%, color-mix(in srgb, var(--theme-color) 28%, transparent) 0%, transparent 100%),
+                linear-gradient(180deg, color-mix(in srgb, var(--theme-color) 8%, #f5f7f9) 0%, color-mix(in srgb, var(--theme-color) 14%, #e6ebef) 100%);
+        }
+
+        /* การ์ดใหญ่: กระจกฝ้าบาง ๆ */
+        .glass-panel, .stat-card, .weather-card, .trend-panel {
+            background: var(--glass-card);
+            border: 1px solid var(--glass-edge);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+        }
+        .stat-card, .weather-card, .trend-panel { box-shadow: var(--glass-hi), var(--card-shadow); }
+        .glass-panel { box-shadow: var(--glass-hi), 0 12px 35px -8px var(--shadow); }
+
+        /* ป้าย/ปุ่มเล็ก: เม็ดกระจกใส */
+        .live-chip, .btn-refresh, .section-note {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.32));
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0.25rem 0.8rem -0.3rem rgba(15, 23, 42, 0.2);
+            backdrop-filter: blur(14px) saturate(180%);
+            -webkit-backdrop-filter: blur(14px) saturate(180%);
+        }
+        .btn-refresh:hover {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
+            border-color: rgba(255, 255, 255, 1);
         }

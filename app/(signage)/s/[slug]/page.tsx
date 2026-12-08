@@ -1,0 +1,19 @@
+import type { Metadata } from 'next';
+import StationMarkup from '@/components/StationMarkup';
+import { buildPageMetadata } from '@/lib/metadata';
+import { MARKUP } from '../../markup';
+
+export const dynamic = 'force-dynamic';
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  return buildPageMetadata('/s/' + slug, 'คุณภาพอากาศวันนี้ (AQI) | SCMC Air Quality', slug);
+}
+
+// จอ signage ของสถานี /s/<slug> (ไม่มีหรือปิดอยู่ = 404)
+export default async function StationSignagePage({ params }: Props) {
+  const { slug } = await params;
+  return <StationMarkup markup={MARKUP} slug={slug} />;
+}

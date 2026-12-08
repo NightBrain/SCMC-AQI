@@ -4,19 +4,22 @@ import { AQI_LEVELS, getAqiLevelIndex, getTempColor, nextDelay, tsToEpoch } from
 describe('getAqiLevelIndex', () => {
   test('boundaries', () => {
     expect(getAqiLevelIndex(0)).toBe(0);
-    expect(getAqiLevelIndex(50)).toBe(0);
-    expect(getAqiLevelIndex(51)).toBe(1);
-    expect(getAqiLevelIndex(100)).toBe(1);
-    expect(getAqiLevelIndex(300)).toBe(4);
-    expect(getAqiLevelIndex(301)).toBe(5);
-    expect(getAqiLevelIndex(500)).toBe(5);
-    expect(getAqiLevelIndex(9999)).toBe(5);
+    expect(getAqiLevelIndex(25)).toBe(0);
+    expect(getAqiLevelIndex(26)).toBe(1);
+    expect(getAqiLevelIndex(50)).toBe(1);
+    expect(getAqiLevelIndex(51)).toBe(2);
+    expect(getAqiLevelIndex(100)).toBe(2);
+    expect(getAqiLevelIndex(101)).toBe(3);
+    expect(getAqiLevelIndex(200)).toBe(3);
+    expect(getAqiLevelIndex(201)).toBe(4);
+    expect(getAqiLevelIndex(9999)).toBe(4);
   });
-  test('table has the six levels from the original page', () => {
-    expect(AQI_LEVELS.map((l) => l.max)).toEqual([50, 100, 150, 200, 300, 500]);
-    expect(AQI_LEVELS[0]).toMatchObject({ color: '#20C982', text: 'อากาศดี', type: 'happy', textOnColor: 'white' });
-    expect(AQI_LEVELS[1]).toMatchObject({ color: '#F5C842', textOnColor: 'black' });
-    expect(AQI_LEVELS[5]).toMatchObject({ color: '#8F3D58', text: 'อันตราย', type: 'sad' });
+  test('table has the five Thai AQI levels', () => {
+    expect(AQI_LEVELS.map((l) => l.max)).toEqual([25, 50, 100, 200, 300]);
+    expect(AQI_LEVELS.map((l) => l.range)).toEqual(['0 - 25', '26 - 50', '51 - 100', '101 - 200', '201 ขึ้นไป']);
+    expect(AQI_LEVELS.map((l) => l.label)).toEqual(['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลกระทบต่อสุขภาพ', 'มีผลกระทบต่อสุขภาพ']);
+    expect(AQI_LEVELS[0]).toMatchObject({ color: '#00CCFF', type: 'happy' });
+    expect(AQI_LEVELS[4]).toMatchObject({ color: '#F04646', type: 'sad', textOnColor: 'white' });
   });
 });
 

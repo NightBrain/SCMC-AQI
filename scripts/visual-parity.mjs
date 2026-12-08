@@ -34,7 +34,6 @@ const VIEWPORTS = [
 ];
 const CASES = [
   { name: 'signage', legacy: '/', next: '/', ready: '#aqi-value', theme: null },
-  { name: 'detail-dark', legacy: '/v2/', next: '/detail', ready: '#val-aqi', theme: 'dark' },
   { name: 'detail-light', legacy: '/v2/', next: '/detail', ready: '#val-aqi', theme: 'light' },
 ];
 

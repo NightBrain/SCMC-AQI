@@ -1,8 +1,9 @@
 import { AQI_LEVELS, getAqiLevelIndex } from './aqi-levels';
+import type { LevelConfig } from './config/types';
 
 export const SITE_NAME = 'SCMC Air Quality';
 export const STATIC_DESCRIPTION =
-  'ติดตามคุณภาพอากาศ (AQI) PM2.5 และอุณหภูมิแบบเรียลไทม์ จากสถานี ACAIR CMU มหาวิทยาลัยเชียงใหม่';
+  'ติดตามคุณภาพอากาศ (AQI) PM2.5 และอุณหภูมิแบบเรียลไทม์ จากสถานี CMU AQM Station มหาวิทยาลัยเชียงใหม่';
 
 type HeaderGetter = { get(name: string): string | null };
 
@@ -21,14 +22,20 @@ export function resolveSiteUrl(envUrl: string | undefined, headers: HeaderGetter
 }
 
 // คำอธิบายหน้า: ใส่ค่าล่าสุดเข้าไปด้วย (ให้ผลค้นหา/ตัวอย่างลิงก์เห็นค่าจริง) ถ้าไม่มีข้อมูลใช้ข้อความคงที่
-export function buildDescription(data: { aqi: number | string; temp: number | string } | null): string {
+// levels / stationName มาจากค่าตั้งในหลังบ้าน (ไม่ส่ง = เกณฑ์ทางการ และสถานี CMU)
+export function buildDescription(
+  data: { aqi: number | string; temp: number | string } | null,
+  levels?: Array<Pick<LevelConfig, 'max' | 'text'>>,
+  stationName?: string,
+): string {
   if (!data) return STATIC_DESCRIPTION;
   var aqi = Number(data.aqi);
   if (typeof data.aqi === 'string' && data.aqi.trim() === '') return STATIC_DESCRIPTION;
   if (!isFinite(aqi)) return STATIC_DESCRIPTION;
-  var level = AQI_LEVELS[getAqiLevelIndex(aqi)].text;
+  var lv = levels && levels.length ? levels : AQI_LEVELS;
+  var level = lv[getAqiLevelIndex(aqi, lv)].text;
   var out = 'คุณภาพอากาศตอนนี้ AQI ' + Math.round(aqi) + ' (' + level + ')';
   var temp = typeof data.temp === 'string' && data.temp.trim() === '' ? NaN : Number(data.temp);
   if (isFinite(temp)) out += ' อุณหภูมิ ' + Math.round(temp * 10) / 10 + '°C';
-  return out + ' จากสถานี ACAIR CMU มหาวิทยาลัยเชียงใหม่ อัปเดตทุกชั่วโมง';
+  return out + ' จากสถานี ' + (stationName || 'CMU AQM Station มหาวิทยาลัยเชียงใหม่') + ' อัปเดตทุกชั่วโมง';
 }

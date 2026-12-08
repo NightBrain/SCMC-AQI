@@ -1,9 +1,12 @@
 // ตรรกะหน้า /detail เดิม (v2/index.html) ที่แก้ DOM ตรงๆ — ย้ายมาเกือบตรงตัว
 // startDashboard() เรียกครั้งเดียวหลัง mount และคืนฟังก์ชัน cleanup
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { fetchAir } from '../air-client';
-import { LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier, type PollutantType } from '../tiers';
+import { fetchAir, isConfig, stationSlug } from '../air-client';
+import type { PublicConfig } from '../config/types';
+import { buildTiers, getCompass, getPollutantStatus, getTier, type PollutantType, type Tier } from '../tiers';
 import { applyTextZoomCompensation } from './text-zoom';
+import { METRIC_INFO } from './metric-info';
+import { setupAqiModal, setupModals } from './aqi-modal';
 
 function $(id: string): HTMLElement {
   return document.getElementById(id) as HTMLElement;
@@ -17,40 +20,50 @@ function $qa(sel: string): NodeListOf<HTMLElement> {
 
 export function startDashboard(): () => void {
   var stopped = false;
-  var CACHE_KEY = 'aqi-v2-cache';
+  // แคชแยกตามสถานี (หน้า /s/<slug>/detail)
+  var CACHE_KEY = 'aqi-v2-cache' + (stationSlug() ? ':' + stationSlug() : '');
+  // ระดับ AQI + คำแนะนำที่ใช้อยู่: ค่าที่ bundle ไว้ จนกว่า /api/air จะส่ง config จากหลังบ้านมา
+  var tiers: Tier[] | undefined;
+  function applyConfig(cfg: PublicConfig | null | undefined) {
+      if (!cfg || !isConfig(cfg)) return;
+      tiers = buildTiers(cfg.levels, cfg.advice);
+      var name = document.getElementById('station-name');
+      if (name && cfg.station && cfg.station.name) name.innerText = cfg.station.name;
+  }
   var CACHE_TTL = 10 * 60 * 1000;
   var currentData: any = null;
   var currentMetric = 'pm25';
+  // ค่าที่กดดูกราฟได้ (ชื่อ/หน่วย/ทศนิยม ใช้กับป้ายบนกราฟและ tooltip)
+  var METRICS: Record<string, { name: string; unit: string; dec: number }> = {
+      pm25: { name: 'PM2.5', unit: 'µg/m³', dec: 1 },
+      o3: { name: 'O₃', unit: 'ppb', dec: 1 },
+      co: { name: 'CO', unit: 'ppm', dec: 2 },
+      no2: { name: 'NO₂', unit: 'ppb', dec: 1 },
+      so2: { name: 'SO₂', unit: 'ppb', dec: 1 },
+      temp: { name: 'อุณหภูมิ', unit: '°C', dec: 1 },
+      hum: { name: 'ความชื้น', unit: '%', dec: 0 },
+      wind_speed: { name: 'แรงลม', unit: 'm/s', dec: 2 },
+      press: { name: 'ความกดอากาศ', unit: 'hPa', dec: 1 },
+  };
   var lastChartSize = '';
-
-
-  function initScale() {
-      var bar = $('scale-bar');
-      var html = '';
-      for (var i = 0; i < TIERS.length; i++) {
-          html += '<div class="scale-seg" style="background:' + TIERS[i].color + '"></div>';
-      }
-      html += '<div class="scale-pin" id="scale-pin"></div>';
-      bar.innerHTML = html;
-  }
-
 
   function render(data: any) {
       if (!data) return;
       currentData = data;
       var aqi = Number(data.aqi);
-      var tier = getTier(aqi);
+      var tier = getTier(aqi, tiers);
 
       document.documentElement.style.setProperty('--theme-color', tier.color);
       document.documentElement.style.setProperty('--theme-text-light', tier.light);
+      document.documentElement.style.setProperty('--theme-on', tier.onColor);
 
       // Left Hero
       $('val-aqi').innerText = isNaN(aqi) ? "--" : String(aqi);
-      // เลข 1-2 หลักขยายได้ใหญ่กว่า เลข 3 หลักย่อลงให้พอดีการ์ด
-      var aqiTwoDigits = String(isNaN(aqi) ? '--' : aqi).length <= 2;
-      var heroCenter = $q('.hero-center');
-      heroCenter.style.setProperty('--aqi-w', aqiTwoDigits ? '62cqw' : '44cqw');      // เดสก์ท็อป: หน้ายิ้มอยู่เหนือเลข
-      heroCenter.style.setProperty('--aqi-w-row', aqiTwoDigits ? '43cqw' : '33cqw');  // มือถือ: หน้ายิ้มอยู่ข้างเลข
+      var pmAvg = Number(data.pm25Avg24h);
+      $('val-pm25avg').innerText = (data.pm25Avg24h === null || data.pm25Avg24h === undefined || data.pm25Avg24h === '' || isNaN(pmAvg)) ? '--' : pmAvg.toFixed(1);
+      // เลข AQI กับ PM2.5 เฉลี่ยวางคู่กันขนาดเท่ากัน ช่องละครึ่งเท่ากัน: ประมาณความกว้างรวม (หน่วย em) จากเลขที่ยาวกว่า ให้ CSS ย่อขยายพอดีการ์ด
+      var numEm = function (s: string) { return s.replace(/[^.]/g, '').length * 0.3 + s.replace(/\./g, '').length * 0.57; };
+      $q('.hero-center').style.setProperty('--num-em', (2 * Math.max(numEm($('val-aqi').innerText), numEm($('val-pm25avg').innerText)) + 0.4).toFixed(2));
       $('hero-status-pill').innerText = tier.text;
       // สีข้อความสถานะใช้ --theme-text (ปรับให้อ่านง่ายตามธีม)
       $('hero-mascot').innerHTML = tier.face;
@@ -59,17 +72,6 @@ export function startDashboard(): () => void {
       $('act-mask').innerText = tier.mask;
       $('act-window').innerText = tier.window;
 
-      // Pin Position
-      var pin = 0;
-      if (!isNaN(aqi)) {
-          if (aqi <= 25) pin = (aqi / 25) * 16.6;
-          else if (aqi <= 50) pin = 16.6 + ((aqi - 25) / 25) * 16.6;
-          else if (aqi <= 100) pin = 33.3 + ((aqi - 50) / 50) * 16.6;
-          else if (aqi <= 150) pin = 50.0 + ((aqi - 100) / 50) * 16.6;
-          else if (aqi <= 200) pin = 66.6 + ((aqi - 150) / 50) * 16.6;
-          else pin = Math.min(98, 83.3 + ((aqi - 200) / 100) * 16.6);
-      }
-      $('scale-pin').style.left = pin + '%';
 
       // Pollutants
       updateCard('pm25', data.pm25);
@@ -113,23 +115,6 @@ export function startDashboard(): () => void {
       renderChart();
   }
 
-  // ---------- สลับธีม สว่าง / มืด ----------
-  function applyThemeUI() {
-      var light = document.documentElement.getAttribute('data-theme') === 'light';
-      var icon = $('theme-icon');
-      var label = $('theme-label');
-      if (icon) icon.className = light ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
-      if (label) label.innerText = light ? 'มืด' : 'สว่าง';
-  }
-  function toggleTheme() {
-      var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', next);
-      try { localStorage.setItem('scmc-theme', next); } catch (e) {}
-      applyThemeUI();
-      renderChart();
-  }
-  applyThemeUI();
-
   // สภาพอากาศ: วัดความกว้าง "ตัวเลข + หน่วย" ที่ยาวที่สุด แล้วใช้ขนาดเดียวกันทุกการ์ด
   function fitWeatherValues() {
       var grid = $q('.weather-grid');
@@ -144,6 +129,7 @@ export function startDashboard(): () => void {
           maxEm = Math.max(maxEm, w);
       });
       grid.style.setProperty('--ww', (maxEm * 1.05).toFixed(3));
+      syncValueSizes();
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWeatherValues);
 
@@ -159,37 +145,68 @@ export function startDashboard(): () => void {
           maxEm = Math.max(maxEm, _fitCtx!.measureText(el.innerText).width / 100);
       });
       grid.style.setProperty('--w', (maxEm * 1.04).toFixed(3));
+      syncValueSizes();
   }
+
+  // ตัวเลขการ์ดมลพิษและสภาพอากาศขนาดเท่ากันทุกใบ: ให้ CSS คำนวณขนาดที่พอดีของแต่ละการ์ดก่อน
+  // แล้วใช้ขนาดที่เล็กที่สุด (ใบที่ที่แคบสุด) กับทุกการ์ด จึงไม่มีใบไหนล้น
+  function syncValueSizes() {
+      var root = $q('.right-layout');
+      if (!root) return;
+      root.classList.remove('vals-synced');
+      var min = Infinity, minStat = Infinity;
+      $qa('.stat-val, .weather-val-box').forEach(function (el) {
+          var f = parseFloat(getComputedStyle(el).fontSize);
+          if (!(f > 0)) return;
+          if (f < min) min = f;
+          if (el.classList.contains('stat-val') && f < minStat) minStat = f;
+      });
+      if (!isFinite(min)) return;
+      root.style.setProperty('--val-size', min.toFixed(2) + 'px');
+      // มือถือ: ตัวเลขมลพิษเท่ากันเฉพาะในแถวมลพิษ (การ์ด SO2 ที่กว้างเต็มแถวไม่ใหญ่กว่าใบอื่น)
+      root.style.setProperty('--stat-size', minStat.toFixed(2) + 'px');
+      root.classList.add('vals-synced');
+  }
+  var syncRaf = 0;
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStatValues);
 
   function updateCard(key: PollutantType, val: unknown) {
       var valEl = $('val-' + key);
-      var badgeEl = $('badge-' + key);
-      var fillEl = $('fill-' + key);
       if (!valEl) return;
 
       var num = (val === '-' || val === null || val === undefined) ? '--' : Number(val).toFixed(key === 'co' ? 2 : 1);
       valEl.innerText = num;
       fitStatValues();
 
-      var st = getPollutantStatus(key, val);
-      badgeEl.innerText = st.text;
-      badgeEl.style.background = st.color + "25";
-      badgeEl.style.setProperty('--bc', st.color);
-      badgeEl.style.setProperty('--bcl', LIGHT_TEXT[st.color] || '#475569');
-
-      if (fillEl) {
-          fillEl.style.width = Math.min(100, Math.max(8, st.pct)) + '%';
-          fillEl.style.background = st.color;
-      }
   }
 
-  function switchMetric(m: string, btn: HTMLElement) {
+  // สีเส้นกราฟ = สีของการ์ดที่เลือก (--cx)
+  function metricColor(): string {
+      var card = $q('[data-metric="' + currentMetric + '"]');
+      var c = card ? getComputedStyle(card).getPropertyValue('--cx').trim() : '';
+      return c || '#38bdf8';
+  }
+
+  function selectMetric(card: HTMLElement) {
+      var m = card.getAttribute('data-metric') as string;
+      if (!METRICS[m]) return;
       currentMetric = m;
-      var btns = $qa('.tab-btn');
-      btns.forEach(function (b) { b.classList.remove('active'); });
-      btn.classList.add('active');
+      $qa('[data-metric]').forEach(function (c) {
+          var on = c === card;
+          c.classList.toggle('is-selected', on);
+          c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var label = $('trend-metric');
+      label.innerText = METRICS[m].name + ' · ' + METRICS[m].unit;
+      // ตั้งที่ทั้งแผงกราฟ: ป้ายชื่อค่าและไอคอนหัวกราฟเปลี่ยนสีตามเส้นกราฟ
+      $q('.trend-panel').style.setProperty('--trend-c', metricColor());
       renderChart();
+      // มือถือ: กราฟอาจอยู่นอกจอ เลื่อนให้เห็นกราฟหลังกด
+      var panel = $q('.trend-panel');
+      var r = panel.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
   }
 
   function renderChart() {
@@ -209,18 +226,28 @@ export function startDashboard(): () => void {
       var padL = fs * 3, padR = fs * 1.6, padT = fs * 1.1, padB = fs * 2.2;
 
       var vals: number[] = [], times: string[] = [];
+      // ชั่วโมงที่ไม่มีค่า ('-') ใช้ค่าก่อนหน้า ถ้าเป็นชั่วโมงแรกๆ ใช้ค่าจริงตัวแรกที่มี
+      var firstVal = 0;
+      for (var f = 0; f < h.length; f++) {
+          var fv = h[f][currentMetric];
+          if (fv !== '-' && fv !== undefined && fv !== null && !isNaN(Number(fv))) { firstVal = Number(fv); break; }
+      }
       for (var i = 0; i < h.length; i++) {
           var v = h[i][currentMetric];
-          vals.push((v === '-' || v === undefined || v === null) ? (vals.length ? vals[vals.length - 1] : 0) : Number(v));
+          var missing = v === '-' || v === undefined || v === null || isNaN(Number(v));
+          vals.push(missing ? (vals.length ? vals[vals.length - 1] : firstVal) : Number(v));
           var t = h[i].timestamp ? h[i].timestamp.split(' ')[1] : '';
           times.push(t ? t.slice(0, 5) : i + ":00");
       }
 
-      var min = Math.min.apply(null, vals);
-      var max = Math.max.apply(null, vals);
-      if (min === max) { min = 0; max += 10; }
-      min = Math.max(0, Math.floor(min * 0.9));
-      max = Math.ceil(max * 1.15);
+      // ขอบบน/ล่างของแกน Y เว้นระยะตามช่วงข้อมูล (ไม่ปัดเป็นจำนวนเต็ม ค่าเล็กอย่าง CO 0.01-0.28 จึงยังเห็นเส้น)
+      var dataMin = Math.min.apply(null, vals);
+      var dataMax = Math.max.apply(null, vals);
+      var span = dataMax - dataMin || Math.abs(dataMax) * 0.2 || 1;
+      var min = dataMin - span * 0.12;
+      var max = dataMax + span * 0.2;
+      if (dataMin >= 0 && min < 0) min = 0;
+      var labelDec = span < 1 ? 2 : (span < 10 ? 1 : 0);
 
       var plotH = hgt - padT - padB;
       var step = (w - padL - padR) / Math.max(1, vals.length - 1);
@@ -240,12 +267,12 @@ export function startDashboard(): () => void {
       var cGrid = rs.getPropertyValue('--chart-grid').trim() || 'rgba(255,255,255,0.08)';
       var cText = rs.getPropertyValue('--chart-text').trim() || '#94a3b8';
       var cDot = rs.getPropertyValue('--chart-dot').trim() || '#060b11';
-      var col = currentMetric === 'temp' ? '#f59e0b' : (currentMetric === 'hum' ? '#06b6d4' : '#38bdf8');
-      var svgHtml = '<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + col + '" stop-opacity="0.35"/><stop offset="100%" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>';
+      var col = metricColor();
+      var svgHtml = '<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + col + '" stop-opacity="0.18"/><stop offset="100%" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>';
 
       for (var g = 0; g <= 2; g++) {
           var gy = baseY - (g / 2) * plotH;
-          var gv = Math.round(min + (g / 2) * (max - min));
+          var gv = (min + (g / 2) * (max - min)).toFixed(labelDec);
           svgHtml += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (w - padR) + '" y2="' + gy + '" stroke="' + cGrid + '" stroke-dasharray="3"/>';
           svgHtml += '<text x="' + (padL - fs * 0.6) + '" y="' + (gy + fs * 0.35) + '" fill="' + cText + '" font-size="' + fs + '" text-anchor="end">' + gv + '</text>';
       }
@@ -277,10 +304,10 @@ export function startDashboard(): () => void {
 
       dots.forEach(function (d) {
           function show() {
-              var v = Number(d.getAttribute('data-val')).toFixed(1);
+              var info = METRICS[currentMetric];
+              var v = Number(d.getAttribute('data-val')).toFixed(info.dec);
               var t = d.getAttribute('data-time');
-              var unit = currentMetric === 'temp' ? '°C' : (currentMetric === 'hum' ? '%' : 'µg/m³');
-              tip.innerText = t + ' น. • ' + v + ' ' + unit;
+              tip.innerText = t + ' น. • ' + v + ' ' + info.unit;
 
               // viewBox = px จริงของกล่อง จึงใช้พิกัดจุดได้ตรง ๆ และไม่ให้ล้นขอบ
               var cx = Number(d.getAttribute('data-x'));
@@ -310,16 +337,17 @@ export function startDashboard(): () => void {
       return null;
   }
 
-  function writeCache(d: unknown) {
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { }
+  function writeCache(d: unknown, c: PublicConfig | null) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(c ? { t: Date.now(), d: d, c: c } : { t: Date.now(), d: d })); } catch (e) { }
   }
 
 
   function fetchAirData() {
-      fetchAir(function (d) {
+      fetchAir(function (d, cfg) {
           if (stopped || !d) return;
+          applyConfig(cfg);
           render(d);
-          writeCache(d);
+          writeCache(d, cfg);
       });
   }
 
@@ -338,20 +366,90 @@ export function startDashboard(): () => void {
 
   // ผูกปุ่มด้วย addEventListener แทน onclick ใน markup เดิม
   var cleanups: Array<() => void> = [];
-  function on(el: Element | Window, type: string, fn: EventListener) {
+  function on(el: EventTarget, type: string, fn: EventListener) {
       el.addEventListener(type, fn);
       cleanups.push(function () { el.removeEventListener(type, fn); });
   }
 
   applyTextZoomCompensation();
-  initScale();
-  on($('btn-theme'), 'click', function () { toggleTheme(); });
-  on($('btn-refresh'), 'click', function () { manualRefresh(); });
-  $qa('.tab-btn').forEach(function (btn) {
-      on(btn, 'click', function () { switchMetric(btn.getAttribute('data-metric') as string, btn); });
+  // ---------- ปุ่ม i: popup อธิบาย (เกณฑ์ AQI และคำอธิบายแต่ละการ์ด) ----------
+  // popup ใช้โค้ดร่วมกับหน้าแรก (lib/legacy/aqi-modal.ts)
+  var modals = setupModals(on);
+  setupAqiModal(on, modals, $('btn-aqi-info'), function () { return currentData ? Number(currentData.aqi) : NaN; });
+
+  // คำอธิบายแต่ละการ์ด: เติมเนื้อหาจาก METRIC_INFO แล้วเปิด
+  var metricModal = $('metric-modal');
+  var POLLUTANTS = ['pm25', 'o3', 'co', 'no2', 'so2'];
+  function esc(t: string) {
+      return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function openMetricInfo(key: string, trigger: HTMLElement) {
+      var info = METRIC_INFO[key];
+      if (!info) return;
+      metricModal.style.setProperty('--mc', info.color);
+      $('metric-modal-icon').innerHTML = '<i class="fa-solid ' + info.icon + '"></i>';
+      $('metric-modal-title').innerText = info.title;
+      $('metric-modal-sub').innerText = info.sub;
+      // หัว popup: ค่าล่าสุด + สถานะ (มลพิษคำนวณจากค่า, สภาพอากาศใช้คำบรรยายบนการ์ด)
+      var status = '';
+      var now = '';
+      if (info.valId) {
+          if (POLLUTANTS.indexOf(key) >= 0) {
+              var pst = getPollutantStatus(key as PollutantType, currentData ? currentData[key] : null);
+              status = pst.text === '-' ? '' : pst.text;
+          } else {
+              var hintEl = $q('[data-metric="' + key + '"] .weather-hint');
+              status = hintEl ? hintEl.innerText : '';
+          }
+          now = '<span class="info-hero-label">ค่าล่าสุด</span>'
+              + '<span class="info-hero-val">' + esc($(info.valId).innerText) + '<small>' + esc(info.unit || '') + '</small></span>'
+              + (status ? '<span class="info-hero-status">' + esc(status) + '</span>' : '');
+      }
+      $('metric-modal-now').innerHTML = now;
+
+      var html = '<ul class="info-facts">';
+      info.sections.forEach(function (sec) {
+          html += '<li><span class="info-fact-icon"><i class="fa-solid ' + sec.icon + '"></i></span>'
+              + '<div><b>' + esc(sec.title) + '</b><p>' + esc(sec.text) + '</p></div></li>';
+      });
+      html += '</ul>';
+      if (info.levels) {
+          // แถบเกณฑ์: ช่องที่ตรงกับสถานะตอนนี้เด่นขึ้นและมีป้าย "ตอนนี้"
+          html += '<div class="info-scale"><div class="info-scale-title">' + esc(info.levelsTitle || 'เกณฑ์') + '</div>'
+              + '<ol class="info-scale-bar" style="--n:' + info.levels.length + '">';
+          info.levels.forEach(function (lv) {
+              var cur = status !== '' && lv.text === status;
+              html += '<li class="' + (cur ? 'is-now' : '') + '" style="--lc:' + lv.color + '">'
+                  + (cur ? '<span class="info-scale-now">ตอนนี้</span>' : '')
+                  + '<span class="info-scale-seg"></span><b>' + esc(lv.text) + '</b><small>' + esc(lv.range) + '</small></li>';
+          });
+          html += '</ol></div>';
+      }
+      if (info.note) html += '<p class="info-note"><i class="fa-solid fa-circle-info"></i>' + esc(info.note) + '</p>';
+      $('metric-modal-body').innerHTML = html;
+      modals.open(metricModal, trigger);
+  }
+  $qa('[data-info]').forEach(function (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      on(btn, 'click', function (e) {
+          e.stopPropagation(); // ไม่ให้การ์ดถูกเลือกไปดูกราฟด้วย
+          openMetricInfo(btn.getAttribute('data-info') || '', btn);
+      });
+      on(btn, 'keydown', function (e) { e.stopPropagation(); });
   });
+
+  on($('btn-refresh'), 'click', function () { manualRefresh(); });
+  $qa('[data-metric]').forEach(function (card) {
+      on(card, 'click', function () { selectMetric(card); });
+      on(card, 'keydown', function (e) {
+          var k = (e as KeyboardEvent).key;
+          if (k === 'Enter' || k === ' ') { e.preventDefault(); selectMetric(card); }
+      });
+  });
+  $q('.trend-panel').style.setProperty('--trend-c', metricColor());
   var cached = readCache();
   if (cached && (Date.now() - cached.t) < CACHE_TTL) {
+      applyConfig(cached.c);
       render(cached.d);
   }
   fetchAirData();
@@ -361,6 +459,10 @@ export function startDashboard(): () => void {
   var ro: ResizeObserver | null = null;
   if (window.ResizeObserver) { ro = new ResizeObserver(onResize); ro.observe($('chart-box')); }
   on(window, 'resize', onResize);
+  on(window, 'resize', function () {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = requestAnimationFrame(syncValueSizes);
+  });
 
   return function cleanup() {
       stopped = true;

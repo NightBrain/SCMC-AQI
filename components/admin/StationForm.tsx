@@ -1,0 +1,67 @@
+'use client';
+import { useActionState } from 'react';
+import { testStationUrl, type ActionState } from '@/app/admin/actions';
+import type { Station } from '@/lib/config/types';
+import FormStatus from './FormStatus';
+import { submitKeepingValues } from './submit';
+
+type Props = {
+  action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
+  station?: Station;
+  submit: string;
+};
+
+// ฟอร์มเพิ่ม/แก้สถานี พร้อมปุ่ม "ทดสอบ URL" ที่ดึงข้อมูลจริงก่อนบันทึก
+export default function StationForm({ action, station, submit }: Props) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const [testState, testAction, testing] = useActionState(testStationUrl, {});
+  return (
+    <form
+      className="station-form"
+      onSubmit={(e) => {
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+        submitKeepingValues(e, submitter?.dataset.test ? testAction : formAction);
+      }}
+    >
+      {station ? <input type="hidden" name="id" value={station.id} /> : null}
+      <label>
+        <span>ชื่อสถานี</span>
+        <input type="text" name="name" defaultValue={station?.name} maxLength={80} required placeholder="เช่น สถานีแม่ริม" />
+      </label>
+      <label>
+        <span>ชื่อใน URL</span>
+        <span className="input-prefix">
+          <span>/s/</span>
+          <input type="text" name="slug" defaultValue={station?.slug} maxLength={40} required pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" placeholder="mae-rim" spellCheck={false} />
+        </span>
+        <small>ใช้ a-z, 0-9 และ - เท่านั้น เปลี่ยนภายหลังแล้วจอที่ชี้ URL เดิมจะใช้ไม่ได้</small>
+      </label>
+      <label>
+        <span>URL ข้อมูล (API รูปแบบเดียวกับ CMU)</span>
+        <input type="url" name="sourceUrl" defaultValue={station?.sourceUrl} maxLength={500} required placeholder="https://…" spellCheck={false} />
+      </label>
+      <div className="row">
+        <label>
+          <span>ลำดับ</span>
+          <input type="number" name="sort" defaultValue={station?.sort ?? 0} step={1} />
+        </label>
+        <label className="switch">
+          <input type="checkbox" name="enabled" defaultChecked={station ? station.enabled : true} disabled={station?.isDefault} />
+          {/* สถานีหลักปิดไม่ได้: checkbox ที่ disabled ไม่ถูกส่ง จึงส่งค่าแทนด้วย hidden */}
+          {station?.isDefault ? <input type="hidden" name="enabled" value="on" /> : null}
+          <span>เปิดแสดงผล{station?.isDefault ? ' (สถานีหลักปิดไม่ได้)' : ''}</span>
+        </label>
+      </div>
+      <div className="form-foot">
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? 'กำลังบันทึก…' : submit}
+        </button>
+        <button type="submit" data-test="1" formNoValidate className="btn btn-secondary" disabled={testing}>
+          {testing ? 'กำลังทดสอบ…' : 'ทดสอบ URL'}
+        </button>
+        <FormStatus state={state} />
+        <FormStatus state={testState} />
+      </div>
+    </form>
+  );
+}

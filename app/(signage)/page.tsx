@@ -1,10 +1,10 @@
+import StationMarkup from '@/components/StationMarkup';
 import { MARKUP } from './markup';
 
-// ไม่ให้ cache HTML ยาว (reverse proxy จะเสิร์ฟ HTML เก่าหลัง redeploy)
+// ไม่ให้ cache HTML ยาว (reverse proxy จะเสิร์ฟ HTML เก่าหลัง redeploy / หลังแก้ค่าในหลังบ้าน)
 export const dynamic = 'force-dynamic';
 
-// markup เป็น HTML ดิบ + script ES5 แยก (public/js/signage.js) ที่ไม่ขึ้นกับ bundle ของ React/Next
-// เพื่อให้จอ signage และเบราว์เซอร์ในแอปรุ่นเก่ายังทำงานได้แม้ bundle ของ Next โหลด/รันไม่ได้
+// หน้าแรก = จอ signage ของสถานีหลัก
 export default function SignagePage() {
-  return <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: MARKUP }} />;
+  return <StationMarkup markup={MARKUP} />;
 }

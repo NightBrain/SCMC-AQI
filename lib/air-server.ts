@@ -20,7 +20,7 @@ export type AirServiceOptions = {
 
 export const UPSTREAM_URL = 'https://dashboard.acair.cmu.ac.th/api/data?reslution=';
 
-function isValidPayload(x: unknown): x is AirPayload {
+export function isValidPayload(x: unknown): x is AirPayload {
   if (typeof x !== 'object' || x === null) return false;
   const p = x as { status?: unknown; data?: unknown };
   if (p.status !== 'success') return false;

@@ -1,18 +1,41 @@
 // ตรรกะหน้า signage เดิม (index.html) ที่แก้ DOM ตรงๆ — ย้ายมาเกือบตรงตัว
 // startSignage() เรียกครั้งเดียวหลัง mount และคืนฟังก์ชัน cleanup
-import { fetchAir } from '../air-client';
+import { fetchAir, isConfig, stationSlug } from '../air-client';
+import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
+import { isVeryLight, isWhite } from '../color';
+import { setupAqiModal, setupModals } from './aqi-modal';
 import {
   AQI_LEVELS,
   RETRY_MS,
   getAqiLevelIndex,
   getTempColor,
+  levelsFromConfig,
   nextDelay,
 } from '../aqi-levels';
 
+// แคชแยกตามสถานี (หน้า /s/<slug>) เพื่อไม่ให้ค่าของสถานีหนึ่งไปโผล่อีกสถานี
 var CACHE_KEY = 'aqi-cache';
+// ค่า AQI ล่าสุดที่แสดงอยู่ ใช้เปิดกล่องเกณฑ์ AQI ที่ระดับปัจจุบัน
+var lastAqi = NaN;
+// ระดับ AQI ที่ใช้อยู่: เริ่มจากค่าที่ bundle ไว้ แล้วแทนด้วยค่าจากหลังบ้านเมื่อ /api/air ส่ง config มา
+var LEVELS = AQI_LEVELS;
+var levelsKey = '';
 
-type Cached = { t: number; d: { aqi: number | string; temp: number | string; timestamp: string } };
+type Cached = { t: number; d: { aqi: number | string; temp: number | string; timestamp: string }; c?: PublicConfig };
+
+// ใช้ config จากหลังบ้าน: ระดับ AQI (สี/ช่วง/ชื่อ) และชื่อสถานี
+function applyConfig(cfg: PublicConfig | null | undefined) {
+  if (!cfg || !isConfig(cfg)) return;
+  var key = JSON.stringify(cfg.levels);
+  if (key !== levelsKey) {
+    levelsKey = key;
+    LEVELS = levelsFromConfig(cfg.levels);
+    paintScale();
+  }
+  var name = $('station-name');
+  if (name && cfg.station && cfg.station.name) name.innerText = cfg.station.name;
+}
 
 function $(id: string): HTMLElement {
   return document.getElementById(id) as HTMLElement;
@@ -34,14 +57,18 @@ function getThermometerIcon(color: string): string {
   );
 }
 
-function getAqiIcon(color: string, type: string): string {
+function getAqiIcon(color: string, type: string, ink?: string): string {
   var mouth = type === 'happy' ? 'M30 70 Q50 85 70 70' : 'M30 80 Q50 65 70 80';
+  // สีสว่างมาก: ตา/ปากใช้สีเข้มของระดับ และมีขอบสีเข้ม จึงมองเห็นบนการ์ดที่อมสีเดียวกัน
+  var light = !!ink && isVeryLight(color);
+  var feat = light ? ink : 'white';
+  var rim = light ? ' stroke="' + ink + '" stroke-width="3"' : '';
   return (
-    '<svg viewBox="0 0 100 100" style="width:100%; height:100%;"><circle cx="50" cy="50" r="48" fill="' +
+    '<svg viewBox="0 0 100 100" style="width:100%; height:100%;"><circle cx="50" cy="50" r="' + (light ? 47.5 : 48) + '" fill="' +
     color +
-    '" /><circle cx="33" cy="40" r="6" fill="white" /><circle cx="67" cy="40" r="6" fill="white" /><path d="' +
+    '"' + rim + ' /><circle cx="33" cy="40" r="6" fill="' + feat + '" /><circle cx="67" cy="40" r="6" fill="' + feat + '" /><path d="' +
     mouth +
-    '" stroke="white" stroke-width="6" fill="none" stroke-linecap="round" /></svg>'
+    '" stroke="' + feat + '" stroke-width="6" fill="none" stroke-linecap="round" /></svg>'
   );
 }
 
@@ -54,7 +81,7 @@ function showUpdateTime(ts: string) {
 
 function readCache(): Cached | null {
   try {
-    var c = JSON.parse(localStorage.getItem(CACHE_KEY) as string);
+    var c = JSON.parse(localStorage.getItem(cacheKey()) as string);
     if (c && typeof c.t === 'number' && c.d) return c as Cached;
   } catch (e) {
     /* ignore */
@@ -62,43 +89,68 @@ function readCache(): Cached | null {
   return null;
 }
 
-function writeCache(d: Cached['d']) {
+function cacheKey(): string {
+  var slug = stationSlug();
+  return slug ? CACHE_KEY + ':' + slug : CACHE_KEY;
+}
+
+function writeCache(d: Cached['d'], c: PublicConfig | null) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), d: d }));
+    localStorage.setItem(cacheKey(), JSON.stringify(c ? { t: Date.now(), d: d, c: c } : { t: Date.now(), d: d }));
   } catch (e) {
     /* ignore */
   }
 }
 
-// แถบสเกลทุกช่วงกว้างเท่ากัน ตำแหน่งตัวชี้คิดแบบเส้นตรงภายในแต่ละช่วง
+// แถบสเกลทุกช่วงกว้างเท่ากัน: ช่วงค่าอยู่ในแถบสี ตำแหน่งตัวชี้คิดแบบเส้นตรงภายในแต่ละช่วง
 function buildAqiScale() {
   var scale = $('aqi-scale');
-  var n = AQI_LEVELS.length;
-  var html = '<div class="scale-bar">';
-  for (var i = 0; i < n; i++) {
-    html += '<div class="scale-seg" style="background:' + AQI_LEVELS[i].color + '"></div>';
+  // ปุ่ม i เปิดกล่องเกณฑ์ AQI (กล่องเดียวกับหน้ารายละเอียด)
+  scale.innerHTML =
+    '<div class="scale-bar" id="scale-bar"></div><div class="scale-marker" id="scale-marker"></div>' +
+    '<button type="button" class="scale-info" id="scale-info" aria-label="เกณฑ์ดัชนีคุณภาพอากาศ" aria-haspopup="dialog" aria-controls="aqi-modal" aria-expanded="false">i</button>';
+  paintScale();
+}
+
+// วาดช่องสีของแถบสเกลใหม่ (เรียกซ้ำได้เมื่อระดับ AQI ถูกแก้ในหลังบ้าน โดยไม่แตะปุ่ม i)
+function paintScale() {
+  var bar = document.getElementById('scale-bar');
+  if (!bar) return;
+  var html = '';
+  for (var i = 0; i < LEVELS.length; i++) {
+    var lv = LEVELS[i];
+    html += '<div class="scale-seg" style="background:' + lv.color + ';color:' + (isWhite(lv.textOnColor) ? '#fff' : '#1a1a1a') + '">' + lv.range + '</div>';
   }
-  html += '</div>';
-  for (var j = 0; j <= n; j++) {
-    var label = j === 0 ? 0 : AQI_LEVELS[j - 1].max;
-    var align = j === 0 ? 'transform:none;' : j === n ? 'transform:translateX(-100%);' : '';
-    html += '<div class="scale-tick" style="left:' + (j / n) * 100 + '%;' + align + '">' + label + '</div>';
-  }
-  html += '<div class="scale-marker" id="scale-marker"></div>';
-  scale.innerHTML = html;
+  bar.innerHTML = html;
 }
 
 function updateAqiMarker(aqi: number) {
-  var i = getAqiLevelIndex(aqi);
-  var lo = i === 0 ? 0 : AQI_LEVELS[i - 1].max;
-  var frac = Math.min(Math.max((aqi - lo) / (AQI_LEVELS[i].max - lo), 0), 1);
-  $('scale-marker').style.left = ((i + frac) / AQI_LEVELS.length) * 100 + '%';
+  var i = getAqiLevelIndex(aqi, LEVELS);
+  var lo = i === 0 ? 0 : LEVELS[i - 1].max;
+  var frac = Math.min(Math.max((aqi - lo) / (LEVELS[i].max - lo), 0), 1);
+  var marker = $('scale-marker');
+  var left = ((i + frac) / LEVELS.length) * 100 + '%';
+  var ink = LEVELS[i].ink;
+  function place() {
+    marker.style.left = left;
+    marker.style.borderColor = ink;
+  }
+  if (marker.getAttribute('data-placed')) {
+    place();
+    return;
+  }
+  // ครั้งแรก: ตัวชี้เพิ่งถูกสร้างที่ 0 ถ้าตั้งค่าทันที (เช่นค่าจากแคช) เบราว์เซอร์จะไม่มีจุดเริ่มให้ transition
+  // จึงบังคับคำนวณสไตล์ที่ 0 ก่อน แล้วค่อยเลื่อนหลังหน้าแสดงผลแล้ว ให้เห็นอนิเมชันเลื่อนจากซ้ายไปยังค่าจริง
+  marker.setAttribute('data-placed', '1');
+  void marker.offsetWidth;
+  setTimeout(place, 300);
 }
 
 function renderUI(aqi: number, temp: number, ts: string) {
   if (isNaN(aqi)) return;
+  lastAqi = aqi;
   showUpdateTime(ts);
-  var level = AQI_LEVELS[getAqiLevelIndex(aqi)];
+  var level = LEVELS[getAqiLevelIndex(aqi, LEVELS)];
   var color = level.color;
   var text = level.text;
   var type = level.type;
@@ -112,20 +164,27 @@ function renderUI(aqi: number, temp: number, ts: string) {
   var labelTxt = document.querySelector('.aqi-label') as HTMLElement | null;
 
   aqiVal.innerText = String(aqi);
-  // สำหรับสีเหลืองปรับสีตัวหนังสือให้เข้มเพื่อ Contrast
-  aqiVal.style.color = color === '#F5C842' ? '#B8860B' : color;
+  // สีอ่อน (เหลือง/ฟ้า) ใช้สีเข้มของระดับนั้นเพื่อให้อ่านบนพื้นขาวได้
+  aqiVal.style.color = level.ink;
   tempVal.innerText = isNaN(temp) ? '--°C' : temp.toFixed(1) + '°C';
   var tempColor = getTempColor(temp);
   tempVal.style.color = tempColor;
 
-  $('bottom-bar').style.background = color;
+  // ใช้ backgroundColor (ไม่ทับ background-image แสงกระจกใน CSS) และส่งสีระดับให้แสงพื้นหลังด้านบน
+  $('bottom-bar').style.backgroundColor = color;
+  document.documentElement.style.setProperty('--tier', color);
+  document.documentElement.style.setProperty('--tier-ink', level.ink);
 
   statusTxt.innerText = text;
-  statusTxt.style.color = textOnColor;
+  // พื้นสีอ่อน: ใช้สีเข้มอมสีระดับ (--tier-text ใน CSS) แทนดำล้วน ไม่ให้เด่นเกินการ์ด
+  statusTxt.style.color = isWhite(textOnColor) ? '#fff' : 'var(--tier-text, ' + textOnColor + ')';
+  // บรรทัดสถานี/เวลาอัปเดต: สีเดียวกับข้อความสถานะ (เดิมขาวตายตัว อ่านไม่ออกบนพื้นเหลือง/ฟ้า)
+  var footer = document.querySelector('.footer-info') as HTMLElement | null;
+  if (footer) footer.style.color = isWhite(textOnColor) ? '#fff' : 'var(--tier-text, ' + textOnColor + ')';
 
-  $('status-icon').innerHTML = getAqiIcon(color, type);
+  $('status-icon').innerHTML = getAqiIcon(color, type, level.ink);
   $('weather-icon-box').innerHTML = getThermometerIcon(tempColor);
-  if (labelTxt) labelTxt.style.color = color === '#F5C842' ? '#B8860B' : color;
+  if (labelTxt) labelTxt.style.color = level.ink;
 }
 
 export function startSignage(): () => void {
@@ -137,14 +196,15 @@ export function startSignage(): () => void {
 
   // done(ok) ถูกเรียกเมื่อดึงสำเร็จ หรือดึงไม่สำเร็จ
   function fetchAirData(done: (ok: boolean) => void) {
-    fetchAir(function (d) {
+    fetchAir(function (d, cfg) {
       if (stopped) return;
       if (!d) {
         done(false);
         return;
       }
+      applyConfig(cfg);
       renderUI(Number(d.aqi), Number(d.temp), d.timestamp);
-      writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp });
+      writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp }, cfg);
       done(true);
     });
   }
@@ -156,6 +216,7 @@ export function startSignage(): () => void {
     var age = c ? Date.now() - c.t : Infinity;
     var wait = c ? nextDelay(c.d.timestamp) : 0;
     if (c && age >= 0 && age < wait) {
+      applyConfig(c.c);
       renderUI(Number(c.d.aqi), Number(c.d.temp), c.d.timestamp);
       refreshTimer = setTimeout(refresh, wait - age + 1000);
     } else {
@@ -166,7 +227,18 @@ export function startSignage(): () => void {
     }
   }
 
+  var cleanups: Array<() => void> = [];
+  function on(el: EventTarget, type: string, fn: EventListener) {
+    el.addEventListener(type, fn);
+    cleanups.push(function () {
+      el.removeEventListener(type, fn);
+    });
+  }
+
   buildAqiScale();
+  setupAqiModal(on, setupModals(on), $('scale-info'), function () {
+    return lastAqi;
+  });
   refresh();
   // โหลดหน้าใหม่ทุกชั่วโมงเพื่อรับโค้ดเวอร์ชันล่าสุด (?t= กันแคช)
   reloadTimer = setInterval(function () {
@@ -175,6 +247,7 @@ export function startSignage(): () => void {
 
   return function cleanup() {
     stopped = true;
+    for (var i = 0; i < cleanups.length; i++) cleanups[i]();
     if (refreshTimer) clearTimeout(refreshTimer);
     if (reloadTimer) clearInterval(reloadTimer);
   };

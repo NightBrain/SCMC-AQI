@@ -1,9 +1,10 @@
+import StationMarkup from '@/components/StationMarkup';
 import { MARKUP } from './markup';
 
-// ไม่ให้ cache HTML ยาว (reverse proxy จะเสิร์ฟ HTML เก่าหลัง redeploy)
+// ไม่ให้ cache HTML ยาว (reverse proxy จะเสิร์ฟ HTML เก่าหลัง redeploy / หลังแก้ค่าในหลังบ้าน)
 export const dynamic = 'force-dynamic';
 
-// markup เป็น HTML ดิบ + script ES5 แยก (public/js/dashboard.js) ที่ไม่ขึ้นกับ bundle ของ React/Next
+// หน้ารายละเอียดของสถานีหลัก
 export default function DashboardPage() {
-  return <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: MARKUP }} />;
+  return <StationMarkup markup={MARKUP} />;
 }

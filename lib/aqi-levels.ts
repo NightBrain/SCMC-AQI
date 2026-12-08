@@ -1,28 +1,69 @@
-// ตรรกะบริสุทธิ์ของหน้า signage (ย้ายจาก index.html เดิม ค่าเหมือนเดิมทุกตัว)
+// ตรรกะบริสุทธิ์ของหน้า signage
+import type { LevelConfig } from './config/types';
 
 export type AqiLevel = {
   max: number;
-  color: string;
-  text: string;
+  color: string; // สีของระดับ (แถบสเกล + พื้นหลังด้านล่าง)
+  ink: string; // สีตัวเลข AQI บนพื้นขาว (สีอ่อนอย่างเหลือง/ฟ้าต้องเข้มขึ้นให้อ่านออก)
+  text: string; // ข้อความสถานะตัวใหญ่
+  label: string; // ชื่อระดับบนแถบสเกล
+  range: string; // ช่วงค่าบนแถบสเกล
   type: 'happy' | 'sad';
   textOnColor: string;
 };
 
-// ชุดสี AQI 6 ระดับ (max = ขอบบนของระดับ, ใช้เป็นตัวเลขบนแถบสเกลด้วย)
+// เกณฑ์ AQI ของประเทศไทย (กรมควบคุมมลพิษ) 5 ระดับ
 export var AQI_LEVELS: AqiLevel[] = [
-  { max: 50, color: '#20C982', text: 'อากาศดี', type: 'happy', textOnColor: 'white' },
-  { max: 100, color: '#F5C842', text: 'อากาศปานกลาง', type: 'happy', textOnColor: 'black' },
-  { max: 150, color: '#F08B3E', text: 'เริ่มมีผลต่อกลุ่มเสี่ยง', type: 'sad', textOnColor: 'white' },
-  { max: 200, color: '#EE4D5A', text: 'มีผลต่อสุขภาพ', type: 'sad', textOnColor: 'white' },
-  { max: 300, color: '#9561D1', text: 'มีผลต่อสุขภาพอย่างมาก', type: 'sad', textOnColor: 'white' },
-  { max: 500, color: '#8F3D58', text: 'อันตราย', type: 'sad', textOnColor: 'white' },
+  { max: 25, color: '#00CCFF', ink: '#0099CC', text: 'อากาศดีมาก', label: 'ดีมาก', range: '0 - 25', type: 'happy', textOnColor: '#1a1a1a' },
+  { max: 50, color: '#92D050', ink: '#5A9A1E', text: 'อากาศดี', label: 'ดี', range: '26 - 50', type: 'happy', textOnColor: '#1a1a1a' },
+  { max: 100, color: '#FFFF00', ink: '#B8A200', text: 'อากาศปานกลาง', label: 'ปานกลาง', range: '51 - 100', type: 'happy', textOnColor: '#1a1a1a' },
+  { max: 200, color: '#FFA200', ink: '#E08A00', text: 'เริ่มมีผลกระทบต่อสุขภาพ', label: 'เริ่มมีผลกระทบต่อสุขภาพ', range: '101 - 200', type: 'sad', textOnColor: '#1a1a1a' },
+  { max: 300, color: '#F04646', ink: '#E03030', text: 'มีผลกระทบต่อสุขภาพ', label: 'มีผลกระทบต่อสุขภาพ', range: '201 ขึ้นไป', type: 'sad', textOnColor: 'white' },
 ];
 
-export function getAqiLevelIndex(aqi: number): number {
-  for (var i = 0; i < AQI_LEVELS.length - 1; i++) {
-    if (aqi <= AQI_LEVELS[i].max) return i;
+export function getAqiLevelIndex(aqi: number, levels?: Array<{ max: number }>): number {
+  var lv = levels || AQI_LEVELS;
+  for (var i = 0; i < lv.length - 1; i++) {
+    if (aqi <= lv[i].max) return i;
   }
-  return AQI_LEVELS.length - 1;
+  return lv.length - 1;
+}
+
+// ข้อความช่วงค่าบนแถบสเกล คิดจากค่าสูงสุดของแต่ละระดับ เช่น "0 - 25", "26 - 50", "201 ขึ้นไป"
+export function rangeText(maxes: number[], i: number): string {
+  var lo = i === 0 ? 0 : maxes[i - 1] + 1;
+  return i === maxes.length - 1 ? lo + ' ขึ้นไป' : lo + ' - ' + maxes[i];
+}
+
+// ระดับจากหลังบ้าน (LevelConfig) -> รูปแบบที่หน้า signage ใช้ (ระดับ 0-2 หน้ายิ้ม, 3 ขึ้นไปหน้าเศร้า)
+export function levelsFromConfig(cfg: LevelConfig[]): AqiLevel[] {
+  var maxes = cfg.map(function (l) { return l.max; });
+  return cfg.map(function (l, i) {
+    return {
+      max: l.max,
+      color: l.color,
+      ink: l.ink,
+      text: l.text,
+      label: l.label,
+      range: rangeText(maxes, i),
+      type: i < 3 ? 'happy' : 'sad',
+      textOnColor: l.onColor,
+    } as AqiLevel;
+  });
+}
+
+// ค่าเริ่มต้นสำหรับหลังบ้าน = เกณฑ์ทางการด้านบน
+export function levelsToConfig(levels: AqiLevel[]): LevelConfig[] {
+  return levels.map(function (l) {
+    return {
+      max: l.max,
+      color: l.color,
+      ink: l.ink,
+      onColor: l.textOnColor === 'white' ? '#FFFFFF' : l.textOnColor.toUpperCase(),
+      text: l.text,
+      label: l.label,
+    };
+  });
 }
 
 // สีของอุณหภูมิ (°C) แยกจากสีของ AQI

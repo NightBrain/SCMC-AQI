@@ -3,6 +3,7 @@ import { Prompt } from 'next/font/google';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import JsonLd from '@/components/JsonLd';
 import { buildPageMetadata } from '@/lib/metadata';
+import '../aqi-modal.css';
 import './detail/detail.css';
 
 const prompt = Prompt({
@@ -22,20 +23,11 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-// ตั้งธีมก่อนวาดหน้า กันภาพกะพริบ (ค่าเริ่มต้น = มืด)
-const THEME_INIT = `
-try {
-  document.documentElement.setAttribute('data-theme', localStorage.getItem('scmc-theme') === 'light' ? 'light' : 'dark');
-} catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
-`;
-
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" className={prompt.variable} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
-      </head>
-      <body>
+      {/* ส่วนขยายเบราว์เซอร์ (เช่น ColorZilla) เติม attribute ใน <body> ก่อน React โหลด จึงไม่ต้องเตือน hydration */}
+      <body suppressHydrationWarning>
         <JsonLd path="/detail" type="WebPage" name="รายละเอียดคุณภาพอากาศ SCMC Air Quality" />
         {children}
       </body>

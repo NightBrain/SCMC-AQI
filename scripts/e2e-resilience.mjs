@@ -109,7 +109,7 @@ for (const p of PAGES) {
     const want = site + (p.url === '/' ? '' : p.url);
     check(/<title>[^<]{5,}<\/title>/.test(html), `${p.name} seo: <title>`);
     const desc = meta(html, 'name', 'description');
-    check(!!desc && desc.includes('ACAIR CMU') && desc.length >= 40, `${p.name} seo: meta description ("${(desc || '').slice(0, 60)}...")`);
+    check(!!desc && desc.includes('CMU AQM Station') && desc.length >= 40, `${p.name} seo: meta description ("${(desc || '').slice(0, 60)}...")`);
     const canon = /<link[^>]*rel="canonical"[^>]*href="([^"]*)"/i.exec(html);
     check(!!canon && canon[1] === want, `${p.name} seo: canonical = ${want} (got ${canon && canon[1]})`);
     check(meta(html, 'property', 'og:title') && meta(html, 'property', 'og:description') && meta(html, 'property', 'og:url') === want && meta(html, 'property', 'og:locale') === 'th_TH', `${p.name} seo: open graph`);

@@ -11,8 +11,20 @@ services:
       # URL สาธารณะของเว็บ (ใช้ทำ canonical / sitemap / Open Graph) เช่น https://air.example.com
       # ไม่ตั้ง = เดาจาก host ของ request (ถ้าอยู่หลัง reverse proxy ต้องส่ง X-Forwarded-Host / X-Forwarded-Proto)
       SITE_URL: ${SITE_URL:-}
+      # ---- หลังบ้าน (/admin) ----
+      # PostgreSQL ที่เก็บสถานี ระดับ AQI และคำแนะนำ (ตารางสร้างเองครั้งแรก) ไม่ตั้ง = ใช้ค่าในโค้ด แก้ในหลังบ้านไม่ได้
+      # DB บนเครื่อง host ใช้ host.docker.internal เช่น postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi
+      DATABASE_URL: ${DATABASE_URL:-}
+      # รหัสผ่านเข้าหลังบ้าน ไม่ตั้ง = ปิดหลังบ้าน (/admin ตอบ 404)
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # กุญแจเซ็น cookie ของหลังบ้าน (สุ่มยาว ๆ เช่น openssl rand -hex 32) ไม่ตั้ง = ต้องล็อกอินใหม่ทุกครั้งที่ restart
+      SESSION_SECRET: ${SESSION_SECRET:-}
       # ให้ Node เก็บ memory เองก่อนจะชนเพดาน RAM ของ container (ไม่ให้ถูก OOM-kill)
       NODE_OPTIONS: --max-old-space-size=96
+
+    # ให้ container เรียก PostgreSQL บนเครื่อง host ได้ที่ host.docker.internal (Linux ต้องประกาศเอง)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
     # ---- ลิมิตทรัพยากร ----
     # งบรวมของ server: 2 core / 2 GB สำหรับ ~40 container (เฉลี่ย ~51 MB, ~0.05 core ต่อตัว)

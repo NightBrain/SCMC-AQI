@@ -33,11 +33,11 @@ describe('buildDescription', () => {
   it('includes AQI, level text and temperature', () => {
     const d = buildDescription({ aqi: 22, temp: 28.3 });
     expect(d).toContain('AQI 22');
-    expect(d).toContain('อากาศดี');
+    expect(d).toContain('(อากาศดีมาก)');
     expect(d).toContain('28.3°C');
   });
   it('maps the level by value', () => {
-    expect(buildDescription({ aqi: 160, temp: 30 })).toContain('มีผลต่อสุขภาพ');
+    expect(buildDescription({ aqi: 160, temp: 30 })).toContain('(เริ่มมีผลกระทบต่อสุขภาพ)');
   });
   it('rounds temperature to one decimal', () => {
     expect(buildDescription({ aqi: 22, temp: 30.11 })).toContain('30.1°C');

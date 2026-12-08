@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getAirSnapshot } from './air-service';
+import { DEFAULT_STATION } from './config/defaults';
+import { findStation, getSiteConfig } from './config/store';
 import { buildDescription, resolveSiteUrl, SITE_NAME } from './seo';
 
 export async function getSiteUrl(): Promise<string> {
@@ -8,9 +10,14 @@ export async function getSiteUrl(): Promise<string> {
 }
 
 // metadata ของแต่ละหน้า (title, description พร้อมค่า AQI ล่าสุด, canonical, Open Graph, Twitter)
-export async function buildPageMetadata(path: string, title: string): Promise<Metadata> {
+// slug = หน้าของสถานีอื่น (/s/<slug>) ไม่ระบุ = สถานีหลัก
+export async function buildPageMetadata(path: string, title: string, slug?: string): Promise<Metadata> {
   const site = await getSiteUrl();
-  const description = buildDescription(await getAirSnapshot());
+  const cfg = await getSiteConfig();
+  const station = findStation(cfg, slug);
+  const description = station
+    ? buildDescription(await getAirSnapshot(station), cfg.levels, station.name !== DEFAULT_STATION.name ? station.name : undefined)
+    : buildDescription(null);
   const url = path === '/' ? site : site + path;
   return {
     metadataBase: new URL(site),
