@@ -3,10 +3,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
-import { buildTiers, getCompass, getPollutantStatus, getTier, type PollutantType, type Tier } from '../tiers';
+import { allZeroSeries, buildTiers, getCompass, getPollutantStatus, getTier, pm10Slot, type PollutantType, type Tier } from '../tiers';
 import { applyTextZoomCompensation } from './text-zoom';
 import { METRIC_INFO } from './metric-info';
-import { setupAqiModal, setupModals } from './aqi-modal';
+import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
+import { isPreview, listenPreview } from './preview';
+import { setupStationPicker } from './station-picker';
+import { actionsInner, DEFAULT_TOPICS } from '../advice-topics';
 
 function $(id: string): HTMLElement {
   return document.getElementById(id) as HTMLElement;
@@ -24,9 +27,46 @@ export function startDashboard(): () => void {
   var CACHE_KEY = 'aqi-v2-cache' + (stationSlug() ? ':' + stationSlug() : '');
   // ระดับ AQI + คำแนะนำที่ใช้อยู่: ค่าที่ bundle ไว้ จนกว่า /api/air จะส่ง config จากหลังบ้านมา
   var tiers: Tier[] | undefined;
+  // พรีวิวในหลังบ้าน: config ที่กำลังแก้ และค่า AQI ทดลอง ใช้แทนค่าจริงจนกว่าหน้าแม่จะส่งใหม่
+  var realCfg: PublicConfig | null = null;
+  var previewCfg: PublicConfig | null = null;
+  var previewAqi: number | null = null;
+  var lastReal: any = null;
+  var modalKey = '';
+  var topicsKey = '';
   function applyConfig(cfg: PublicConfig | null | undefined) {
-      if (!cfg || !isConfig(cfg)) return;
-      tiers = buildTiers(cfg.levels, cfg.advice);
+      if (cfg && isConfig(cfg)) realCfg = cfg;
+      useConfig(previewCfg || realCfg);
+  }
+  // แสดงข้อมูล (ถ้าพรีวิวตั้งค่า AQI ทดลองไว้ ใช้ค่านั้นแทน)
+  function show(d: any) {
+      lastReal = d;
+      if (previewAqi === null) { render(d); return; }
+      var copy: any = {};
+      for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) copy[k] = d[k];
+      copy.aqi = previewAqi;
+      render(copy);
+  }
+  function useConfig(cfg: PublicConfig | null) {
+      if (!cfg) return;
+      var topics = cfg.topics && cfg.topics.length ? cfg.topics : DEFAULT_TOPICS;
+      tiers = buildTiers(cfg.levels, cfg.advice, topics);
+      // หัวข้อคำแนะนำเปลี่ยน (ชื่อ/ไอคอน/จำนวน): สร้างแถบใต้การ์ด AQI ใหม่ แล้ว render เติมข้อความ
+      var tk = JSON.stringify(topics);
+      if (tk !== topicsKey) {
+          topicsKey = tk;
+          var bar = $q('.hero-actions');
+          if (bar) {
+              bar.innerHTML = actionsInner(topics);
+              bar.style.setProperty('--n', String(topics.length));
+          }
+          if (currentData) render(currentData);
+      }
+      var key = JSON.stringify(cfg.levels) + JSON.stringify(cfg.health || null);
+      if (key !== modalKey) {
+          modalKey = key;
+          updateAqiModal(cfg.levels, cfg.health);
+      }
       var name = document.getElementById('station-name');
       if (name && cfg.station && cfg.station.name) name.innerText = cfg.station.name;
   }
@@ -36,6 +76,7 @@ export function startDashboard(): () => void {
   // ค่าที่กดดูกราฟได้ (ชื่อ/หน่วย/ทศนิยม ใช้กับป้ายบนกราฟและ tooltip)
   var METRICS: Record<string, { name: string; unit: string; dec: number }> = {
       pm25: { name: 'PM2.5', unit: 'µg/m³', dec: 1 },
+      pm10: { name: 'PM10', unit: 'µg/m³', dec: 1 },
       o3: { name: 'O₃', unit: 'ppb', dec: 1 },
       co: { name: 'CO', unit: 'ppm', dec: 2 },
       no2: { name: 'NO₂', unit: 'ppb', dec: 1 },
@@ -68,9 +109,8 @@ export function startDashboard(): () => void {
       // สีข้อความสถานะใช้ --theme-text (ปรับให้อ่านง่ายตามธีม)
       $('hero-mascot').innerHTML = tier.face;
 
-      $('act-outdoor').innerText = tier.outdoor;
-      $('act-mask').innerText = tier.mask;
-      $('act-window').innerText = tier.window;
+      var acts = $qa('.hero-actions .act-right');
+      for (var ai = 0; ai < acts.length; ai++) acts[ai].innerText = tier.advice[ai] || '--';
 
 
       // Pollutants
@@ -79,6 +119,8 @@ export function startDashboard(): () => void {
       updateCard('co', data.co);
       updateCard('no2', data.no2);
       updateCard('so2', data.so2);
+      updateCard('pm10', data.pm10);
+      placePm10(data);
 
       // Weather
       var temp = Number(data.temp);
@@ -102,14 +144,32 @@ export function startDashboard(): () => void {
       var press = Number(data.press || data.pressure);
       $('val-press').innerText = isNaN(press) ? '--' : String(Math.round(press));
 
+      placeWeather(data);
       fitWeatherValues();
 
       // timestamp จาก API รูปแบบ "dd/mm/yyyy HH:MM:SS" (เวลาไทย) -> "อัปเดตล่าสุด dd/mm/yyyy HH:MM น."
+      var tm = null;
       if (data.timestamp) {
-          var tm = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/.exec(data.timestamp);
+          tm = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/.exec(data.timestamp);
           $('txt-updated').innerText = tm
               ? 'อัปเดตล่าสุด ' + tm[1] + '/' + tm[2] + '/' + tm[3] + ' ' + tm[4] + ' น.'
               : 'อัปเดตล่าสุด ' + data.timestamp;
+      }
+
+      // ค่าเฉลี่ย 24 ชม. เลื่อนไปทุกชั่วโมง นับถึงเวลาของข้อมูลล่าสุด (air4thai บอกมาใน pm25AvgAt, CMU ใช้เวลาจาก timestamp)
+      var avgAt = /^\d\d:\d\d$/.test(String(data.pm25AvgAt)) ? String(data.pm25AvgAt) : (tm ? tm[4] : '');
+      if (avgAt) {
+          var avgNote = $q('.hero-note');
+          if (avgNote) avgNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.';
+      }
+
+      // ข้อมูลรายวัน (timestamp ไม่มีเวลา เช่น air4thai): คำบรรยายที่ markup เขียนไว้สำหรับข้อมูลรายชั่วโมงต้องเปลี่ยนให้ตรง
+      if (/^\d\d\/\d\d\/\d{4}$/.test(String(data.timestamp || ''))) {
+          var heroNote = $q('.hero-note');
+          if (heroNote) heroNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ค่าเฉลี่ยรายวัน (24 ชม.)';
+          var trendTitle = $q('.trend-title');
+          if (trendTitle) trendTitle.innerHTML = '<i class="fa-solid fa-chart-line trend-icon"></i> แนวโน้มรายวันย้อนหลัง';
+          $qa('.section-note').forEach(function (n) { n.innerText = 'ค่ารายวัน'; });
       }
 
       renderChart();
@@ -180,6 +240,60 @@ export function startDashboard(): () => void {
 
   }
 
+  // PM10 ไปอยู่แทนการ์ดมลพิษแรกที่ไม่มีค่า (ถ้าสถานีนี้มี PM10) ใบที่ถูกแทนซ่อนไว้ท้ายตาราง จึงเหลือ 5 ใบที่เห็นเสมอ
+  var CARD_ORDER = ['pm25', 'o3', 'co', 'no2', 'so2', 'pm10'];
+  function placePm10(data: any) {
+      var grid = $q('.pollutants-grid');
+      var pm10Card = $q('[data-metric="pm10"]');
+      if (!grid || !pm10Card) return;
+      // เริ่มจากลำดับเดิมที่ PM10 ซ่อนอยู่ท้ายสุด แล้วค่อยสลับตามข้อมูลรอบนี้ (เรียกซ้ำตอนรีเฟรชได้)
+      CARD_ORDER.forEach(function (k) {
+          var c = $q('.pollutants-grid [data-metric="' + k + '"]');
+          if (c) { c.classList.remove('is-off'); grid.appendChild(c); }
+      });
+      pm10Card.classList.add('is-off');
+      var slot = pm10Slot(data);
+      var target = slot ? $q('.pollutants-grid [data-metric="' + slot + '"]') : null;
+      if (target) {
+          grid.insertBefore(pm10Card, target);
+          grid.appendChild(target);
+          target.classList.add('is-off');
+          pm10Card.classList.remove('is-off');
+      }
+      // กราฟที่เลือกอยู่เป็นของการ์ดที่ถูกซ่อน: กลับไปดู PM2.5
+      var sel = $q('[data-metric="' + currentMetric + '"]');
+      if (sel && sel.classList.contains('is-off')) {
+          var base = $q('[data-metric="pm25"]');
+          if (base) selectMetric(base, true);
+      }
+  }
+
+  // การ์ดสภาพอากาศที่ค่าทั้งชุด (ล่าสุด + ย้อนหลัง 24 ชม.) เป็น 0 หมด ซ่อนไว้ แล้วให้การ์ดที่เหลือแบ่งแถวเท่ากัน
+  var WEATHER_KEYS: Record<string, string[]> = {
+      temp: ['temp'], hum: ['hum'], wind_speed: ['wind_speed', 'ws'], press: ['press', 'pressure']
+  };
+  function placeWeather(data: any) {
+      var grid = $q('.weather-grid');
+      if (!grid) return;
+      var shown: HTMLElement[] = [];
+      Object.keys(WEATHER_KEYS).forEach(function (k) {
+          var c = $q('.weather-grid [data-metric="' + k + '"]');
+          if (!c) return;
+          var off = allZeroSeries(data, WEATHER_KEYS[k]);
+          c.classList.toggle('is-off', off);
+          c.classList.remove('is-wide');
+          if (!off) shown.push(c);
+      });
+      grid.style.setProperty('--wn', String(Math.max(1, shown.length)));
+      // มือถือ 2 คอลัมน์: การ์ดที่เหลือเป็นเลขคี่ ใบสุดท้ายกินเต็มแถว
+      if (shown.length > 1 && shown.length % 2 === 1) shown[shown.length - 1].classList.add('is-wide');
+      var sel = $q('[data-metric="' + currentMetric + '"]');
+      if (sel && sel.classList.contains('is-off')) {
+          var base = $q('[data-metric="pm25"]');
+          if (base) selectMetric(base, true);
+      }
+  }
+
   // สีเส้นกราฟ = สีของการ์ดที่เลือก (--cx)
   function metricColor(): string {
       var card = $q('[data-metric="' + currentMetric + '"]');
@@ -187,7 +301,7 @@ export function startDashboard(): () => void {
       return c || '#38bdf8';
   }
 
-  function selectMetric(card: HTMLElement) {
+  function selectMetric(card: HTMLElement, noScroll?: boolean) {
       var m = card.getAttribute('data-metric') as string;
       if (!METRICS[m]) return;
       currentMetric = m;
@@ -204,7 +318,7 @@ export function startDashboard(): () => void {
       // มือถือ: กราฟอาจอยู่นอกจอ เลื่อนให้เห็นกราฟหลังกด
       var panel = $q('.trend-panel');
       var r = panel.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > window.innerHeight) {
+      if (!noScroll && (r.top < 0 || r.bottom > window.innerHeight)) {
           panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
   }
@@ -236,8 +350,11 @@ export function startDashboard(): () => void {
           var v = h[i][currentMetric];
           var missing = v === '-' || v === undefined || v === null || isNaN(Number(v));
           vals.push(missing ? (vals.length ? vals[vals.length - 1] : firstVal) : Number(v));
-          var t = h[i].timestamp ? h[i].timestamp.split(' ')[1] : '';
-          times.push(t ? t.slice(0, 5) : i + ":00");
+          var parts = h[i].timestamp ? String(h[i].timestamp).split(' ') : [];
+          var t = parts[1];
+          // ข้อมูลรายวัน (ไม่มีเวลา, เช่น air4thai): ป้ายเป็น dd/mm
+          // ป้ายถูกใส่ลง SVG ผ่าน innerHTML: รับเฉพาะรูปแบบ HH:MM ไม่งั้นใช้ลำดับจุดแทน (กันข้อความแปลกปลอมจากต้นทาง)
+          times.push(t && /^\d\d:\d\d/.test(t) ? t.slice(0, 5) : (parts[0] && /^\d\d\/\d\d\/\d{4}$/.test(parts[0]) ? parts[0].slice(0, 5) : i + ":00"));
       }
 
       // ขอบบน/ล่างของแกน Y เว้นระยะตามช่วงข้อมูล (ไม่ปัดเป็นจำนวนเต็ม ค่าเล็กอย่าง CO 0.01-0.28 จึงยังเห็นเส้น)
@@ -307,7 +424,7 @@ export function startDashboard(): () => void {
               var info = METRICS[currentMetric];
               var v = Number(d.getAttribute('data-val')).toFixed(info.dec);
               var t = d.getAttribute('data-time');
-              tip.innerText = t + ' น. • ' + v + ' ' + info.unit;
+              tip.innerText = t + (/^\d\d:\d\d$/.test(t || '') ? ' น.' : '') + ' • ' + v + ' ' + info.unit;
 
               // viewBox = px จริงของกล่อง จึงใช้พิกัดจุดได้ตรง ๆ และไม่ให้ล้นขอบ
               var cx = Number(d.getAttribute('data-x'));
@@ -346,8 +463,8 @@ export function startDashboard(): () => void {
       fetchAir(function (d, cfg) {
           if (stopped || !d) return;
           applyConfig(cfg);
-          render(d);
-          writeCache(d, cfg);
+          show(d);
+          if (!isPreview()) writeCache(d, cfg);
       });
   }
 
@@ -372,6 +489,7 @@ export function startDashboard(): () => void {
   }
 
   applyTextZoomCompensation();
+  setupStationPicker(on, isPreview());
   // ---------- ปุ่ม i: popup อธิบาย (เกณฑ์ AQI และคำอธิบายแต่ละการ์ด) ----------
   // popup ใช้โค้ดร่วมกับหน้าแรก (lib/legacy/aqi-modal.ts)
   var modals = setupModals(on);
@@ -379,7 +497,7 @@ export function startDashboard(): () => void {
 
   // คำอธิบายแต่ละการ์ด: เติมเนื้อหาจาก METRIC_INFO แล้วเปิด
   var metricModal = $('metric-modal');
-  var POLLUTANTS = ['pm25', 'o3', 'co', 'no2', 'so2'];
+  var POLLUTANTS = ['pm25', 'pm10', 'o3', 'co', 'no2', 'so2'];
   function esc(t: string) {
       return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
@@ -450,8 +568,16 @@ export function startDashboard(): () => void {
   var cached = readCache();
   if (cached && (Date.now() - cached.t) < CACHE_TTL) {
       applyConfig(cached.c);
-      render(cached.d);
+      show(cached.d);
   }
+  listenPreview(on, function (cfg, aqi) {
+      previewCfg = cfg;
+      previewAqi = aqi;
+      applyConfig(null);
+      // ยังไม่มีข้อมูลจริง (ต้นทางล่ม): ใช้ค่า AQI ทดลองอย่างเดียว ส่วนอื่นแสดง --
+      if (lastReal) show(lastReal);
+      else if (aqi !== null) { show({ aqi: aqi }); lastReal = null; }
+  });
   fetchAirData();
   var pollTimer = setInterval(function () { fetchAirData(); }, 5 * 60 * 1000);
   // โหลดหน้าใหม่ทุกชั่วโมงเพื่อรับโค้ดเวอร์ชันล่าสุด (?t= กันแคช)

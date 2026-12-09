@@ -8,7 +8,7 @@
 | `/detail` | dashboard รายละเอียด (มลพิษ, สภาพอากาศ, กราฟ 24 ชม., สลับธีมสว่าง/มืด) |
 | `/api/air` | ข้อมูลของสถานี (server เรียกต้นทางให้ แล้ว cache ไว้ 5 นาที) พร้อม config จากหลังบ้าน; `?station=<slug>` เลือกสถานี |
 | `/s/<slug>`, `/s/<slug>/detail` | หน้าแรก / หน้ารายละเอียดของสถานีอื่น (`/` และ `/detail` แสดงสถานีหลัก) |
-| `/admin` | หลังบ้าน: จัดการสถานี ระดับ AQI และคำแนะนำ (ต้องตั้ง `ADMIN_PASSWORD`) |
+| `/admin` | หลังบ้าน: จัดการสถานี ระดับ AQI คำแนะนำ และผู้ใช้ (ผู้ใช้แรก `admin` / `scmc2026` สร้างให้เองตอนเริ่มครั้งแรก) |
 
 เบราว์เซอร์เรียกเฉพาะ server ของเราเอง ไม่ใช้ตัวกลางภายนอก (เดิมใช้ `r.jina.ai` / `allorigins`)
 ถ้า CMU ล่ม `/api/air` จะส่งค่าล่าสุดที่มีให้ (header `X-Air-Stale: 1`) และตอบ 502 เมื่อไม่เคยได้ข้อมูลเลย
@@ -16,8 +16,11 @@
 ## รันด้วย Docker
 
 ```bash
+cp .env.example .env   # แล้วใส่ DB_PASSWORD / SESSION_SECRET (ค่าสุ่ม)
 docker compose up -d --build
 ```
+
+compose มี 2 container: `scmc-aqi` (เว็บ) และ `scmc-aqi-db` (PostgreSQL 17 ของหลังบ้าน เก็บข้อมูลใน volume `pgdata` ไม่เปิด port ออกนอก)
 
 เปิด `http://<server>:6500/` (หมายเหตุ: Docker เปิด port ผ่าน iptables โดยตรง กฎของ `ufw` อาจไม่มีผล
 ถ้าไม่อยากเปิดออกอินเทอร์เน็ต ให้ผูกกับ `127.0.0.1` แล้วให้ reverse proxy รับหน้าด่านแทน)
@@ -28,8 +31,9 @@ docker compose up -d --build
 | `MEM_LIMIT` | `192m` | RAM สูงสุด (ไม่ใช้ swap) |
 | `CPU_LIMIT` | `0.25` | CPU สูงสุด (core) |
 | `SITE_URL` | (ว่าง) | URL สาธารณะ เช่น `https://air.example.com` ใช้ทำ canonical / sitemap / Open Graph — **ควรตั้งตอน deploy จริง** |
-| `DATABASE_URL` | (ว่าง) | PostgreSQL ของหลังบ้าน เช่น `postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi` ไม่ตั้ง = ใช้ค่าในโค้ด แก้ในหลังบ้านไม่ได้ |
-| `ADMIN_PASSWORD` | (ว่าง) | รหัสผ่านเข้า `/admin` ไม่ตั้ง = ปิดหลังบ้าน (ตอบ 404) |
+| `DB_PASSWORD` | (ต้องตั้ง) | รหัสของ PostgreSQL ใน service `db` (`openssl rand -hex 24`) ห้ามเปลี่ยนหลังรันครั้งแรก |
+| `DATABASE_URL` | service `db` | ใช้ PostgreSQL อื่นแทน เช่น `postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi` |
+| `DB_MEM_LIMIT` / `DB_CPU_LIMIT` | `128m` / `0.25` | เพดานทรัพยากรของ `scmc-aqi-db` |
 | `SESSION_SECRET` | (สุ่มทุกครั้งที่เริ่ม) | กุญแจเซ็น cookie ของหลังบ้าน ตั้งเป็นค่าสุ่มยาว ๆ (`openssl rand -hex 32`) ไม่ตั้ง = ต้องล็อกอินใหม่หลัง restart |
 
 ตัวอย่าง: `HOST_PORT=8080 docker compose up -d` — อย่าใช้ port ที่เบราว์เซอร์บล็อก (เช่น 101, 6000, 6665–6669) และ
@@ -47,34 +51,48 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 ผู้ดูแลแก้ได้โดยไม่ต้อง redeploy:
 
 - **สถานี**: เพิ่ม แก้ เปิด/ปิด ตั้งสถานีหลัก แต่ละสถานีมี URL ข้อมูลของตัวเอง (รูปแบบ JSON เดียวกับ API ของ CMU) มีปุ่ม "ทดสอบ URL" ก่อนบันทึก
-- **ระดับ AQI**: ค่าสูงสุด สี และชื่อของ 5 ระดับ (ค่าเริ่มต้น = เกณฑ์ทางการ คพ. มีปุ่มคืนค่า) ใช้กับทุกสถานี
-- **คำแนะนำ**: กิจกรรมกลางแจ้ง / หน้ากากอนามัย / การระบายอากาศ ของแต่ละระดับ ตั้งค่ากลาง และตั้งเฉพาะสถานีได้
+- **ระดับ AQI**: เพิ่ม/ลบได้ 2–10 ระดับ ตั้งค่าสูงสุด สี หน้าตา ชื่อ และคำอธิบายในกล่องเกณฑ์ (ค่าเริ่มต้น = เกณฑ์ทางการ คพ. มีปุ่มคืนค่า) ใช้กับทุกสถานี
+- **คำแนะนำ**: หัวข้อในแถบใต้การ์ด AQI ตั้งได้ 1–3 หัวข้อ (ชื่อ ไอคอน) ข้อความของแต่ละระดับตั้งค่ากลาง และตั้งเฉพาะสถานีได้
+- **ผู้ใช้**: เพิ่ม แก้ไข ปิดใช้งาน ตั้งรหัสใหม่ และลบผู้ใช้หลังบ้าน (รหัสผ่านเก็บแบบ hash scrypt)
+
+**การเข้าสู่ระบบ**: ใช้ชื่อผู้ใช้ + รหัสผ่าน ไม่มีรหัสผ่านใน `.env` แล้ว ตอน start ถ้าตาราง `admin_users` ยังว่าง ระบบสร้างผู้ใช้แรกให้เอง คือ `admin` / `scmc2026` (เข้าแล้วเปลี่ยนรหัสในเมนูผู้ใช้ หลังบ้านจะมีป้ายเตือนจนกว่าจะเปลี่ยน)
+ผู้ใช้ทุกคนอยู่ในตาราง `admin_users` ถ้าถูกปิดใช้งาน ลบ หรือเปลี่ยนรหัส จะหลุดจากระบบทันที ทุกคนจัดการได้ทุกเมนู (ยังไม่มีการแบ่งสิทธิ์)
+
+ผู้ใช้มี 2 แบบ (เลือกเป็นแท็บตอนเพิ่มผู้ใช้):
+- **CMU Account**: ใส่อีเมล @cmu.ac.th ผู้ใช้กดปุ่ม "เข้าสู่ระบบด้วย CMU Account" แล้วล็อกอินที่หน้าของ มช. (ไม่มีรหัสผ่านเก็บในระบบนี้)
+  ต้องขอ client จาก มช. (CMU EntraID) ลงทะเบียน redirect URI `https://<โดเมน>/admin/auth/cmu/callback`
+  แล้วตั้ง `CMU_OAUTH_CLIENT_ID` / `CMU_OAUTH_CLIENT_SECRET` (และ `CMU_OAUTH_REDIRECT_URI` ถ้าอยู่หลัง reverse proxy) ดู `.env.example`
+  บัญชี มช. ที่ไม่ได้ถูกเพิ่มในเมนูผู้ใช้ เข้าไม่ได้
+- **ทั่วไป**: ชื่อผู้ใช้ + รหัสผ่านที่ตั้งในหน้าผู้ใช้ (เก็บแบบ hash)
 
 หน้าเว็บรับค่าใหม่ภายในราว 1–5 นาที (จอ signage ได้ค่าใหม่จาก `/api/air` ทุกรอบที่ดึงข้อมูล ไม่ต้องรีโหลด)
 การบันทึกทุกครั้งเขียนลง log ของ container (`docker logs scmc-aqi | grep '\[admin\]'`)
 
 ### ตั้งฐานข้อมูล
 
-ใช้ PostgreSQL ที่มีอยู่ สร้าง database กับ user ให้แอป (ตารางแอปสร้างเองครั้งแรกที่ใช้):
+ค่าเริ่มต้นใช้ service `db` ใน `docker-compose.yml` แค่ตั้งค่าใน `.env` (ดู `.env.example`) แล้ว `docker compose up -d`
+ตารางและข้อมูลเริ่มต้น (สถานี CMU, เกณฑ์ คพ., คำแนะนำเดิม) สร้างเองครั้งแรก จากนั้นเข้า `http://<server>:6500/admin`
+
+```bash
+DB_PASSWORD=ค่าจาก openssl rand -hex 24
+SESSION_SECRET=ค่าจาก openssl rand -hex 32
+```
+
+สำรองข้อมูล: `docker exec scmc-aqi-db pg_dump -U scmc scmc_aqi > scmc_aqi.sql`
+
+**ใช้ PostgreSQL ที่มีอยู่แล้วแทน**: สร้าง database กับ user ให้แอป แล้วตั้ง `DATABASE_URL` ใน `.env`
+(service `db` ยังถูกสร้างอยู่ ถ้าไม่ใช้ให้ลบออกจาก `docker-compose.yml` พร้อม `depends_on`)
 
 ```sql
 CREATE USER scmc WITH PASSWORD 'รหัสที่สุ่มมา';
 CREATE DATABASE scmc_aqi OWNER scmc;
 ```
 
-ตั้งใน `.env` ข้าง `docker-compose.yml` แล้ว `docker compose up -d`:
-
-```bash
-DATABASE_URL=postgres://scmc:รหัสที่สุ่มมา@host.docker.internal:5432/scmc_aqi
-ADMIN_PASSWORD=รหัสเข้าหลังบ้าน
-SESSION_SECRET=ค่าจาก openssl rand -hex 32
-```
-
 PostgreSQL บนเครื่อง host ต้องรับการเชื่อมต่อจาก Docker ด้วย (`listen_addresses` และ `pg_hba.conf` ให้ subnet ของ Docker เช่น `172.16.0.0/12`)
 
 **ถ้า DB ล่ม**: หน้าเว็บใช้ค่าล่าสุดที่อ่านได้ต่อ (ถ้า process เพิ่งเริ่มและไม่เคยอ่านได้ ใช้ค่าเริ่มต้นจากโค้ด ซึ่งมีแค่สถานี CMU) หลังบ้านจะขึ้นแถบเตือนและบันทึกไม่ได้จนกว่า DB จะกลับมา
 
-**ความปลอดภัย**: ควรเปิด `/admin` ผ่าน HTTPS เท่านั้น (cookie ตั้ง `Secure`) ลองรหัสผิดได้ 5 ครั้งต่อนาทีต่อ IP
+**ความปลอดภัย**: ควรเปิด `/admin` ผ่าน HTTPS เท่านั้น (cookie ตั้ง `Secure`) — ทดสอบบนเครื่องตัวเองผ่าน `http://localhost` ได้ใน Chrome/Firefox ลองรหัสผิดได้ 5 ครั้งต่อนาทีต่อ IP
 
 ## SEO
 

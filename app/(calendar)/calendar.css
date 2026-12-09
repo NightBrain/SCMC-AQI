@@ -1,0 +1,1070 @@
+:root {
+  --font-main: var(--font-prompt), 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+  --theme-color: #00ccff;
+  --theme-text: #0099cc;
+  color-scheme: light;
+  --bg-page: #eaf0f6;
+  --text-1: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0.5rem 1.4rem -0.6rem rgba(15, 23, 42, 0.12);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-main);
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  min-height: 100dvh;
+  color: var(--text-1);
+  background: radial-gradient(60rem 30rem at 15% -10%, color-mix(in srgb, var(--theme-color) 28%, transparent), transparent), linear-gradient(#f8fafc, #e3ebf3) fixed;
+  background-color: var(--bg-page);
+}
+a {
+  color: inherit;
+}
+
+.cal-page {
+  width: min(100%, 46rem);
+  margin: 0 auto;
+  padding: 1rem 1rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+/* หัวหน้า: โลโก้ + ชื่อ/ตัวเลือกสถานี ซ้าย ปุ่มขวา (หน้าตาเดียวกับหน้ารายละเอียด) */
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.cal-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.cal-badge {
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  box-shadow: 0 0.3rem 0.8rem rgba(104, 106, 168, 0.3);
+}
+.cal-brand-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cal-brand-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.cal-brand-sub {
+  display: flex;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-3);
+  min-width: 0;
+}
+.station-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  max-width: 100%;
+  margin: -0.1rem 0 -0.1rem -0.3rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.5rem;
+  transition: background 0.15s;
+}
+.station-picker > i:first-child {
+  color: var(--theme-text);
+}
+.station-picker:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.station-picker:focus-within {
+  background: rgba(0, 0, 0, 0.09);
+}
+.station-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.station-caret {
+  font-size: 0.7em;
+  opacity: 0.6;
+}
+.station-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+  border: 0;
+  outline: none;
+}
+.cal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.cal-btn {
+  height: 2.4rem;
+  padding: 0 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-1);
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.32));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0.25rem 0.8rem -0.3rem rgba(15, 23, 42, 0.2);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  transition: background 0.2s;
+}
+.cal-btn i {
+  color: var(--text-3);
+  transition: color 0.2s;
+}
+.cal-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
+}
+.cal-btn:hover i {
+  color: var(--theme-text);
+}
+.cal-noscript {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+.cal-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.cal-title i {
+  color: var(--theme-text);
+}
+
+.cal-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 1.4rem;
+  box-shadow: var(--card-shadow);
+  padding: 1rem 1rem 1.1rem;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.cal-month {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.cal-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-2);
+  text-decoration: none;
+}
+a.cal-step:hover {
+  background: rgba(15, 23, 42, 0.12);
+}
+.cal-step.is-off {
+  opacity: 0.3;
+}
+
+.cal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.cal-wd {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-3);
+  padding-bottom: 0.15rem;
+}
+.cal-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-height: 2.9rem;
+  border-radius: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.cal-cell.is-blank {
+  visibility: hidden;
+}
+.cal-cell.no-data {
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-3);
+}
+.cal-cell.is-future {
+  color: rgba(100, 116, 139, 0.45);
+  border: 1px dashed rgba(15, 23, 42, 0.1);
+}
+.cal-cell.is-today {
+  outline: 2px solid var(--text-1);
+  outline-offset: 1px;
+}
+.cal-d {
+  position: absolute;
+  top: 0.22rem;
+  left: 0.4rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.cal-v {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 0.55rem;
+}
+.cal-cell.is-future .cal-d {
+  position: static;
+}
+
+.cal-summary {
+  margin-top: 0.9rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.cal-summary b {
+  color: var(--text-1);
+}
+.cal-summary.is-empty {
+  color: var(--text-3);
+}
+.cal-legend {
+  margin-top: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.9rem;
+  list-style: none;
+  font-size: 0.74rem;
+  color: var(--text-2);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cal-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+.cal-note {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-3);
+  text-align: center;
+}
+.cal-note a {
+  text-decoration: none;
+}
+.cal-note a:hover {
+  text-decoration: underline;
+}
+.cal-empty {
+  padding: 2rem 0;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* เลย์เอาต์ 2 คอลัมน์: ปฏิทินซ้าย กราฟรวมขวา (จอแคบเรียงต่อกัน) */
+.cal-layout {
+  display: grid;
+  gap: 0.9rem;
+}
+.cal-mc-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.cal-mc-title i {
+  color: var(--theme-text);
+}
+.cal-mc-note {
+  margin: 0.25rem 0 0.7rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.cal-mc-when {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-2);
+  margin-bottom: 0.4rem;
+}
+.cal-mc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.cal-mc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.cal-mc-chip b {
+  font-weight: 700;
+}
+.cal-mc-chip small {
+  color: var(--text-3);
+  font-size: 0.68rem;
+}
+.cal-mc-chip.is-off {
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-3);
+  border-style: dashed;
+}
+.cal-mc-sw {
+  width: 1.4rem;
+  height: 0.5rem;
+  flex: none;
+}
+.cal-mc-chip.is-off .cal-mc-sw {
+  opacity: 0.35;
+}
+.cal-mc-chip.is-off b {
+  font-weight: 500;
+}
+.cal-mc {
+  display: flex;
+  flex-direction: column;
+}
+/* กราฟยืดเต็มความสูงของการ์ด (ให้กล่องสองฝั่งสูงเท่ากัน) เส้น/จุดไม่ผิดสัดส่วนเพราะใช้ non-scaling-stroke */
+.cal-mc-svg {
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 13rem;
+  touch-action: pan-y;
+}
+.cal-mc-svg path,
+.cal-mc-svg line {
+  vector-effect: non-scaling-stroke;
+}
+.cal-mc-ticks {
+  position: relative;
+  height: 1.2rem;
+  margin-top: 0.15rem;
+}
+.cal-mc-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+.cal-mc-axis {
+  stroke: rgba(15, 23, 42, 0.25);
+  stroke-width: 1;
+}
+.cal-mc-grid {
+  stroke: rgba(15, 23, 42, 0.08);
+  stroke-width: 1;
+}
+.cal-mc-cross {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.cal-mc-s.is-off {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .cal-page {
+    width: min(100%, 76rem);
+  }
+  .cal-layout {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .cal-page {
+    padding: 0.75rem 0.6rem 2rem;
+  }
+  .cal-card {
+    padding: 0.8rem 0.6rem 1rem;
+    border-radius: 1.1rem;
+  }
+  .cal-row,
+  .cal-grid {
+    gap: 0.2rem;
+  }
+  .cal-cell {
+    min-height: 2.6rem;
+    border-radius: 0.55rem;
+  }
+  .cal-v {
+    font-size: 1rem;
+  }
+  .cal-btn {
+    padding: 0;
+    width: 2.4rem;
+    justify-content: center;
+  }
+  .cal-btn-text {
+    display: none;
+  }
+  .cal-brand-title {
+    font-size: 1.15rem;
+  }
+  .cal-badge {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+}
+
+/* เลือกค่าที่แสดงบนปฏิทิน */
+.cal-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.7rem 0 0.8rem;
+}
+.cal-chip {
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.cal-chip:hover {
+  background: rgba(15, 23, 42, 0.11);
+}
+.cal-chip.is-current {
+  background: var(--text-1);
+  color: #fff;
+}
+a.cal-cell {
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+a.cal-cell:hover {
+  transform: scale(1.04);
+}
+a.cal-cell.is-selected {
+  outline: 3px solid var(--text-1);
+  outline-offset: 1px;
+}
+.cal-v.is-long {
+  font-size: 0.95rem;
+}
+
+/* รายละเอียดของวันที่เลือก */
+.cal-day {
+  margin-top: 1rem;
+  padding: 0.8rem 0.9rem 0.9rem;
+  border-radius: 1rem;
+  background: rgba(15, 23, 42, 0.04);
+}
+.cal-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+  font-size: 0.95rem;
+}
+.cal-day-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  color: var(--text-3);
+  text-decoration: none;
+}
+.cal-day-close:hover {
+  background: rgba(15, 23, 42, 0.08);
+}
+.cal-day-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.5rem;
+}
+.cal-day-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.9);
+}
+.cal-day-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.cal-day-val b {
+  font-size: 1.15rem;
+}
+.cal-day-val small {
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+.cal-day-tag {
+  align-self: flex-start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.cal-day-note {
+  margin-top: 0.6rem;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+/* แผนที่สถานี */
+.map-layout {
+  position: absolute;
+  inset: 0;
+}
+.map-title {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.map-title i {
+  color: var(--theme-text);
+}
+.map-list {
+  position: absolute;
+  z-index: 1100;
+  left: 0.7rem;
+  top: 5rem;
+  width: 19rem;
+  max-height: calc(100% - 8.6rem);
+  overflow: auto;
+}
+.has-sel .map-list {
+  display: none;
+}
+.map-stations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.map-st {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.9rem;
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-1);
+  text-decoration: none;
+}
+.map-st:hover {
+  background: rgba(15, 23, 42, 0.09);
+}
+.map-st.is-current {
+  outline: 2px solid var(--text-1);
+  outline-offset: -2px;
+}
+.map-st.is-nocoords {
+  opacity: 0.7;
+}
+.map-st-aqi {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.map-st-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.map-st-text b {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.map-st-text small {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.map-box {
+  height: 100%;
+  background: #dbe5ee;
+}
+.map-pin-wrap {
+  background: none;
+  border: 0;
+}
+.map-pin {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  font: 700 14px/1 var(--font-main);
+}
+.map-pin.is-focus {
+  width: 44px;
+  height: 44px;
+  margin: -3px 0 0 -3px;
+  outline: 3px solid var(--text-1);
+}
+.map-pin.is-empty {
+  font-weight: 500;
+}
+/* การ์ด AQI ของสถานีที่เลือก (ซ้อนบนแผนที่) */
+.map-card {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.map-panel {
+  position: absolute;
+  z-index: 1100;
+  left: 0.7rem;
+  top: 5rem;
+  bottom: 3.4rem;
+  width: min(40%, 22.5rem);
+  overflow: auto;
+  padding: 0.9rem 0.9rem 0.8rem;
+  border-radius: 1.2rem;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 0.6rem 1.8rem -0.5rem rgba(15, 23, 42, 0.35);
+}
+.map-panel-x {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--text-1);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.map-panel-x:hover {
+  background: rgba(15, 23, 42, 0.15);
+}
+.map-panel-head {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-2);
+  padding-right: 2.4rem;
+}
+.map-panel-head i {
+  color: var(--lv);
+}
+.map-panel-name {
+  margin: 0.2rem 2.4rem 0.5rem 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.map-hero {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.4rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+.map-face {
+  width: min(9rem, 46%);
+  aspect-ratio: 1;
+}
+.map-nums {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.map-num {
+  display: grid;
+  justify-items: center;
+}
+.map-num b {
+  font-size: clamp(1.8rem, 5.5vw, 2.8rem);
+  line-height: 1;
+  font-weight: 800;
+  color: var(--ink);
+}
+.map-num small {
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.map-num-sep {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(15, 23, 42, 0.12);
+}
+.map-pill {
+  padding: 0.25rem 1.1rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.map-avg-note {
+  margin: 0.55rem 0;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.map-advice {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+.map-advice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+.map-advice li:first-child {
+  border-top: 0;
+}
+.map-advice-t {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+.map-advice-t i {
+  width: 1.1rem;
+  margin-right: 0.15rem;
+  text-align: center;
+  color: var(--ink);
+}
+.map-advice b {
+  font-size: 0.82rem;
+  text-align: right;
+  color: var(--ink);
+}
+.map-empty {
+  margin: 1rem 0;
+  text-align: center;
+  color: var(--text-3);
+}
+.map-panel-links {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin-top: 0.7rem;
+}
+.map-panel-links a {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--theme-text);
+  text-decoration: none;
+}
+.map-panel-links a:hover {
+  text-decoration: underline;
+}
+/* แผนที่เต็มหน้าจอ: หัวหน้า/รายการ/คำอธิบายสีลอยอยู่บนแผนที่ */
+.map-page {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  display: block;
+  overflow: hidden;
+}
+.map-head {
+  position: absolute;
+  z-index: 1200;
+  top: 0.7rem;
+  left: 0.7rem;
+  width: max-content;
+  max-width: calc(100% - 1.4rem);
+  gap: 1.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 1.2rem;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: blur(6px);
+}
+.map-legend {
+  position: absolute;
+  z-index: 1100;
+  left: 0.7rem;
+  bottom: 0.7rem;
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--card-shadow);
+  justify-content: center;
+}
+.map-head .cal-brand-title {
+  white-space: nowrap;
+}
+.map-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Glass morphism: ทุกชิ้นที่ลอยบนแผนที่เป็นกระจกฝ้า (เบลอพื้นหลัง + ขอบสว่าง + เงาบาง) */
+.map-head,
+.map-list,
+.map-legend,
+.map-panel,
+.map-page .leaflet-bar a,
+.map-page .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.map-panel {
+  background: rgba(255, 255, 255, 0.5);
+}
+.map-head .cal-btn,
+.map-st,
+.map-panel-x {
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.map-head .cal-btn:hover,
+.map-st:hover,
+.map-panel-x:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+.map-hero,
+.map-advice {
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+.map-advice li {
+  border-top-color: rgba(255, 255, 255, 0.7);
+}
+.map-num-sep {
+  background: rgba(15, 23, 42, 0.14);
+}
+.map-page .leaflet-bar {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+.map-page .leaflet-bar a {
+  color: var(--text-1);
+  border-bottom-color: rgba(255, 255, 255, 0.6);
+}
+.map-page .leaflet-bar a:hover {
+  background: rgba(255, 255, 255, 0.75);
+}
+.map-page .leaflet-control-attribution {
+  border-radius: 0.7rem 0 0 0;
+  border-width: 1px 0 0 1px;
+  color: var(--text-2);
+}
+.map-pin {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+/* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: ใช้พื้นขาวทึบกว่าเดิมเพื่อให้ตัวอักษรยังอ่านง่าย */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .map-head,
+  .map-list,
+  .map-legend,
+  .map-panel,
+  .map-page .leaflet-control-attribution {
+    background: rgba(255, 255, 255, 0.95);
+  }
+}
+
+@media (max-width: 700px) {
+  .map-head {
+    top: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+    max-width: none;
+    gap: 0.8rem;
+  }
+  .map-head .cal-brand-title {
+    white-space: normal;
+  }
+  .map-legend {
+    left: 0.5rem;
+    right: 0.5rem;
+    top: 4.6rem;
+    bottom: auto;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 1rem;
+  }
+  .map-list {
+    left: 0.5rem;
+    right: 0.5rem;
+    top: auto;
+    bottom: 1.6rem;
+    width: auto;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    border: 0;
+  }
+  .map-title {
+    display: none;
+  }
+  .map-stations {
+    display: flex;
+    overflow-x: auto;
+    padding: 0.2rem 0.1rem 0.4rem;
+    gap: 0.5rem;
+  }
+  .map-stations li {
+    flex: none;
+  }
+  .map-st {
+    width: 12.5rem;
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+  .leaflet-control-zoom {
+    display: none;
+  }
+  .map-panel {
+    left: 0.5rem;
+    right: 0.5rem;
+    top: auto;
+    bottom: 1.6rem;
+    width: auto;
+    max-height: 62%;
+  }
+  .map-hero {
+    grid-template-columns: auto 1fr;
+    justify-items: stretch;
+    align-items: center;
+    column-gap: 0.8rem;
+  }
+  .map-face {
+    width: 4.6rem;
+    grid-row: 1 / span 2;
+  }
+  .map-pill {
+    justify-self: start;
+  }
+  .map-nums {
+    justify-content: flex-start;
+  }
+  .map-num b {
+    font-size: 1.9rem;
+  }
+}
+
+/* จอเตี้ย (มือถือแนวนอน): ซ่อนคำอธิบายสีให้แผนที่มีที่มากขึ้น */
+@media (max-height: 520px) {
+  .map-legend {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (min-width: 701px) {
+  .map-list {
+    top: 4.4rem;
+    max-height: calc(100% - 5rem);
+  }
+  .map-panel {
+    top: 4.4rem;
+    bottom: 0.7rem;
+  }
+}

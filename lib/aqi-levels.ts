@@ -10,15 +10,17 @@ export type AqiLevel = {
   range: string; // ช่วงค่าบนแถบสเกล
   type: 'happy' | 'sad';
   textOnColor: string;
+  /** หน้าตาของระดับ 0–4 (ดู LevelConfig.face) */
+  face: number;
 };
 
 // เกณฑ์ AQI ของประเทศไทย (กรมควบคุมมลพิษ) 5 ระดับ
 export var AQI_LEVELS: AqiLevel[] = [
-  { max: 25, color: '#00CCFF', ink: '#0099CC', text: 'อากาศดีมาก', label: 'ดีมาก', range: '0 - 25', type: 'happy', textOnColor: '#1a1a1a' },
-  { max: 50, color: '#92D050', ink: '#5A9A1E', text: 'อากาศดี', label: 'ดี', range: '26 - 50', type: 'happy', textOnColor: '#1a1a1a' },
-  { max: 100, color: '#FFFF00', ink: '#B8A200', text: 'อากาศปานกลาง', label: 'ปานกลาง', range: '51 - 100', type: 'happy', textOnColor: '#1a1a1a' },
-  { max: 200, color: '#FFA200', ink: '#E08A00', text: 'เริ่มมีผลกระทบต่อสุขภาพ', label: 'เริ่มมีผลกระทบต่อสุขภาพ', range: '101 - 200', type: 'sad', textOnColor: '#1a1a1a' },
-  { max: 300, color: '#F04646', ink: '#E03030', text: 'มีผลกระทบต่อสุขภาพ', label: 'มีผลกระทบต่อสุขภาพ', range: '201 ขึ้นไป', type: 'sad', textOnColor: 'white' },
+  { max: 25, color: '#00CCFF', ink: '#0099CC', text: 'อากาศดีมาก', label: 'ดีมาก', range: '0 - 25', type: 'happy', textOnColor: '#1a1a1a', face: 0 },
+  { max: 50, color: '#92D050', ink: '#5A9A1E', text: 'อากาศดี', label: 'ดี', range: '26 - 50', type: 'happy', textOnColor: '#1a1a1a', face: 1 },
+  { max: 100, color: '#FFFF00', ink: '#B8A200', text: 'อากาศปานกลาง', label: 'ปานกลาง', range: '51 - 100', type: 'happy', textOnColor: '#1a1a1a', face: 2 },
+  { max: 200, color: '#FFA200', ink: '#E08A00', text: 'เริ่มมีผลกระทบต่อสุขภาพ', label: 'เริ่มมีผลกระทบต่อสุขภาพ', range: '101 - 200', type: 'sad', textOnColor: '#1a1a1a', face: 3 },
+  { max: 300, color: '#F04646', ink: '#E03030', text: 'มีผลกระทบต่อสุขภาพ', label: 'มีผลกระทบต่อสุขภาพ', range: '201 ขึ้นไป', type: 'sad', textOnColor: 'white', face: 4 },
 ];
 
 export function getAqiLevelIndex(aqi: number, levels?: Array<{ max: number }>): number {
@@ -35,7 +37,7 @@ export function rangeText(maxes: number[], i: number): string {
   return i === maxes.length - 1 ? lo + ' ขึ้นไป' : lo + ' - ' + maxes[i];
 }
 
-// ระดับจากหลังบ้าน (LevelConfig) -> รูปแบบที่หน้า signage ใช้ (ระดับ 0-2 หน้ายิ้ม, 3 ขึ้นไปหน้าเศร้า)
+// ระดับจากหลังบ้าน (LevelConfig) -> รูปแบบที่หน้า signage ใช้ (หน้าตา 0-2 = หน้ายิ้ม, 3 ขึ้นไป = หน้าเศร้า)
 export function levelsFromConfig(cfg: LevelConfig[]): AqiLevel[] {
   var maxes = cfg.map(function (l) { return l.max; });
   return cfg.map(function (l, i) {
@@ -46,16 +48,19 @@ export function levelsFromConfig(cfg: LevelConfig[]): AqiLevel[] {
       text: l.text,
       label: l.label,
       range: rangeText(maxes, i),
-      type: i < 3 ? 'happy' : 'sad',
+      type: l.face <= 2 ? 'happy' : 'sad',
       textOnColor: l.onColor,
+      face: l.face,
     } as AqiLevel;
   });
 }
 
 // ค่าเริ่มต้นสำหรับหลังบ้าน = เกณฑ์ทางการด้านบน
 export function levelsToConfig(levels: AqiLevel[]): LevelConfig[] {
-  return levels.map(function (l) {
+  return levels.map(function (l, i) {
     return {
+      id: 'l' + (i + 1),
+      face: l.face,
       max: l.max,
       color: l.color,
       ink: l.ink,

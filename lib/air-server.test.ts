@@ -109,3 +109,65 @@ describe('createAirService', () => {
     expect(await p).toBeNull();
   });
 });
+
+describe('createAirService: ค่าเฉลี่ย 24 ชม. ณ 07:00 ของต้นทางที่มีประวัติแค่ 24 ชม. (เช่น CMU)', () => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  // ประวัติรายชั่วโมง 24 ชม. ล่าสุด + ค่าปัจจุบัน จบที่ (วันที่ 08/12 ชั่วโมง endHour) ค่า PM2.5 = pm
+  function cmu(endHour: number, pm: number, last = pm) {
+    const rows = [];
+    for (let i = 23; i >= 0; i--) {
+      const t = 24 * 8 + endHour - i - 1; // ชั่วโมงสัมบูรณ์ (วัน*24+ชม.) ของแถวก่อนหน้าปัจจุบัน
+      rows.push({ timestamp: `${pad(Math.floor(t / 24))}/12/2026 ${pad(t % 24)}:00:00`, pm25: pm, aqi: '-' });
+    }
+    return { status: 'success', data: { aqi: 47, temp: 30, pm25: last, pm25Avg24h: 16.3, timestamp: `08/12/2026 ${pad(endHour)}:00:00`, history: rows } };
+  }
+  const memStore = () => {
+    let v: { day: string; avg: number; n: number } | null = null;
+    return { get value() { return v; }, load: async () => v, save: async (h: { day: string; avg: number; n: number }) => { v = h; } };
+  };
+
+  test('after 07:00 the average is computed once, remembered, and stays the same while hourly values change', async () => {
+    const store = memStore();
+    let body = cmu(8, 20); // 08:00: ประวัติยังครอบคลุมรอบ 07:00 เกือบครบ
+    const fetchFn = vi.fn(async () => jsonResponse(body));
+    const svc = createAirService({ fetchFn, ttlMs: 0, held: store });
+    const a = await svc.get();
+    expect(a!.payload.data).toMatchObject({ pm25Avg24h: 20, pm25AvgAt: '07:00', aqi: 38 });
+    expect(store.value).toMatchObject({ day: '2026-12-08', avg: 20 });
+
+    // บ่าย: ประวัติไม่ครอบคลุมรอบ 07:00 แล้ว และฝุ่นรายชั่วโมงพุ่ง แต่ค่าเฉลี่ยยังเป็นของรอบ 07:00
+    body = cmu(17, 90);
+    const b = await svc.get();
+    expect(b!.payload.data).toMatchObject({ pm25: 90, pm25Avg24h: 20, pm25AvgAt: '07:00', aqi: 38 });
+  });
+
+  test('a restart in the afternoon still finds the remembered value', async () => {
+    const store = memStore();
+    await store.save({ day: '2026-12-08', avg: 12.5, n: 24 });
+    const svc = createAirService({ fetchFn: (async () => jsonResponse(cmu(17, 90))) as unknown as typeof fetch, ttlMs: 0, held: store });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25Avg24h: 12.5, pm25AvgAt: '07:00' });
+  });
+
+  test('a remembered value from an earlier day is not used (falls back to the source value)', async () => {
+    const store = memStore();
+    await store.save({ day: '2026-12-07', avg: 12.5, n: 24 });
+    const svc = createAirService({ fetchFn: (async () => jsonResponse(cmu(17, 90))) as unknown as typeof fetch, ttlMs: 0, held: store });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25Avg24h: 16.3, aqi: 47 });
+    expect((r!.payload.data as Record<string, unknown>).pm25AvgAt).toBeUndefined();
+  });
+
+  test('without a store the source values are untouched', async () => {
+    const svc = createAirService({ fetchFn: (async () => jsonResponse(cmu(8, 20))) as unknown as typeof fetch, ttlMs: 0 });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25Avg24h: 16.3, aqi: 47 });
+  });
+
+  test('a failing store does not break the response', async () => {
+    const store = { load: async () => { throw new Error('db down'); }, save: async () => { throw new Error('db down'); } };
+    const svc = createAirService({ fetchFn: (async () => jsonResponse(cmu(8, 20))) as unknown as typeof fetch, ttlMs: 0, held: store });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25Avg24h: 20, pm25AvgAt: '07:00' });
+  });
+});

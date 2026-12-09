@@ -1,10 +1,12 @@
 // ตรวจค่าที่มาจากหลังบ้าน (ตอนบันทึก) และจากฐานข้อมูล (ตอนอ่าน) โดยไม่พึ่งไลบรารีภายนอก
 // ทุกฟังก์ชันคืน { ok: true, value } หรือ { ok: false, errors } (ข้อความภาษาไทยสำหรับแสดงในฟอร์ม)
-import { LEVEL_COUNT, type Advice, type LevelConfig } from './types';
+import { DEFAULT_TOPICS, TOPIC_ICONS } from '../advice-topics';
+import { FACE_COUNT, MAX_LEVELS, MAX_TOPICS, MIN_LEVELS, MIN_TOPICS, type Advice, type AdviceTopic, type LevelConfig, type LevelHealth } from './types';
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: string[] };
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
+const LEVEL_ID_RE = /^[a-z0-9-]{1,24}$/;
 const SLUG_RE = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
 // slug ห้ามชนกับ path ของระบบ
 const RESERVED_SLUGS = ['admin', 'api', 'detail', 'js', 's', 'v2', 'static', '_next'];
@@ -12,6 +14,9 @@ const RESERVED_SLUGS = ['admin', 'api', 'detail', 'js', 's', 'v2', 'static', '_n
 export const MAX_TEXT = 60;
 export const MAX_ADVICE = 40;
 export const MAX_NAME = 80;
+export const MAX_EN = 40;
+export const MAX_HEALTH_ITEM = 300;
+export const MAX_HEALTH_ITEMS = 10;
 
 function str(x: unknown): string {
   return typeof x === 'string' ? x.trim() : '';
@@ -30,17 +35,31 @@ function color(errors: string[], label: string, raw: unknown): string {
   return v.toUpperCase();
 }
 
+/** จำนวนระดับที่ยอมรับ */
+export function levelCountError(n: number): string | null {
+  return n < MIN_LEVELS || n > MAX_LEVELS ? 'ต้องมี ' + MIN_LEVELS + '–' + MAX_LEVELS + ' ระดับ' : null;
+}
+
 export function parseLevels(raw: unknown): Result<LevelConfig[]> {
   const errors: string[] = [];
-  if (!Array.isArray(raw) || raw.length !== LEVEL_COUNT) {
-    return { ok: false, errors: ['ต้องมี ' + LEVEL_COUNT + ' ระดับพอดี'] };
-  }
+  if (!Array.isArray(raw)) return { ok: false, errors: ['รูปแบบระดับ AQI ไม่ถูกต้อง'] };
+  const countErr = levelCountError(raw.length);
+  if (countErr) return { ok: false, errors: [countErr] };
+  const seen = new Set<string>();
   const out: LevelConfig[] = raw.map((r, i) => {
     const o = (r ?? {}) as Record<string, unknown>;
     const n = 'ระดับที่ ' + (i + 1) + ': ';
     const max = Number(o.max);
     if (!Number.isInteger(max) || max < 1 || max > 9999) errors.push(n + 'ค่าสูงสุดต้องเป็นจำนวนเต็ม 1–9999');
+    // ข้อมูลเก่าไม่มี id / face: ให้ตามลำดับ (l1, l2, … และหน้าตาไล่ตามระดับ)
+    let id = str(o.id) || 'l' + (i + 1);
+    if (!LEVEL_ID_RE.test(id) || seen.has(id)) id = 'l' + (i + 1) + '-' + i;
+    seen.add(id);
+    const faceRaw = o.face === undefined || o.face === '' ? Math.min(i, FACE_COUNT - 1) : Number(o.face);
+    const face = Number.isInteger(faceRaw) && faceRaw >= 0 && faceRaw < FACE_COUNT ? faceRaw : 0;
     return {
+      id,
+      face,
       max,
       color: color(errors, n + 'สีของระดับ', o.color),
       ink: color(errors, n + 'สีเข้ม', o.ink),
@@ -57,24 +76,89 @@ export function parseLevels(raw: unknown): Result<LevelConfig[]> {
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
-export function parseAdvice(raw: unknown): Result<Advice[]> {
-  const errors: string[] = [];
-  if (!Array.isArray(raw) || raw.length !== LEVEL_COUNT) {
-    return { ok: false, errors: ['ต้องมีคำแนะนำ ' + LEVEL_COUNT + ' ระดับพอดี'] };
+export const MAX_TOPIC_TITLE = 30;
+const TOPIC_ID_RE = /^[a-z0-9-]{1,24}$/;
+
+/** หัวข้อคำแนะนำ 1–3 หัวข้อ: รหัสไม่ซ้ำ ชื่อไม่ว่าง ไอคอนต้องอยู่ในชุดที่มี */
+export function parseTopics(raw: unknown): Result<AdviceTopic[]> {
+  if (!Array.isArray(raw)) return { ok: false, errors: ['รูปแบบหัวข้อคำแนะนำไม่ถูกต้อง'] };
+  if (raw.length < MIN_TOPICS || raw.length > MAX_TOPICS) {
+    return { ok: false, errors: ['หัวข้อคำแนะนำต้องมี ' + MIN_TOPICS + '–' + MAX_TOPICS + ' หัวข้อ'] };
   }
+  const errors: string[] = [];
+  const seen = new Set<string>();
   const out = raw.map((r, i) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    const n = 'ระดับที่ ' + (i + 1) + ': ';
-    return {
-      outdoor: text(errors, n + 'กิจกรรมกลางแจ้ง', o.outdoor, MAX_ADVICE),
-      mask: text(errors, n + 'หน้ากากอนามัย', o.mask, MAX_ADVICE),
-      window: text(errors, n + 'การระบายอากาศ', o.window, MAX_ADVICE),
-    };
+    const n = 'หัวข้อที่ ' + (i + 1) + ': ';
+    const id = str(o.id);
+    if (!TOPIC_ID_RE.test(id) || seen.has(id)) errors.push(n + 'รหัสหัวข้อไม่ถูกต้องหรือซ้ำ');
+    seen.add(id);
+    const icon = str(o.icon);
+    if (!Object.prototype.hasOwnProperty.call(TOPIC_ICONS, icon)) errors.push(n + 'ไอคอนไม่ถูกต้อง');
+    return { id, title: text(errors, n + 'ชื่อหัวข้อ', o.title, MAX_TOPIC_TITLE), icon };
   });
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
-export type StationInput = { slug: string; name: string; sourceUrl: string; enabled: boolean; sort: number };
+/** คำแนะนำต้องมีเท่าจำนวนระดับ (count) และมีข้อความครบทุกหัวข้อ (เก็บเฉพาะหัวข้อที่มี) */
+export function parseAdvice(raw: unknown, count: number, topics: AdviceTopic[] = DEFAULT_TOPICS): Result<Advice[]> {
+  const errors: string[] = [];
+  if (!Array.isArray(raw) || raw.length !== count) {
+    return { ok: false, errors: ['ต้องมีคำแนะนำ ' + count + ' ระดับพอดี'] };
+  }
+  const out = raw.map((r, i) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const n = 'ระดับที่ ' + (i + 1) + ': ';
+    const a: Advice = {};
+    for (const t of topics) a[t.id] = text(errors, n + t.title, o[t.id], MAX_ADVICE);
+    return a;
+  });
+  return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+const GROUP_LABELS: Record<'all' | 'gen' | 'risk', string> = { all: 'ประชาชนทุกคน', gen: 'ประชาชนทั่วไป', risk: 'ประชาชนกลุ่มเสี่ยง' };
+
+/** แยกข้อความในช่องกรอก (บรรทัดละข้อ) เป็นรายการ ตัดบรรทัดว่างทิ้ง */
+export function splitLines(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((x) => str(x)).filter(Boolean);
+  return str(raw).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+}
+
+/** คำอธิบายในกล่องเกณฑ์ AQI: ชื่ออังกฤษ + คำแนะนำ 3 กลุ่ม (ต้องมีอย่างน้อย 1 ข้อต่อระดับ) */
+export function parseHealth(raw: unknown, count: number): Result<LevelHealth[]> {
+  const errors: string[] = [];
+  if (!Array.isArray(raw) || raw.length !== count) {
+    return { ok: false, errors: ['ต้องมีคำอธิบาย ' + count + ' ระดับพอดี'] };
+  }
+  const out = raw.map((r, i) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const n = 'ระดับที่ ' + (i + 1) + ': ';
+    const h: LevelHealth = { en: text(errors, n + 'ชื่ออังกฤษ', o.en, MAX_EN), all: [], gen: [], risk: [] };
+    for (const key of ['all', 'gen', 'risk'] as const) {
+      const items = splitLines(o[key]);
+      if (items.length > MAX_HEALTH_ITEMS) errors.push(n + GROUP_LABELS[key] + ' ใส่ได้ไม่เกิน ' + MAX_HEALTH_ITEMS + ' ข้อ');
+      if (items.some((x) => x.length > MAX_HEALTH_ITEM)) errors.push(n + GROUP_LABELS[key] + ' แต่ละข้อยาวไม่เกิน ' + MAX_HEALTH_ITEM + ' ตัวอักษร');
+      h[key] = items;
+    }
+    if (!h.all.length && !h.gen.length && !h.risk.length) errors.push(n + 'ต้องมีคำแนะนำอย่างน้อย 1 ข้อ');
+    return h;
+  });
+  return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+export type StationInput = { slug: string; name: string; sourceUrl: string; enabled: boolean; sort: number; lat: number | null; lng: number | null };
+
+// พิกัดเว้นว่างได้ (ทั้งคู่): ไม่ระบุ = ไม่นำสถานีนี้ไปคิดหาสถานีใกล้สุด
+function coord(errors: string[], label: string, raw: unknown, limit: number): number | null {
+  const v = typeof raw === 'number' ? String(raw) : str(raw);
+  if (!v) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || Math.abs(n) > limit) {
+    errors.push(label + ' ต้องเป็นตัวเลขระหว่าง -' + limit + ' ถึง ' + limit);
+    return null;
+  }
+  return n;
+}
 
 export function parseStation(raw: Record<string, unknown>): Result<StationInput> {
   const errors: string[] = [];
@@ -94,5 +178,8 @@ export function parseStation(raw: Record<string, unknown>): Result<StationInput>
   const sort = Number(raw.sort ?? 0);
   if (!Number.isInteger(sort) || Math.abs(sort) > 9999) errors.push('ลำดับต้องเป็นจำนวนเต็ม');
   const enabled = raw.enabled === true || raw.enabled === 'on' || raw.enabled === 'true';
-  return errors.length ? { ok: false, errors } : { ok: true, value: { slug, name, sourceUrl, enabled, sort } };
+  const lat = coord(errors, 'ละติจูด', raw.lat, 90);
+  const lng = coord(errors, 'ลองจิจูด', raw.lng, 180);
+  if ((lat === null) !== (lng === null) && !errors.length) errors.push('ต้องกรอกละติจูดและลองจิจูดคู่กัน (หรือเว้นว่างทั้งคู่)');
+  return errors.length ? { ok: false, errors } : { ok: true, value: { slug, name, sourceUrl, enabled, sort, lat, lng } };
 }

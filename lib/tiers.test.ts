@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { AQI_LEVELS } from './aqi-levels';
 import { isWhite } from './color';
-import { LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier } from './tiers';
+import { LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier, pm10Slot, allZeroSeries } from './tiers';
 
 describe('getTier', () => {
   test('boundaries follow the official AQI levels', () => {
@@ -28,7 +28,7 @@ describe('getTier', () => {
       expect(t.face).toContain('fill="' + AQI_LEVELS[i].color + '"');
       expect(LIGHT_TEXT[t.color]).toBe(t.light);
     });
-    expect(TIERS[0]).toMatchObject({ outdoor: 'ทำได้เต็มที่', mask: 'ไม่ต้องใส่' });
+    expect(TIERS[0].advice.slice(0, 2)).toEqual(['ทำได้เต็มที่', 'ไม่ต้องใส่']);
     expect(TIERS.every((t) => t.face.startsWith('<svg'))).toBe(true);
   });
 });
@@ -50,6 +50,14 @@ describe('getPollutantStatus', () => {
     expect(getPollutantStatus('no2', 100).text).toBe('ปานกลาง');
     expect(getPollutantStatus('so2', 76).text).toBe('เริ่มมีผล');
   });
+  test('pm10 bands (PCD 24h)', () => {
+    expect(getPollutantStatus('pm10', 50).text).toBe('ดีมาก');
+    expect(getPollutantStatus('pm10', 80).text).toBe('ดี');
+    expect(getPollutantStatus('pm10', 120).text).toBe('ปานกลาง');
+    expect(getPollutantStatus('pm10', 180).text).toBe('เริ่มมีผล');
+    expect(getPollutantStatus('pm10', 181)).toMatchObject({ text: 'อันตราย', pct: 90 });
+    expect(getPollutantStatus('pm10', '-').text).toBe('-');
+  });
   test('missing values ("-", null, NaN) do not crash', () => {
     for (const v of ['-', null, undefined, NaN]) {
       expect(getPollutantStatus('pm25', v)).toEqual({ text: '-', color: '#64748b', pct: 0 });
@@ -69,4 +77,46 @@ describe('getCompass', () => {
     expect(getCompass(null).name).toBe('นิ่ง');
     expect(getCompass(NaN).name).toBe('นิ่ง');
   });
+});
+
+describe('pm10Slot (PM10 takes the place of a pollutant card that has no value)', () => {
+  test('first empty card among o3, co, no2, so2', () => {
+    expect(pm10Slot({ pm10: 39, o3: '-', co: '-', no2: '-', so2: '-' })).toBe('o3');
+    expect(pm10Slot({ pm10: 39, o3: 29, co: '-', no2: 2, so2: '-' })).toBe('co');
+    expect(pm10Slot({ pm10: 39, o3: 29, co: 0.4, no2: 2, so2: null })).toBe('so2');
+  });
+  test('null when PM10 has no value or every other card has one', () => {
+    expect(pm10Slot({ pm10: '-', o3: '-', co: '-', no2: '-', so2: '-' })).toBeNull();
+    expect(pm10Slot({ o3: '-' })).toBeNull();
+    expect(pm10Slot({ pm10: 39, o3: 29, co: 0.4, no2: 2, so2: 1 })).toBeNull();
+    expect(pm10Slot(null)).toBeNull();
+  });
+  test('zero is a real value, not missing', () => {
+    expect(pm10Slot({ pm10: 0, o3: 0, co: 0, no2: 0, so2: 0 })).toBeNull();
+    expect(pm10Slot({ pm10: 0, o3: 0, co: 0, no2: 0, so2: '-' })).toBe('so2');
+  });
+});
+
+describe('allZeroSeries (hide a weather card whose whole 24h series is 0)', () => {
+    const hist = (vals: unknown[]) => vals.map((v) => ({ wind_speed: v }));
+
+    test('latest and every history row are 0 -> true', () => {
+        expect(allZeroSeries({ wind_speed: 0, history: hist([0, '0', 0]) }, ['wind_speed'])).toBe(true);
+    });
+    test('one non-zero value anywhere -> false', () => {
+        expect(allZeroSeries({ wind_speed: 0, history: hist([0, 0.4, 0]) }, ['wind_speed'])).toBe(false);
+        expect(allZeroSeries({ wind_speed: 1.2, history: hist([0, 0]) }, ['wind_speed'])).toBe(false);
+    });
+    test("missing values ('-', null, '') are ignored; no numbers at all -> false", () => {
+        expect(allZeroSeries({ wind_speed: '-', history: hist(['-', 0, null, '']) }, ['wind_speed'])).toBe(true);
+        expect(allZeroSeries({ wind_speed: '-', history: hist(['-', null]) }, ['wind_speed'])).toBe(false);
+    });
+    test('works across alias keys and without history', () => {
+        expect(allZeroSeries({ ws: 0 }, ['wind_speed', 'ws'])).toBe(true);
+        expect(allZeroSeries({ ws: 0, wind_speed: 2 }, ['wind_speed', 'ws'])).toBe(false);
+        expect(allZeroSeries(null, ['wind_speed'])).toBe(false);
+    });
+    test('constant non-zero pressure stays visible', () => {
+        expect(allZeroSeries({ press: 729, history: [{ press: 728 }] }, ['press'])).toBe(false);
+    });
 });

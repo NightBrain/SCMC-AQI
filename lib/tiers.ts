@@ -1,7 +1,8 @@
 // ตรรกะบริสุทธิ์ของหน้า /detail
 import { AQI_LEVELS, levelsToConfig } from './aqi-levels';
 import { isVeryLight } from './color';
-import type { Advice, LevelConfig } from './config/types';
+import { DEFAULT_TOPICS } from './advice-topics';
+import type { Advice, AdviceTopic, LevelConfig } from './config/types';
 
 export type Tier = {
   max: number;
@@ -9,13 +10,12 @@ export type Tier = {
   color: string;
   onColor: string;
   text: string;
-  outdoor: string;
-  mask: string;
-  window: string;
+  /** คำแนะนำตามลำดับหัวข้อ (topics) */
+  advice: string[];
   face: string;
 };
 
-export type PollutantType = 'pm25' | 'o3' | 'co' | 'no2' | 'so2';
+export type PollutantType = 'pm25' | 'pm10' | 'o3' | 'co' | 'no2' | 'so2';
 export type PollutantStatus = { text: string; color: string; pct: number };
 
 // tier ของหน้า /detail สร้างจากระดับ AQI + คำแนะนำ (ค่าเริ่มต้น = เกณฑ์ทางการ หรือค่าที่ตั้งในหลังบ้าน)
@@ -36,7 +36,7 @@ var FACES = [
     '<path d="M22 30 L34 38 M34 30 L22 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M46 30 L58 38 M58 30 L46 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M26 56 Q40 46 54 56" stroke="FEAT" stroke-width="5" fill="none" stroke-linecap="round"/>'
 ];
 
-// หน้ายิ้มของระดับ: สีอ่อนมาก (เช่นเหลือง) ใช้ตา/ปากและขอบสีเข้มของระดับ ให้มองเห็นบนพื้นขาว
+// หน้าตาของระดับ (index = LevelConfig.face): สีอ่อนมาก (เช่นเหลือง) ใช้ตา/ปากและขอบสีเข้มของระดับ ให้มองเห็นบนพื้นขาว
 export function tierFace(index: number, color: string, ink: string): string {
     var light = isVeryLight(color);
     return face(color, light ? ink : '#fff', FACES[Math.min(Math.max(index, 0), FACES.length - 1)], light ? ink : undefined);
@@ -51,13 +51,14 @@ export var DEFAULT_ADVICE: Advice[] = [
     { outdoor: "งดกิจกรรมกลางแจ้ง", mask: "ต้องใส่ N95", window: "ปิดมิดชิด" }
 ];
 
-export function buildTiers(levels: LevelConfig[], advice: Advice[]): Tier[] {
+export function buildTiers(levels: LevelConfig[], advice: Advice[], topics?: AdviceTopic[]): Tier[] {
+    var tp = topics && topics.length ? topics : DEFAULT_TOPICS;
     return levels.map(function (l, i) {
         var a = advice[i] || DEFAULT_ADVICE[Math.min(i, DEFAULT_ADVICE.length - 1)];
         return {
             max: l.max, light: l.ink, color: l.color, onColor: l.onColor, text: l.text,
-            outdoor: a.outdoor, mask: a.mask, window: a.window,
-            face: tierFace(i, l.color, l.ink)
+            advice: tp.map(function (t) { return a[t.id] || ''; }),
+            face: tierFace(l.face, l.color, l.ink)
         };
     });
 }
@@ -86,6 +87,13 @@ export function getPollutantStatus(type: PollutantType, raw: unknown): Pollutant
         if (val <= 75) return { text: "เริ่มมีผล", color: "#FFA200", pct: 60 + ((val - 37.5) / 37.5) * 20 };
         return { text: "อันตราย", color: "#F04646", pct: 90 };
     }
+    if (type === 'pm10') {
+        if (val <= 50) return { text: "ดีมาก", color: "#00CCFF", pct: (val / 50) * 20 };
+        if (val <= 80) return { text: "ดี", color: "#92D050", pct: 20 + ((val - 50) / 30) * 20 };
+        if (val <= 120) return { text: "ปานกลาง", color: "#FFFF00", pct: 40 + ((val - 80) / 40) * 20 };
+        if (val <= 180) return { text: "เริ่มมีผล", color: "#FFA200", pct: 60 + ((val - 120) / 60) * 20 };
+        return { text: "อันตราย", color: "#F04646", pct: 90 };
+    }
     if (type === 'o3') {
         if (val <= 50) return { text: "ปลอดภัย", color: "#00CCFF", pct: (val / 50) * 35 };
         if (val <= 70) return { text: "ปานกลาง", color: "#FFFF00", pct: 55 };
@@ -107,6 +115,41 @@ export function getPollutantStatus(type: PollutantType, raw: unknown): Pollutant
         return { text: "เริ่มมีผล", color: "#FFA200", pct: 85 };
     }
     return { text: "ปกติ", color: "#00CCFF", pct: 20 };
+}
+
+function hasValue(v: unknown): boolean {
+    return v !== undefined && v !== null && v !== '-' && v !== '' && !isNaN(Number(v));
+}
+
+// การ์ดมลพิษมี 5 ช่อง: ถ้าสถานีนี้มีค่า PM10 ให้ PM10 ไปอยู่แทนการ์ดแรกที่ไม่มีค่า (o3, co, no2, so2 ตามลำดับ)
+// คืนรหัสการ์ดที่ถูกแทน; null = ไม่ต้องแสดง PM10 (ไม่มีค่า PM10 หรือทุกการ์ดมีค่าครบ)
+export function pm10Slot(data: Record<string, unknown> | null | undefined): string | null {
+    if (!data || !hasValue(data.pm10)) return null;
+    var keys = ['o3', 'co', 'no2', 'so2'];
+    for (var i = 0; i < keys.length; i++) {
+        if (!hasValue(data[keys[i]])) return keys[i];
+    }
+    return null;
+}
+
+// ค่าที่วัดได้ทั้งชุด (ค่าล่าสุด + ประวัติ 24 ชม.) เป็น 0 หมด = เซนเซอร์ไม่ทำงาน/ไม่มีข้อมูลจริง (เช่น ลมนิ่งตลอดทั้งวัน)
+// ไม่มีตัวเลขเลย (เป็น '-' ทั้งหมด) ไม่นับ: การ์ดยังแสดง '--' ตามเดิม
+export function allZeroSeries(data: Record<string, unknown> | null | undefined, keys: string[]): boolean {
+    if (!data) return false;
+    var rows: unknown[] = [data];
+    if (Array.isArray(data.history)) rows = rows.concat(data.history);
+    var seen = false;
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i] as Record<string, unknown> | null;
+        if (!row) continue;
+        for (var j = 0; j < keys.length; j++) {
+            var v = row[keys[j]];
+            if (!hasValue(v)) continue;
+            seen = true;
+            if (Number(v) !== 0) return false;
+        }
+    }
+    return seen;
 }
 
 export function getCompass(raw: unknown): { name: string; deg: number } {

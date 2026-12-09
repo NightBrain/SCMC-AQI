@@ -36,6 +36,7 @@ export function fetchAir(done: (data: AirData | null, config: PublicConfig | nul
 // ตรวจคร่าว ๆ ว่า config ใช้ได้ (ฝั่ง server ตรวจละเอียดแล้ว) ใช้ไม่ได้ = ใช้ค่าที่ bundle ไว้
 export function isConfig(c: unknown): c is PublicConfig {
   var x = c as PublicConfig;
-  return !!x && !!x.station && Object.prototype.toString.call(x.levels) === '[object Array]' && x.levels.length === 5
-    && Object.prototype.toString.call(x.advice) === '[object Array]' && x.advice.length === 5;
+  var isArr = function (a: unknown) { return Object.prototype.toString.call(a) === '[object Array]'; };
+  return !!x && !!x.station && isArr(x.levels) && x.levels.length >= 2
+    && isArr(x.advice) && x.advice.length === x.levels.length;
 }

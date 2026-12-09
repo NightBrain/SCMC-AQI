@@ -410,6 +410,7 @@
         .hero-actions {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
             border-radius: 1.1rem;
             background: #fff;
             border: 1px solid rgba(15, 23, 42, 0.08);
@@ -804,11 +805,15 @@
         .stat-card,
         .weather-card { --cx: var(--c, #0f172a); }
         /* ธีมสว่าง: สีตัวเลขเข้มและสดกว่าธีมมืด เพื่อให้อ่านชัดบนพื้นขาว */
-        .stat-card:nth-child(1) { --cx: #0b8fe0; }
-        .stat-card:nth-child(2) { --cx: #e58200; }
-        .stat-card:nth-child(3) { --cx: #db2777; }
-        .stat-card:nth-child(4) { --cx: #9333ea; }
-        .stat-card:nth-child(5) { --cx: #4fa80a; }
+        /* สีตามชนิดค่า (ไม่ตามลำดับช่อง เพราะ PM10 อาจมาอยู่แทนการ์ดอื่น) */
+        .stat-card[data-metric="pm25"] { --cx: #0b8fe0; }
+        .stat-card[data-metric="o3"] { --cx: #e58200; }
+        .stat-card[data-metric="co"] { --cx: #db2777; }
+        .stat-card[data-metric="no2"] { --cx: #9333ea; }
+        .stat-card[data-metric="so2"] { --cx: #4fa80a; }
+        .stat-card[data-metric="pm10"] { --cx: #0d9488; }
+        /* การ์ดที่ถูกสลับออก (เหลือ 5 ใบที่เห็นเสมอ ใบที่ซ่อนอยู่ท้ายสุด) */
+        .stat-card.is-off, .weather-card.is-off { display: none !important; }
         .weather-card:nth-child(1) { --cx: #ea580c; }
         .weather-card:nth-child(2) { --cx: #0aa0c8; }
         .weather-card:nth-child(3) { --cx: #0aa874; }
@@ -982,7 +987,7 @@
         /* 4 สภาพอากาศ */
         .weather-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(var(--wn, 4), minmax(0, 1fr));
             grid-template-rows: minmax(0, 1fr);
             gap: 1.5rem;
             flex: 1;
@@ -1303,7 +1308,19 @@
             .act-right { font-size: calc((0.95rem) / var(--tz, 1)); text-align: right; }
             /* มือถือ: แถวบน = โลโก้/ชื่อ + ปุ่มไอคอน, แถวล่าง = ป้ายสถานะเต็มความกว้าง */
             .header-meta { display: contents; }
-            .brand { flex: 1 1 0; }
+            /* brand กินที่ได้ถึงขั้นต่ำ 12rem ถ้าไม่พอสำหรับปุ่ม 4 ปุ่ม ปุ่มจะตัดลงบรรทัดใหม่ ไม่ซ้อนทับชื่อ */
+            .brand { flex: 1 1 12rem; min-width: 0; }
+            .brand-title, .brand-sub { min-width: 0; max-width: 100%; }
+            .brand-sub { white-space: normal; overflow-wrap: break-word; }
+            header { justify-content: flex-end; }
+            /* จอแคบ (≤560px): ชื่อสถานีได้เต็มบรรทัดบน, ปุ่ม 4 ปุ่มเรียงเท่า ๆ กันเต็มแถวถัดมา, ป้ายสถานะแถวล่าง */
+            @media (max-width: 560px) {
+                .brand { flex-basis: 100%; }
+                .btn-refresh { flex: 1 1 0; width: auto; min-width: 0; padding: 0 0.4rem; }
+            }
+            @media (min-width: 380px) and (max-width: 560px) {
+                .btn-refresh .btn-text { display: inline; font-size: calc((0.82rem) / var(--tz, 1)); }
+            }
             .live-chip { order: 5; flex: 1 1 100%; justify-content: center; min-width: 0; padding: 0 0.8rem; font-size: calc((0.88rem) / var(--tz, 1)); }
 
             .header-meta {
@@ -1348,12 +1365,14 @@
                 gap: 0.6rem;
             }
 
-            .stat-card:last-child { grid-column: 1 / -1; }
+            .stat-card:nth-last-child(2) { grid-column: 1 / -1; }
 
             .weather-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 0.6rem;
             }
+
+            .weather-card.is-wide { grid-column: 1 / -1; }
 
             .trend-panel {
                 flex: none;
@@ -1408,3 +1427,25 @@
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
             border-color: rgba(255, 255, 255, 1);
         }
+
+/* ที่มาของข้อมูล (สถานีที่ดึงจากหน่วยงานอื่น) */
+.data-source { margin: 0.6rem 0 0; text-align: right; font-size: 0.7rem; line-height: 1.3; color: var(--text-3); opacity: 0.85; }
+.data-source a { color: inherit; text-decoration: none; }
+.data-source a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* dropdown เลือกสถานี: select โปร่งใสวางทับชื่อสถานี กดที่ชื่อแล้วเปิดตัวเลือกของเครื่อง */
+.brand-sub { flex-wrap: wrap; }
+.station-picker {
+    position: relative; display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer;
+    margin: -0.1rem 0 -0.1rem -0.3rem; padding: 0.1rem 0.3rem; border-radius: 0.5rem;
+    transition: background 0.15s;
+}
+.station-picker:hover { background: rgba(0, 0, 0, 0.06); }
+.station-caret { font-size: 0.7em; opacity: 0.6; }
+.station-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; border: 0; outline: none; }
+/* โฟกัส (คลิก/คีย์บอร์ด): พื้นหลังจาง ๆ เหมือนตอนเมาส์ชี้ ไม่มีกรอบ */
+.station-picker:focus-within { background: rgba(0, 0, 0, 0.09); }
+.station-note { font-size: 0.9em; color: var(--text-2); white-space: nowrap; }
+.station-note.is-block { flex-basis: 100%; white-space: normal; }
+.station-note:empty { display: none; }
+.brand-h1 { margin: 0; font: inherit; letter-spacing: inherit; line-height: inherit; }

@@ -51,6 +51,24 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ PM2.5 ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 24 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
+    pm10: {
+        title: 'PM10', sub: 'ฝุ่นละอองขนาดใหญ่', icon: 'fa-cloud', color: '#0d9488',
+        valId: 'val-pm10', unit: 'µg/m³',
+        sections: [
+            { icon: 'fa-circle-question', title: 'คืออะไร', text: 'ฝุ่นขนาดไม่เกิน 10 ไมครอน ใหญ่กว่า PM2.5 ส่วนใหญ่ถูกกรองที่จมูกและลำคอ แต่ที่เล็กพอยังเข้าไปถึงหลอดลมและปอดได้' },
+            { icon: 'fa-industry', title: 'มาจากไหน', text: 'ฝุ่นจากถนนและงานก่อสร้าง การเผาในที่โล่ง ไอเสียรถยนต์ และกิจกรรมอุตสาหกรรม' },
+            { icon: 'fa-heart-pulse', title: 'ผลต่อสุขภาพ', text: 'ระคายเคืองตา จมูก คอ ไอ จาม และทำให้โรคทางเดินหายใจอย่างหอบหืดกำเริบได้ง่ายขึ้น' },
+        ],
+        levelsTitle: 'เกณฑ์ (µg/m³)',
+        levels: [
+            { range: '0 – 50', text: 'ดีมาก', color: SAFE },
+            { range: '51 – 80', text: 'ดี', color: GOOD },
+            { range: '81 – 120', text: 'ปานกลาง', color: MID },
+            { range: '121 – 180', text: 'เริ่มมีผล', color: WARN },
+            { range: 'มากกว่า 180', text: 'อันตราย', color: BAD },
+        ],
+        note: 'ช่วงค่าอ้างอิงเกณฑ์ PM10 ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 24 ชม.)',
+    },
     o3: {
         title: 'O₃', sub: 'โอโซน', icon: 'fa-sun', color: '#f59e0b',
         valId: 'val-o3', unit: 'ppb',

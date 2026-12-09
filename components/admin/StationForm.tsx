@@ -9,10 +9,12 @@ type Props = {
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   station?: Station;
   submit: string;
+  /** ฟอร์มใน popup: มีปุ่มยกเลิก */
+  onCancel?: () => void;
 };
 
 // ฟอร์มเพิ่ม/แก้สถานี พร้อมปุ่ม "ทดสอบ URL" ที่ดึงข้อมูลจริงก่อนบันทึก
-export default function StationForm({ action, station, submit }: Props) {
+export default function StationForm({ action, station, submit, onCancel }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const [testState, testAction, testing] = useActionState(testStationUrl, {});
   return (
@@ -42,11 +44,24 @@ export default function StationForm({ action, station, submit }: Props) {
       </label>
       <div className="row">
         <label>
+          <span>ละติจูด</span>
+          <input type="text" inputMode="decimal" name="lat" defaultValue={station?.lat ?? ''} maxLength={12} placeholder="เช่น 18.7883" spellCheck={false} />
+        </label>
+        <label>
+          <span>ลองจิจูด</span>
+          <input type="text" inputMode="decimal" name="lng" defaultValue={station?.lng ?? ''} maxLength={12} placeholder="เช่น 98.9853" spellCheck={false} />
+        </label>
+      </div>
+      <small>
+        ใช้เลือกสถานีที่ใกล้ผู้ดูที่สุดจาก GPS เว้นว่างได้ (สถานีนั้นจะไม่ถูกเลือกอัตโนมัติ) สถานี air4thai เว้นว่างไว้ ระบบกรอกให้ตอนบันทึก
+      </small>
+      <div className="row">
+        <label>
           <span>ลำดับ</span>
           <input type="number" name="sort" defaultValue={station?.sort ?? 0} step={1} />
         </label>
         <label className="switch">
-          <input type="checkbox" name="enabled" defaultChecked={station ? station.enabled : true} disabled={station?.isDefault} />
+          <input type="checkbox" role="switch" name="enabled" defaultChecked={station ? station.enabled : true} disabled={station?.isDefault} />
           {/* สถานีหลักปิดไม่ได้: checkbox ที่ disabled ไม่ถูกส่ง จึงส่งค่าแทนด้วย hidden */}
           {station?.isDefault ? <input type="hidden" name="enabled" value="on" /> : null}
           <span>เปิดแสดงผล{station?.isDefault ? ' (สถานีหลักปิดไม่ได้)' : ''}</span>
@@ -59,6 +74,11 @@ export default function StationForm({ action, station, submit }: Props) {
         <button type="submit" data-test="1" formNoValidate className="btn btn-secondary" disabled={testing}>
           {testing ? 'กำลังทดสอบ…' : 'ทดสอบ URL'}
         </button>
+        {onCancel ? (
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            ยกเลิก
+          </button>
+        ) : null}
         <FormStatus state={state} />
         <FormStatus state={testState} />
       </div>

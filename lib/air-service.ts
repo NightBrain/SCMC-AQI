@@ -1,4 +1,6 @@
 import { createAirService, UPSTREAM_URL, type AirData } from './air-server';
+import type { HeldAvg } from './air-window';
+import { getRepo } from './config/store';
 
 type Service = ReturnType<typeof createAirService>;
 type StationSource = { slug: string; sourceUrl: string };
@@ -7,6 +9,25 @@ type StationSource = { slug: string; sourceUrl: string };
 // ผูกกับ globalThis เพราะ Next อาจโหลดโมดูลนี้ซ้ำแยกกันระหว่าง route กับ page
 const g = globalThis as unknown as { __airServices?: Map<string, { url: string; svc: Service }> };
 
+// ที่เก็บค่าเฉลี่ย 24 ชม. รอบ 07:00 ของสถานี (ตาราง app_settings) ไม่มีฐานข้อมูล = ไม่คงค่าข้ามการ restart (ยังคงในหน่วยความจำ)
+type SettingsRepo = { getSetting(key: string): Promise<unknown>; setSetting(key: string, value: unknown): Promise<void> };
+function heldStore(slug: string) {
+  const key = 'avg0700:' + slug;
+  const repo = (): SettingsRepo | null => {
+    const r = getRepo() as unknown as Partial<SettingsRepo> | null;
+    return r && typeof r.getSetting === 'function' && typeof r.setSetting === 'function' ? (r as SettingsRepo) : null;
+  };
+  return {
+    async load(): Promise<HeldAvg | null> {
+      const v = (await repo()?.getSetting(key)) as Partial<HeldAvg> | null | undefined;
+      return v && typeof v.day === 'string' && typeof v.avg === 'number' && typeof v.n === 'number' ? { day: v.day, avg: v.avg, n: v.n } : null;
+    },
+    async save(h: HeldAvg): Promise<void> {
+      await repo()?.setSetting(key, h);
+    },
+  };
+}
+
 const DEFAULT_SOURCE: StationSource = { slug: 'cmu', sourceUrl: UPSTREAM_URL };
 
 export function getAirService(station: StationSource = DEFAULT_SOURCE): Service {
@@ -14,7 +35,7 @@ export function getAirService(station: StationSource = DEFAULT_SOURCE): Service 
   const hit = g.__airServices.get(station.slug);
   // URL ของสถานีถูกแก้ในหลังบ้าน: เริ่ม service ใหม่ (ไม่ใช้ข้อมูลค้างจาก URL เดิม)
   if (hit && hit.url === station.sourceUrl) return hit.svc;
-  const svc = createAirService({ url: station.sourceUrl });
+  const svc = createAirService({ url: station.sourceUrl, held: heldStore(station.slug) });
   g.__airServices.set(station.slug, { url: station.sourceUrl, svc });
   return svc;
 }

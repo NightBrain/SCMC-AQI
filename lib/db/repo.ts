@@ -1,10 +1,14 @@
 // เก็บค่าตั้งของเว็บใน PostgreSQL (ตาราง stations + app_settings)
 // สร้างตารางและใส่ค่าเริ่มต้นเองครั้งแรกที่ใช้ (ไม่ต้องรัน migration แยก)
 import { Pool, type PoolClient } from 'pg';
-import { DEFAULT_ADVICE_LIST, DEFAULT_STATION, OFFICIAL_LEVELS } from '../config/defaults';
+import { DEFAULT_ADVICE_LIST, DEFAULT_STATION, OFFICIAL_LEVELS, officialHealth } from '../config/defaults';
 import type { StationInput } from '../config/schema';
 import type { ConfigRepo } from '../config/store';
-import type { Advice, LevelConfig, Station } from '../config/types';
+import type { Advice, AdviceTopic, LevelConfig, LevelHealth, Station } from '../config/types';
+import { MAX_DISPLAY_NAME } from '../admin/user-rules';
+import type { AdminUser, UserInput, UserRepo } from '../admin/users';
+import type { DayStat } from '../history/daily';
+import type { HistoryRepo } from '../history/store';
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS stations (
@@ -19,12 +23,55 @@ CREATE TABLE IF NOT EXISTS stations (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS stations_one_default ON stations ((true)) WHERE is_default;
+CREATE TABLE IF NOT EXISTS admin_users (
+  id serial PRIMARY KEY,
+  username text NOT NULL UNIQUE,
+  name text NOT NULL,
+  password_hash text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
+);
+-- พิกัดสถานี (ใช้หาสถานีที่ใกล้ผู้ดูที่สุด)
+ALTER TABLE stations ADD COLUMN IF NOT EXISTS lat double precision;
+ALTER TABLE stations ADD COLUMN IF NOT EXISTS lng double precision;
+-- ผู้ใช้ CMU Account ไม่มีรหัสผ่านในระบบนี้ (เพิ่มคอลัมน์ให้ตารางที่สร้างไว้ก่อน)
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS auth text NOT NULL DEFAULT 'local';
+ALTER TABLE admin_users ALTER COLUMN password_hash DROP NOT NULL;
+-- รูปโปรไฟล์จากบัญชี CMU (data URL ขนาดเล็ก)
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS avatar text;
 CREATE TABLE IF NOT EXISTS app_settings (
   key text PRIMARY KEY,
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- ค่ารายวันของแต่ละสถานี (วันตามเวลาไทย) n = จำนวนชั่วโมงที่มีข้อมูล ใช้ตัดสินว่าแถวไหนครบกว่า
+CREATE TABLE IF NOT EXISTS air_daily (
+  station_id integer NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  day date NOT NULL,
+  aqi integer,
+  pm25 double precision,
+  pm10 double precision,
+  o3 double precision,
+  co double precision,
+  no2 double precision,
+  so2 double precision,
+  temp double precision,
+  hum double precision,
+  n integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (station_id, day)
+);
+-- ลมและความกดอากาศ (เพิ่มภายหลัง)
+ALTER TABLE air_daily ADD COLUMN IF NOT EXISTS wind double precision;
+ALTER TABLE air_daily ADD COLUMN IF NOT EXISTS press double precision;
+-- เคยเก็บค่า 0 ของสถานีที่ไม่มีเซนเซอร์สภาพอากาศเป็นค่าจริง (ความกดอากาศ 0 hPa เป็นไปไม่ได้): ล้างค่าสภาพอากาศของแถวเหล่านั้น
+UPDATE air_daily SET temp = NULL, hum = NULL, wind = NULL, press = NULL WHERE press = 0;
 `;
+
+// คอลัมน์ค่ารายวันที่รวมกันเมื่อบันทึกซ้ำ: แถวใหม่ที่ครบกว่า (n มากกว่าหรือเท่า) ชนะ แต่ค่าที่ว่างไม่ลบค่าที่เก็บไว้แล้ว
+// (ต้นทางบางตัวไม่ส่งบางค่า หรือค่าหายไปชั่วคราว) ส่วนแถวที่ครบน้อยกว่าเติมได้เฉพาะช่องที่ยังว่าง
+const MERGE_COLS = ['aqi', 'pm25', 'pm10', 'o3', 'co', 'no2', 'so2', 'temp', 'hum', 'wind', 'press'];
 
 // เลขล็อกของ pg_advisory_xact_lock กันสอง process สร้างตาราง/ใส่ค่าเริ่มต้นพร้อมกัน
 const MIGRATE_LOCK = 734512001;
@@ -37,6 +84,8 @@ type Row = {
   enabled: boolean;
   is_default: boolean;
   sort: number;
+  lat: number | null;
+  lng: number | null;
   advice: Advice[] | null;
 };
 
@@ -49,6 +98,8 @@ function toStation(r: Row): Station {
     enabled: r.enabled,
     isDefault: r.is_default,
     sort: r.sort,
+    lat: r.lat,
+    lng: r.lng,
     advice: r.advice,
   };
 }
@@ -56,7 +107,24 @@ function toStation(r: Row): Station {
 /** ข้อผิดพลาดที่แสดงให้ผู้ดูแลเห็นได้ (เช่น slug ซ้ำ) */
 export class RepoError extends Error {}
 
-export function createPgRepo(connectionString: string): ConfigRepo {
+type UserRow = { id: number; username: string; name: string; auth: string; enabled: boolean; created_at: Date; last_login_at: Date | null; password_hash: string | null; avatar: string | null };
+
+function toUser(r: UserRow): AdminUser {
+  return {
+    id: r.id,
+    username: r.username,
+    auth: r.auth === 'cmu' ? 'cmu' : 'local',
+    name: r.name,
+    avatar: r.avatar ?? null,
+    enabled: r.enabled,
+    createdAt: r.created_at.toISOString(),
+    lastLoginAt: r.last_login_at ? r.last_login_at.toISOString() : null,
+  };
+}
+
+export type SettingsRepo = { getSetting(key: string): Promise<unknown>; setSetting(key: string, value: unknown): Promise<void> };
+
+export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & HistoryRepo & SettingsRepo {
   // container จำกัด RAM: ใช้ connection น้อย และปิดตัวที่ว่างเร็ว
   const pool = new Pool({
     connectionString,
@@ -79,9 +147,9 @@ export function createPgRepo(connectionString: string): ConfigRepo {
           [DEFAULT_STATION.slug, DEFAULT_STATION.name, DEFAULT_STATION.sourceUrl],
         );
         await c.query(
-          `INSERT INTO app_settings (key, value) VALUES ('aqi_levels', $1), ('advice', $2)
+          `INSERT INTO app_settings (key, value) VALUES ('aqi_levels', $1), ('advice', $2), ('aqi_health', $3)
            ON CONFLICT (key) DO NOTHING`,
-          [JSON.stringify(OFFICIAL_LEVELS), JSON.stringify(DEFAULT_ADVICE_LIST)],
+          [JSON.stringify(OFFICIAL_LEVELS), JSON.stringify(DEFAULT_ADVICE_LIST), JSON.stringify(officialHealth())],
         );
       }).catch((e) => {
         ready = null; // ลองใหม่ครั้งถัดไป
@@ -112,14 +180,8 @@ export function createPgRepo(connectionString: string): ConfigRepo {
     throw e;
   }
 
-  async function saveSetting(key: string, value: unknown) {
-    await migrate();
-    await pool.query(
-      `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now())
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-      [key, JSON.stringify(value)],
-    );
-  }
+  const UPSERT_SQL = `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
 
   return {
     async load() {
@@ -128,18 +190,93 @@ export function createPgRepo(connectionString: string): ConfigRepo {
       const map: Record<string, unknown> = {};
       for (const r of settings.rows) map[r.key] = r.value;
       const rows = await pool.query<Row>('SELECT * FROM stations ORDER BY sort, id');
-      return { levels: map.aqi_levels, advice: map.advice, stations: rows.rows.map(toStation) };
+      return { levels: map.aqi_levels, advice: map.advice, health: map.aqi_health, topics: map.advice_topics, stations: rows.rows.map(toStation) };
     },
 
-    saveLevels: (levels: LevelConfig[]) => saveSetting('aqi_levels', levels),
-    saveAdvice: (advice: Advice[]) => saveSetting('advice', advice),
+    /** ค่าตั้งทั่วไปแบบ key/value (ใช้เก็บค่าเฉลี่ย 24 ชม. รอบ 07:00 ของแต่ละสถานี) */
+    async getSetting(key: string) {
+      await migrate();
+      const r = await pool.query<{ value: unknown }>('SELECT value FROM app_settings WHERE key = $1', [key]);
+      return r.rows.length ? r.rows[0].value : null;
+    },
+
+    async setSetting(key: string, value: unknown) {
+      await migrate();
+      await pool.query(UPSERT_SQL, [key, JSON.stringify(value)]);
+    },
+
+    async saveLevels(levels: LevelConfig[], health: LevelHealth[], advice: Advice[], stationAdvice: Array<{ id: number; advice: Advice[] }>) {
+      await migrate();
+      await tx(async (c) => {
+        await c.query(UPSERT_SQL, ['aqi_levels', JSON.stringify(levels)]);
+        await c.query(UPSERT_SQL, ['aqi_health', JSON.stringify(health)]);
+        await c.query(UPSERT_SQL, ['advice', JSON.stringify(advice)]);
+        for (const s of stationAdvice) {
+          await c.query('UPDATE stations SET advice = $2, updated_at = now() WHERE id = $1', [s.id, JSON.stringify(s.advice)]);
+        }
+      });
+    },
+    async saveAdvice(advice: Advice[], topics: AdviceTopic[]) {
+      await migrate();
+      await tx(async (c) => {
+        await c.query(UPSERT_SQL, ['advice_topics', JSON.stringify(topics)]);
+        await c.query(UPSERT_SQL, ['advice', JSON.stringify(advice)]);
+      });
+    },
+
+    async listUsers() {
+      await migrate();
+      const r = await pool.query<UserRow>('SELECT * FROM admin_users ORDER BY username');
+      return r.rows.map(toUser);
+    },
+    async findUser(username: string) {
+      await migrate();
+      const r = await pool.query<UserRow>('SELECT * FROM admin_users WHERE username = $1', [username]);
+      return r.rows[0] ? { ...toUser(r.rows[0]), passwordHash: r.rows[0].password_hash } : null;
+    },
+    async createUser(input: UserInput & { passwordHash: string | null }) {
+      await migrate();
+      try {
+        const r = await pool.query<{ id: number }>(
+          'INSERT INTO admin_users (username, name, auth, password_hash) VALUES ($1, $2, $3, $4) RETURNING id',
+          [input.username, input.name, input.auth, input.passwordHash],
+        );
+        return r.rows[0].id;
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') throw new RepoError(input.auth === 'cmu' ? 'อีเมลนี้มีอยู่ในรายชื่อผู้ใช้แล้ว' : 'ชื่อผู้ใช้นี้มีอยู่แล้ว');
+        throw e;
+      }
+    },
+    async updateUser(id: number, patch: { name: string; enabled: boolean }) {
+      await migrate();
+      await pool.query('UPDATE admin_users SET name = $2, enabled = $3 WHERE id = $1', [id, patch.name, patch.enabled]);
+    },
+    async setPassword(id: number, passwordHash: string) {
+      await migrate();
+      await pool.query('UPDATE admin_users SET password_hash = $2 WHERE id = $1', [id, passwordHash]);
+    },
+    async deleteUser(id: number) {
+      await migrate();
+      await pool.query('DELETE FROM admin_users WHERE id = $1', [id]);
+    },
+    async touchLogin(id: number, profile?: { name?: string; avatar?: string | null }) {
+      const name = profile?.name?.trim().slice(0, MAX_DISPLAY_NAME) || null;
+      const avatar = profile?.avatar;
+      await pool.query(
+        `UPDATE admin_users SET last_login_at = now(),
+           name = COALESCE($2, name),
+           avatar = CASE WHEN $3 THEN $4 ELSE avatar END
+         WHERE id = $1`,
+        [id, name, avatar !== undefined, avatar ?? null],
+      );
+    },
 
     async createStation(input: StationInput) {
       await migrate();
       try {
         const r = await pool.query<{ id: number }>(
-          `INSERT INTO stations (slug, name, source_url, enabled, sort) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-          [input.slug, input.name, input.sourceUrl, input.enabled, input.sort],
+          `INSERT INTO stations (slug, name, source_url, enabled, sort, lat, lng) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+          [input.slug, input.name, input.sourceUrl, input.enabled, input.sort, input.lat, input.lng],
         );
         return r.rows[0].id;
       } catch (e) {
@@ -155,8 +292,8 @@ export function createPgRepo(connectionString: string): ConfigRepo {
           if (!r.rowCount) throw new RepoError('ไม่พบสถานีนี้');
           if (r.rows[0].is_default && !input.enabled) throw new RepoError('ปิดสถานีหลักไม่ได้ ให้ตั้งสถานีอื่นเป็นสถานีหลักก่อน');
           await c.query(
-            `UPDATE stations SET slug = $2, name = $3, source_url = $4, enabled = $5, sort = $6, updated_at = now() WHERE id = $1`,
-            [id, input.slug, input.name, input.sourceUrl, input.enabled, input.sort],
+            `UPDATE stations SET slug = $2, name = $3, source_url = $4, enabled = $5, sort = $6, lat = $7, lng = $8, updated_at = now() WHERE id = $1`,
+            [id, input.slug, input.name, input.sourceUrl, input.enabled, input.sort, input.lat, input.lng],
           );
         });
       } catch (e) {
@@ -171,6 +308,49 @@ export function createPgRepo(connectionString: string): ConfigRepo {
         advice === null ? null : JSON.stringify(advice),
       ]);
       if (!r.rowCount) throw new RepoError('ไม่พบสถานีนี้');
+    },
+
+    async saveDays(stationId: number, days: DayStat[]) {
+      if (!days.length) return;
+      await migrate();
+      await pool.query(
+        `INSERT INTO air_daily (station_id, day, aqi, pm25, pm10, o3, co, no2, so2, temp, hum, wind, press, n, updated_at)
+         SELECT $1, x.day, x.aqi, x.pm25, x.pm10, x.o3, x.co, x.no2, x.so2, x.temp, x.hum, x.wind, x.press, x.n, now()
+         FROM jsonb_to_recordset($2::jsonb) AS x(day date, aqi integer, pm25 double precision, pm10 double precision,
+           o3 double precision, co double precision, no2 double precision, so2 double precision,
+           temp double precision, hum double precision, wind double precision, press double precision, n integer)
+         ON CONFLICT (station_id, day) DO UPDATE SET
+           ${MERGE_COLS.map((c) => `${c} = CASE WHEN EXCLUDED.n >= air_daily.n THEN COALESCE(EXCLUDED.${c}, air_daily.${c}) ELSE COALESCE(air_daily.${c}, EXCLUDED.${c}) END`).join(',\n           ')},
+           n = GREATEST(air_daily.n, EXCLUDED.n), updated_at = now()`,
+        [stationId, JSON.stringify(days)],
+      );
+    },
+
+    async listDays(stationId: number, from: string, to: string) {
+      await migrate();
+      const r = await pool.query<DayStat>(
+        `SELECT to_char(day, 'YYYY-MM-DD') AS day, aqi, pm25, pm10, o3, co, no2, so2, temp, hum, wind, press, n
+         FROM air_daily WHERE station_id = $1 AND day BETWEEN $2::date AND $3::date ORDER BY day`,
+        [stationId, from, to],
+      );
+      return r.rows;
+    },
+
+    async firstDay(stationId: number) {
+      await migrate();
+      const r = await pool.query<{ d: string | null }>(`SELECT to_char(min(day), 'YYYY-MM-DD') AS d FROM air_daily WHERE station_id = $1`, [stationId]);
+      return r.rows[0]?.d ?? null;
+    },
+
+    async isBackfilled(stationId: number) {
+      await migrate();
+      const r = await pool.query('SELECT 1 FROM app_settings WHERE key = $1', ['history_backfill:v3:' + stationId]);
+      return !!r.rowCount;
+    },
+
+    async markBackfilled(stationId: number) {
+      await migrate();
+      await pool.query(UPSERT_SQL, ['history_backfill:v3:' + stationId, JSON.stringify(true)]);
     },
 
     async setDefaultStation(id: number) {

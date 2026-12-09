@@ -12,15 +12,25 @@ services:
       # ไม่ตั้ง = เดาจาก host ของ request (ถ้าอยู่หลัง reverse proxy ต้องส่ง X-Forwarded-Host / X-Forwarded-Proto)
       SITE_URL: ${SITE_URL:-}
       # ---- หลังบ้าน (/admin) ----
-      # PostgreSQL ที่เก็บสถานี ระดับ AQI และคำแนะนำ (ตารางสร้างเองครั้งแรก) ไม่ตั้ง = ใช้ค่าในโค้ด แก้ในหลังบ้านไม่ได้
-      # DB บนเครื่อง host ใช้ host.docker.internal เช่น postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi
-      DATABASE_URL: ${DATABASE_URL:-}
-      # รหัสผ่านเข้าหลังบ้าน ไม่ตั้ง = ปิดหลังบ้าน (/admin ตอบ 404)
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # PostgreSQL ที่เก็บสถานี ระดับ AQI และคำแนะนำ (ตารางสร้างเองครั้งแรก)
+      # ค่าเริ่มต้น = service db ข้างล่าง; จะใช้ DB อื่นให้ตั้ง DATABASE_URL เอง
+      # (DB บนเครื่อง host ใช้ host.docker.internal เช่น postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi)
+      DATABASE_URL: ${DATABASE_URL:-postgres://scmc:${DB_PASSWORD}@db:5432/scmc_aqi}
       # กุญแจเซ็น cookie ของหลังบ้าน (สุ่มยาว ๆ เช่น openssl rand -hex 32) ไม่ตั้ง = ต้องล็อกอินใหม่ทุกครั้งที่ restart
       SESSION_SECRET: ${SESSION_SECRET:-}
+      # เข้าสู่ระบบด้วย CMU Account (CMU EntraID / OpenID Connect) ตั้ง CLIENT_ID + SECRET = เปิดปุ่มในหน้าเข้าสู่ระบบ
+      # redirect URI ที่ต้องลงทะเบียนกับ มช.: https://<โดเมน>/admin/auth/cmu/callback
+      CMU_OAUTH_CLIENT_ID: ${CMU_OAUTH_CLIENT_ID:-}
+      CMU_OAUTH_CLIENT_SECRET: ${CMU_OAUTH_CLIENT_SECRET:-}
+      CMU_OAUTH_REDIRECT_URI: ${CMU_OAUTH_REDIRECT_URI:-}
+      CMU_OAUTH_ISSUER: ${CMU_OAUTH_ISSUER:-}
+      CMU_ALLOWED_DOMAIN: ${CMU_ALLOWED_DOMAIN:-}
       # ให้ Node เก็บ memory เองก่อนจะชนเพดาน RAM ของ container (ไม่ให้ถูก OOM-kill)
       NODE_OPTIONS: --max-old-space-size=96
+
+    depends_on:
+      db:
+        condition: service_healthy
 
     # ให้ container เรียก PostgreSQL บนเครื่อง host ได้ที่ host.docker.internal (Linux ต้องประกาศเอง)
     extra_hosts:
@@ -57,3 +67,41 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # ฐานข้อมูลของหลังบ้าน (สถานี ระดับ AQI คำแนะนำ) ไม่เปิด port ออกนอก ใช้ได้เฉพาะ app ใน compose นี้
+  db:
+    image: postgres:17-alpine
+    container_name: scmc-aqi-db
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Bangkok
+      POSTGRES_USER: scmc
+      POSTGRES_DB: scmc_aqi
+      # ตั้งใน .env (เช่น openssl rand -hex 24) ห้ามเปลี่ยนหลังสร้าง volume แล้ว ไม่งั้น app ต่อไม่ได้
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ตั้ง DB_PASSWORD ในไฟล์ .env ก่อน (ดู README)}
+    # ข้อมูลน้อยมาก ลด buffer/connection ให้กิน RAM น้อย (app ใช้ pool สูงสุด 3)
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=20"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: ${DB_MEM_LIMIT:-128m}
+    memswap_limit: ${DB_MEM_LIMIT:-128m}
+    mem_reservation: 32m
+    cpus: ${DB_CPU_LIMIT:-0.25}
+    cpu_shares: 256
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scmc -d scmc_aqi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  pgdata:

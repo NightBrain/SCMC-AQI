@@ -29,14 +29,15 @@ export default async function StationEditPage({ params, searchParams }: Props) {
 
       <h2>คำแนะนำเฉพาะสถานีนี้</h2>
       <p className="hint">ถ้าไม่ตั้ง สถานีนี้จะใช้ <Link href="/admin/advice">คำแนะนำค่ากลาง</Link></p>
-      <div className="card">
-        <AdviceForm
-          action={saveStationAdvice}
-          levels={cfg.levels}
-          initial={station.advice ?? cfg.advice}
-          station={{ id: station.id, usesDefault: station.advice === null }}
-        />
-      </div>
+      <AdviceForm
+        action={saveStationAdvice}
+        levels={cfg.levels}
+        initial={station.advice ?? cfg.advice}
+        topics={cfg.topics}
+        station={{ id: station.id, usesDefault: station.advice === null }}
+        preview={station.enabled ? { station: { slug: station.slug, name: station.name }, fallback: cfg.advice } : undefined}
+      />
+      {!station.enabled ? <p className="hint">สถานีนี้ปิดอยู่ จึงไม่มีพรีวิวหน้าเว็บ (เปิดสถานีก่อนเพื่อดูตัวอย่าง)</p> : null}
     </>
   );
 }

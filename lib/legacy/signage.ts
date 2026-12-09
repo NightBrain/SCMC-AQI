@@ -4,7 +4,8 @@ import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
 import { isVeryLight, isWhite } from '../color';
-import { setupAqiModal, setupModals } from './aqi-modal';
+import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
+import { isPreview, listenPreview } from './preview';
 import {
   AQI_LEVELS,
   RETRY_MS,
@@ -24,14 +25,33 @@ var levelsKey = '';
 
 type Cached = { t: number; d: { aqi: number | string; temp: number | string; timestamp: string }; c?: PublicConfig };
 
-// ใช้ config จากหลังบ้าน: ระดับ AQI (สี/ช่วง/ชื่อ) และชื่อสถานี
+// พรีวิวในหลังบ้าน: config ที่กำลังแก้ และค่า AQI ทดลอง ใช้แทนค่าจริงจนกว่าหน้าแม่จะส่งใหม่
+var realCfg: PublicConfig | null = null;
+var previewCfg: PublicConfig | null = null;
+var previewAqi: number | null = null;
+var lastReal: { aqi: number; temp: number; ts: string } | null = null;
+
+// ใช้ config จากหลังบ้าน (ที่มากับ /api/air หรือแคช)
 function applyConfig(cfg: PublicConfig | null | undefined) {
-  if (!cfg || !isConfig(cfg)) return;
-  var key = JSON.stringify(cfg.levels);
+  if (cfg && isConfig(cfg)) realCfg = cfg;
+  useConfig(previewCfg || realCfg);
+}
+
+// แสดงค่าที่ได้ (ถ้าพรีวิวตั้งค่า AQI ทดลองไว้ ใช้ค่านั้นแทน)
+function show(aqi: number, temp: number, ts: string) {
+  lastReal = { aqi: aqi, temp: temp, ts: ts };
+  renderUI(previewAqi !== null ? previewAqi : aqi, temp, ts);
+}
+
+// ระดับ AQI (สี/ช่วง/ชื่อ) และชื่อสถานี
+function useConfig(cfg: PublicConfig | null) {
+  if (!cfg) return;
+  var key = JSON.stringify(cfg.levels) + JSON.stringify(cfg.health || null);
   if (key !== levelsKey) {
     levelsKey = key;
     LEVELS = levelsFromConfig(cfg.levels);
     paintScale();
+    updateAqiModal(cfg.levels, cfg.health);
   }
   var name = $('station-name');
   if (name && cfg.station && cfg.station.name) name.innerText = cfg.station.name;
@@ -75,7 +95,11 @@ function getAqiIcon(color: string, type: string, ink?: string): string {
 // timestamp จาก API รูปแบบ "dd/mm/yyyy HH:MM:SS" (เวลาไทย) -> "อัปเดตล่าสุด dd/mm/yyyy HH:MM น."
 function showUpdateTime(ts: string) {
   var m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/.exec(ts || '');
-  if (!m) return;
+  if (!m) {
+    // ข้อมูลรายวัน (ไม่มีเวลา): แสดงเป็นวันที่
+    if (/^\d\d\/\d\d\/\d{4}$/.test(ts || '')) $('current-time').innerText = 'อัปเดตล่าสุด ' + ts;
+    return;
+  }
   $('current-time').innerText = 'อัปเดตล่าสุด ' + m[1] + '/' + m[2] + '/' + m[3] + ' ' + m[4] + ' น.';
 }
 
@@ -203,8 +227,8 @@ export function startSignage(): () => void {
         return;
       }
       applyConfig(cfg);
-      renderUI(Number(d.aqi), Number(d.temp), d.timestamp);
-      writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp }, cfg);
+      show(Number(d.aqi), Number(d.temp), d.timestamp);
+      if (!isPreview()) writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp }, cfg);
       done(true);
     });
   }
@@ -217,7 +241,7 @@ export function startSignage(): () => void {
     var wait = c ? nextDelay(c.d.timestamp) : 0;
     if (c && age >= 0 && age < wait) {
       applyConfig(c.c);
-      renderUI(Number(c.d.aqi), Number(c.d.temp), c.d.timestamp);
+      show(Number(c.d.aqi), Number(c.d.temp), c.d.timestamp);
       refreshTimer = setTimeout(refresh, wait - age + 1000);
     } else {
       fetchAirData(function (ok) {
@@ -238,6 +262,15 @@ export function startSignage(): () => void {
   buildAqiScale();
   setupAqiModal(on, setupModals(on), $('scale-info'), function () {
     return lastAqi;
+  });
+  listenPreview(on, function (cfg, aqi) {
+    previewCfg = cfg;
+    previewAqi = aqi;
+    applyConfig(null);
+    // ยังไม่มีข้อมูลจริง (ต้นทางล่ม) แต่เลือกค่า AQI ทดลองไว้: แสดงค่านั้นได้เลย
+    var r = lastReal || { aqi: NaN, temp: NaN, ts: '' };
+    show(r.aqi, r.temp, r.ts);
+    lastReal = r.ts || !isNaN(r.aqi) ? r : null;
   });
   refresh();
   // โหลดหน้าใหม่ทุกชั่วโมงเพื่อรับโค้ดเวอร์ชันล่าสุด (?t= กันแคช)

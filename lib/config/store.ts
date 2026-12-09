@@ -2,13 +2,20 @@
 // หลักการ: หน้าเว็บต้องไม่ล่มเพราะฐานข้อมูล ถ้าไม่ได้ตั้ง DATABASE_URL หรือ DB ล่ม ให้ใช้ค่าเริ่มต้นจากโค้ด
 import { createPgRepo } from '../db/repo';
 import { defaultSiteConfig, DEFAULT_STATION } from './defaults';
-import { parseAdvice, parseLevels, type StationInput } from './schema';
-import type { Advice, LevelConfig, PublicConfig, SiteConfig, Station } from './types';
+import { parseAdvice, parseHealth, parseLevels, parseTopics, type StationInput } from './schema';
+import { fitLength } from './realign';
+import type { Advice, AdviceTopic, LevelConfig, LevelHealth, PublicConfig, SiteConfig, Station } from './types';
 
 export interface ConfigRepo {
-  load(): Promise<{ levels: unknown; advice: unknown; stations: Station[] }>;
-  saveLevels(levels: LevelConfig[]): Promise<void>;
-  saveAdvice(advice: Advice[]): Promise<void>;
+  /** health ไม่มี (DB เก่า) = ใช้ค่าทางการ */
+  load(): Promise<{ levels: unknown; advice: unknown; health?: unknown; topics?: unknown; stations: Station[] }>;
+  /**
+   * บันทึกระดับ AQI + คำอธิบายในกล่องเกณฑ์ + คำแนะนำค่ากลาง + คำแนะนำเฉพาะสถานี (ที่จัดให้ตรงกับจำนวนระดับใหม่แล้ว)
+   * ในครั้งเดียว เพื่อไม่ให้จำนวนระดับกับคำแนะนำไม่ตรงกัน
+   */
+  saveLevels(levels: LevelConfig[], health: LevelHealth[], advice: Advice[], stationAdvice: Array<{ id: number; advice: Advice[] }>): Promise<void>;
+  /** บันทึกหัวข้อ + คำแนะนำค่ากลางพร้อมกัน (คำแนะนำเฉพาะสถานีที่ไม่มีหัวข้อใหม่ จะใช้ข้อความค่ากลางของหัวข้อนั้น) */
+  saveAdvice(advice: Advice[], topics: AdviceTopic[]): Promise<void>;
   createStation(input: StationInput): Promise<number>;
   updateStation(id: number, input: StationInput): Promise<void>;
   setStationAdvice(id: number, advice: Advice[] | null): Promise<void>;
@@ -62,21 +69,43 @@ export function invalidateConfig() {
   state().cache = null;
 }
 
+function fillTopics(own: unknown, global: Advice | undefined, topics: AdviceTopic[]): unknown {
+  if (!own || typeof own !== 'object') return own;
+  const o = own as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...o };
+  for (const t of topics) if (typeof o[t.id] !== 'string' || !String(o[t.id]).trim()) out[t.id] = global?.[t.id];
+  return out;
+}
+
 async function loadFromRepo(repo: ConfigRepo): Promise<SiteConfig> {
   const raw = await repo.load();
   const errors: string[] = [];
   const base = defaultSiteConfig();
   const levels = parseLevels(raw.levels);
   if (!levels.ok) errors.push('ระดับ AQI ในฐานข้อมูลไม่ถูกต้อง ใช้ค่าเริ่มต้นแทน');
-  const advice = parseAdvice(raw.advice);
+  const lv = levels.ok ? levels.value : base.levels;
+  const n = lv.length;
+  // ข้อมูลที่ผูกกับระดับต้องมีเท่าจำนวนระดับ ไม่ตรง/เสีย = ใช้ค่าเริ่มต้น (ปรับความยาวให้ตรง)
+  const health = raw.health === undefined ? null : parseHealth(raw.health, n);
+  if (health && !health.ok) errors.push('คำอธิบายเกณฑ์ AQI ในฐานข้อมูลไม่ถูกต้อง ใช้ค่าเริ่มต้นแทน');
+  const topicsR = raw.topics === undefined ? null : parseTopics(raw.topics);
+  if (topicsR && !topicsR.ok) errors.push('หัวข้อคำแนะนำในฐานข้อมูลไม่ถูกต้อง ใช้ค่าเริ่มต้นแทน');
+  const topics = topicsR && topicsR.ok ? topicsR.value : base.topics;
+  const advice = parseAdvice(raw.advice, n, topics);
   if (!advice.ok) errors.push('คำแนะนำในฐานข้อมูลไม่ถูกต้อง ใช้ค่าเริ่มต้นแทน');
+  const globalAdvice = advice.ok ? advice.value : fitLength(base.advice, n, (a) => ({ ...a }));
   const stations = raw.stations.map((st) => {
-    const a = st.advice === null ? null : parseAdvice(st.advice);
+    // หัวข้อที่เพิ่มทีหลัง สถานียังไม่มีข้อความ: ใช้ข้อความค่ากลางของหัวข้อนั้น
+    const filled = Array.isArray(st.advice) ? st.advice.map((a, i) => fillTopics(a, globalAdvice[i], topics)) : st.advice;
+    const a = filled === null ? null : parseAdvice(filled, n, topics);
     return { ...st, advice: a && a.ok ? a.value : null };
   });
+  const copyHealth = (h: LevelHealth): LevelHealth => ({ en: h.en, all: h.all.slice(), gen: h.gen.slice(), risk: h.risk.slice() });
   return {
-    levels: levels.ok ? levels.value : base.levels,
-    advice: advice.ok ? advice.value : base.advice,
+    levels: lv,
+    health: health && health.ok ? health.value : fitLength(base.health, n, copyHealth),
+    advice: globalAdvice,
+    topics,
     stations: stations.length ? stations : base.stations,
     source: 'db',
     error: errors.length ? errors.join(' / ') : undefined,
@@ -131,5 +160,7 @@ export function publicConfig(cfg: SiteConfig, station: Station): PublicConfig {
     station: { slug: station.slug, name: station.name },
     levels: cfg.levels,
     advice: adviceFor(cfg, station),
+    topics: cfg.topics,
+    health: cfg.health,
   };
 }

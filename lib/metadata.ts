@@ -26,7 +26,6 @@ export async function buildPageMetadata(path: string, title: string, slug?: stri
     applicationName: SITE_NAME,
     alternates: { canonical: url },
     robots: { index: true, follow: true },
-    icons: { icon: '/favicon.png' },
     openGraph: { type: 'website', siteName: SITE_NAME, locale: 'th_TH', title, description, url },
     twitter: { card: 'summary', title, description },
   };

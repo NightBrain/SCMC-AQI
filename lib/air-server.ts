@@ -1,3 +1,7 @@
+import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
+import { avgAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
+import { todayThai } from './history/calendar';
+
 export type AirData = {
   aqi: number | string;
   temp: number | string;
@@ -16,6 +20,11 @@ export type AirServiceOptions = {
   ttlMs?: number;
   timeoutMs?: number;
   url?: string;
+  /**
+   * ที่เก็บค่าเฉลี่ย 24 ชม. รอบ 07:00 (ใช้กับต้นทางที่ส่งประวัติให้แค่ 24 ชม. เช่น CMU: ตอนบ่ายย้อนกลับไปถึง 08:00 เมื่อวานไม่ได้แล้ว
+   * จึงต้องจำค่าที่คำนวณได้ตอนเช้าไว้ใช้ทั้งวัน) ไม่ส่ง = ไม่คงค่า ใช้ค่าที่ต้นทางส่งมาตรง ๆ
+   */
+  held?: { load(): Promise<HeldAvg | null>; save(h: HeldAvg): Promise<void> };
 };
 
 export const UPSTREAM_URL = 'https://dashboard.acair.cmu.ac.th/api/data?reslution=';
@@ -29,28 +38,68 @@ export function isValidPayload(x: unknown): x is AirPayload {
 }
 
 export function createAirService(opts: AirServiceOptions = {}) {
-  const fetchFn = opts.fetchFn ?? fetch;
   const now = opts.now ?? Date.now;
   const ttlMs = opts.ttlMs ?? 5 * 60 * 1000;
   const timeoutMs = opts.timeoutMs ?? 8000;
   const url = opts.url ?? UPSTREAM_URL;
+  const fetchFn = opts.fetchFn ?? (isAir4Thai(url) ? (air4thaiFetch as unknown as typeof fetch) : fetch);
 
   let cache: { at: number; payload: AirPayload } | null = null;
   let inflight: Promise<AirPayload | null> | null = null;
 
-  async function fetchUpstream(): Promise<AirPayload | null> {
+  // ดึง JSON หนึ่งคำขอ (หมดเวลา/ผิดพลาด/ไม่ใช่ 2xx = null)
+  async function fetchJson(target: string): Promise<unknown | null> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetchFn(url, { signal: ctrl.signal, cache: 'no-store' });
+      const res = await fetchFn(target, { signal: ctrl.signal, cache: 'no-store' });
       if (!res.ok) return null;
-      const json: unknown = JSON.parse(await res.text());
-      return isValidPayload(json) ? json : null;
+      return JSON.parse(await res.text());
     } catch {
       return null;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  // ค่าเฉลี่ย 24 ชม. ณ 07:00 คงไว้ทั้งวัน: คำนวณจากประวัติรายชั่วโมงถ้าครบ (>=18 ชม.) แล้วจำไว้ ถ้าประวัติไม่ครบแล้วใช้ค่าที่จำไว้ของรอบเดียวกัน
+  // ค่าอื่น (รายชั่วโมง กราฟ อากาศ) ไม่แตะ ไม่มีค่าที่ใช้ได้เลย = ใช้ค่าจากต้นทางตามเดิม
+  let heldMem: HeldAvg | null = null;
+  async function holdAvg(p: AirPayload): Promise<AirPayload> {
+    const store = opts.held;
+    if (!store) return p;
+    const d = p.data;
+    const w = windowFor(d.timestamp);
+    if (!w) return p;
+    const rows = [...(Array.isArray(d.history) ? d.history : []), d] as Array<{ timestamp?: unknown; pm25?: unknown }>;
+    let h = avgAtSeven(rows, d.timestamp);
+    try {
+      let saved = heldMem && heldMem.day === w.day ? heldMem : null;
+      if (!saved) {
+        const s = await store.load();
+        saved = s && s.day === w.day ? s : null;
+      }
+      if (h && (!saved || h.n > saved.n)) await store.save(h);
+      else if (saved) h = saved; // ค่าที่จำไว้ครบกว่าหรือเท่ากัน ใช้ค่านั้น (ค่าไม่ขยับระหว่างวัน)
+      if (h) heldMem = h;
+    } catch {
+      // ที่เก็บใช้ไม่ได้ชั่วคราว: ใช้ที่คำนวณได้ตอนนี้ (ถ้ามี)
+    }
+    return h ? { status: 'success', data: withHeldAvg(d, h) } : p;
+  }
+
+  async function fetchUpstream(): Promise<AirPayload | null> {
+    // air4thai: ใช้ข้อมูลรายชั่วโมง (มีอุณหภูมิ/ลม/ความกดอากาศและกราฟ 24 ชม.) ถ้าดึงไม่ได้หรือไม่มีแถวที่ใช้ได้ ถอยไปใช้ข้อมูลรายวันของสถานี
+    const stationId = isAir4Thai(url) ? air4thaiStationId(url) : null;
+    if (stationId) {
+      const hourly = await fetchJson(air4thaiHourlyUrl(stationId, todayThai(now())));
+      const p = hourly ? adaptAir4ThaiHourly(hourly) : null;
+      if (p && isValidPayload(p)) return p;
+    }
+    const raw = await fetchJson(url);
+    if (raw === null) return null;
+    const json = normalizeUpstream(url, raw);
+    return isValidPayload(json) ? await holdAvg(json) : null;
   }
 
   async function get(): Promise<AirResult | null> {

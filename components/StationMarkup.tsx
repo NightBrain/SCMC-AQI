@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { sourceCredit } from '@/lib/air-sources';
 import { findStation, getSiteConfig } from '@/lib/config/store';
 import { renderStationMarkup } from '@/lib/station-page';
 
@@ -9,7 +10,15 @@ export default async function StationMarkup({ markup, slug }: { markup: string; 
   const cfg = await getSiteConfig();
   const station = findStation(cfg, slug);
   if (!station) notFound();
-  const html = renderStationMarkup(markup, { levels: cfg.levels, stationName: station.name, slug });
+  const html = renderStationMarkup(markup, { levels: cfg.levels, health: cfg.health, topics: cfg.topics, stationName: station.name,
+    slug,
+    credit: sourceCredit(station.sourceUrl),
+    // dropdown เลือกสถานี: ส่งเฉพาะสถานีที่เปิดอยู่ (หน้า signage ไม่ใช้ markup ส่วนนี้)
+    stations: cfg.stations
+      .filter((s) => s.enabled)
+      .map((s) => ({ slug: s.slug, name: s.name, lat: s.lat, lng: s.lng, isDefault: s.isDefault })),
+    currentSlug: station.slug,
+  });
   // สคริปต์ของหน้าแก้ DOM ภายในก่อน React hydrate เสร็จ จึงปิดการเทียบ innerHTML ตอน hydrate
   return (
     <div
