@@ -330,10 +330,11 @@ async function testIqAir(u: URL, signal: AbortSignal): Promise<ActionState> {
   if (!p) return { ok: false, errors: ['รูปแบบข้อมูลของ IQAir ไม่ตรงที่คาดไว้'] };
   const d = p.data;
   if (d.pm25 === '-') {
-    return { ok: false, errors: ['IQAir ไม่ส่งค่า PM2.5 (ความเข้มข้น) มาให้ในแผน API ของ key นี้ จึงคำนวณ AQI ตามเกณฑ์ไทยไม่ได้ (ไม่นำ AQI แบบสหรัฐฯ มาแสดงแทน)'] };
+    return { ok: false, errors: ['IQAir ไม่ส่งค่า PM2.5 มาให้ และประมาณจาก AQI ไม่ได้ (มลพิษหลักของเมืองนี้ตอนนี้ไม่ใช่ PM2.5 หรือค่า AQI สองมาตรฐานไม่สอดคล้องกัน) จึงไม่มี AQI ตามเกณฑ์ไทยให้แสดง ลองใหม่อีกครั้งภายหลังหรือใช้แผนที่ส่งค่า PM2.5'] };
   }
   const temp = d.temp !== '-' ? ', อุณหภูมิ ' + d.temp : '';
-  return { ok: true, message: 'ใช้ได้: AQI ' + d.aqi + ', PM2.5 ' + d.pm25 + temp + ', เวลา ' + d.timestamp };
+  const est = d.pm25Estimated === true ? ' (ประมาณจาก AQI ของ IQAir เพราะแผนนี้ไม่ส่งค่า PM2.5 จริง)' : '';
+  return { ok: true, message: 'ใช้ได้: AQI ' + d.aqi + ', PM2.5 ' + d.pm25 + est + temp + ', เวลา ' + d.timestamp };
 }
 
 /** ดึงข้อมูลจาก URL ที่กรอกจริง ๆ แล้วตรวจว่ารูปแบบเหมือน API ของ CMU (ไม่บันทึกอะไร) */

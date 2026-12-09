@@ -175,7 +175,7 @@ export async function lookupAir4ThaiCoords(sourceUrl: string, timeoutMs = 8000):
 export type SourceCredit = { text: string; href: string };
 
 export function sourceCredit(url: string): SourceCredit | null {
-  if (isIqAir(url)) return { text: 'ที่มาข้อมูล: IQAir (iqair.com)', href: 'https://www.iqair.com' };
+  if (isIqAir(url)) return { text: 'ที่มาข้อมูล: IQAir (iqair.com) · แผนฟรีไม่ส่งค่า PM2.5 ระบบจึงประมาณจากค่า AQI ของ IQAir', href: 'https://www.iqair.com' };
   return isAir4Thai(url) ? { text: 'ที่มาข้อมูล: กรมควบคุมมลพิษ (air4thai.com)', href: 'https://air4thai.com' } : null;
 }
 

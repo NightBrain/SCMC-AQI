@@ -1,6 +1,7 @@
 // แหล่งข้อมูล IQAir (AirVisual API v2): แปลงผลของ /v2/city ให้เป็นรูปแบบเดียวกับ API ของ CMU
 // ค่าที่ IQAir ไม่ส่ง = '-' (ไม่เดา) และ AQI คำนวณใหม่จาก PM2.5 ตามเกณฑ์กรมควบคุมมลพิษ ไม่ใช้ค่า AQI แบบสหรัฐฯ/จีนของ IQAir
-// (ถ้าแผน API ไม่ส่งความเข้มข้น PM2.5 มา จะไม่มี AQI ให้แสดง)
+// แผนฟรีไม่ส่งความเข้มข้น PM2.5 (มีแต่ AQI): ย้อนคำนวณเป็นค่าประมาณจาก AQI แบบจีน (aqicn) เมื่อมลพิษหลักคือ PM2.5 และตรวจเทียบกับ aqius ว่าสอดคล้อง
+// ไม่ผ่านเงื่อนไขใดเงื่อนไขหนึ่ง = ไม่มีค่า (ไม่เดา) ค่าที่ประมาณมีธง pm25Estimated: true
 import type { AirData, AirPayload } from './air-server';
 import { aqiFromPm25 } from './history/daily';
 
@@ -66,6 +67,34 @@ function thaiTime(iso: unknown): string | null {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
 
+// ตาราง AQI -> PM2.5 (µg/m³): [AQI ต่ำ, AQI สูง, ความเข้มข้นต่ำ, ความเข้มข้นสูง]
+// จีน (HJ 633-2012) ช่วง IAQI ของ PM2.5 (ขอบต่อเนื่องกัน: 35 µg/m³ = 50, 75 = 100, …)
+const CN_PM25: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 50, 0, 35], [50, 100, 35, 75], [100, 150, 75, 115], [150, 200, 115, 150], [200, 300, 150, 250], [300, 400, 250, 350], [400, 500, 350, 500],
+];
+// สหรัฐฯ (EPA) ทั้งตารางเดิม (2012) และตารางใหม่ (2024) เพราะไม่รู้ว่า IQAir ใช้ชุดไหน
+const US_PM25_2012: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 50, 0, 12], [51, 100, 12.1, 35.4], [101, 150, 35.5, 55.4], [151, 200, 55.5, 150.4], [201, 300, 150.5, 250.4], [301, 500, 250.5, 500.4],
+];
+const US_PM25_2024: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 50, 0, 9], [51, 100, 9.1, 35.4], [101, 150, 35.5, 55.4], [151, 200, 55.5, 125.4], [201, 300, 125.5, 225.4], [301, 500, 225.5, 325.4],
+];
+
+function invert(table: ReadonlyArray<readonly [number, number, number, number]>, aqi: number): number | null {
+  if (!Number.isFinite(aqi) || aqi < 0) return null;
+  for (const [i0, i1, c0, c1] of table) if (aqi <= i1) return c0 + ((Math.max(aqi, i0) - i0) / (i1 - i0)) * (c1 - c0);
+  return null;
+}
+
+/** ประมาณ PM2.5 (µg/m³) จาก AQI ของ IQAir: ใช้ได้เมื่อมลพิษหลักเป็น PM2.5 ทั้งสองมาตรฐาน และค่าที่ย้อนจาก AQI จีนกับสหรัฐฯ ต่างกันไม่เกิน 4 µg/m³ */
+export function estimatePm25(pol: Record<string, unknown>): number | null {
+  if (pol.mainus !== 'p2' || pol.maincn !== 'p2') return null;
+  const cn = invert(CN_PM25, Number(pol.aqicn));
+  const us = [invert(US_PM25_2012, Number(pol.aqius)), invert(US_PM25_2024, Number(pol.aqius))];
+  if (cn === null || !us.some((u) => u !== null && Math.abs(u - cn) <= 4)) return null;
+  return Math.round(cn * 10) / 10;
+}
+
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (typeof v === 'object' && v !== null ? (v as Obj) : {});
 
@@ -78,7 +107,9 @@ export function adaptIqAir(json: unknown): AirPayload | null {
   const wx = obj(cur.weather);
   const timestamp = thaiTime(pol.ts) ?? thaiTime(wx.ts);
   if (!timestamp) return null;
-  const pm25 = num(obj(pol.p2).conc);
+  const measured = num(obj(pol.p2).conc);
+  const est = measured === '-' ? estimatePm25(pol) : null;
+  const pm25: number | '-' = measured !== '-' ? measured : est ?? '-';
   const aqi = typeof pm25 === 'number' ? aqiFromPm25(pm25) : null;
   const row = {
     timestamp,
@@ -95,7 +126,7 @@ export function adaptIqAir(json: unknown): AirPayload | null {
     wind_dir: num(wx.wd),
     press: num(wx.pr),
   };
-  const data: AirData = { ...row, history: [row] };
+  const data: AirData = { ...row, history: [row], ...(est !== null ? { pm25Estimated: true } : {}) };
   return { status: 'success', data };
 }
 

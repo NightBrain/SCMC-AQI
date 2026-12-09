@@ -65,7 +65,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
             <input type="radio" name="sourceKind" value={o.kind} checked={source === o.kind} onChange={() => setSource(o.kind)} />
             <span className={'source-card source-' + o.kind}>
               <span className="source-ico">
-                <SourceIcon kind={o.kind} size={22} />
+                <SourceIcon kind={o.kind} size={40} />
               </span>
               <span className="source-txt">
                 <b>{o.title}</b>

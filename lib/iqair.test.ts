@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { aqiFromPm25 } from './history/daily';
-import { adaptIqAir, createKeyStore, iqairCoords, iqairErrorText, maskKey, validIqAirKey, withKey } from './iqair';
+import { adaptIqAir, estimatePm25, createKeyStore, iqairCoords, iqairErrorText, maskKey, validIqAirKey, withKey } from './iqair';
 
 const sample = {
   status: 'success',
@@ -28,9 +28,23 @@ describe('iqair', () => {
     expect((p?.data.history ?? []).length).toBe(1);
   });
 
-  test('no PM2.5 concentration -> no AQI (never reuse the US AQI)', () => {
-    const noConc = { ...sample, data: { ...sample.data, current: { ...sample.data.current, pollution: { ts: sample.data.current.pollution.ts, aqius: 80, mainus: 'p2' } } } };
-    const p = adaptIqAir(noConc);
+  const withPol = (pollution: Record<string, unknown>) => ({ ...sample, data: { ...sample.data, current: { ...sample.data.current, pollution: { ts: sample.data.current.pollution.ts, ...pollution } } } });
+
+  test('free plan (AQI only): PM2.5 is estimated from the China AQI, flagged, and Thai AQI recomputed', () => {
+    // ตัวอย่างจริงจาก IQAir (ลำพูน): aqius 115, aqicn 58, มลพิษหลัก p2 -> ~41.4 µg/m³ ทั้งสองทาง
+    const p = adaptIqAir(withPol({ aqius: 115, mainus: 'p2', aqicn: 58, maincn: 'p2' }));
+    expect(p?.data.pm25).toBe(41.4);
+    expect(p?.data.pm25Estimated).toBe(true);
+    expect(p?.data.aqi).toBe(aqiFromPm25(41.4));
+    expect(adaptIqAir(sample)?.data.pm25Estimated).toBeUndefined(); // มีค่าจริง = ไม่ใช่ค่าประมาณ
+  });
+
+  test('estimate is refused unless PM2.5 is the main pollutant and both AQIs agree (never reuse the US AQI)', () => {
+    expect(estimatePm25({ aqius: 115, mainus: 'p1', aqicn: 58, maincn: 'p1' })).toBeNull(); // PM10 เป็นหลัก
+    expect(estimatePm25({ aqius: 115, mainus: 'p2', aqicn: 58, maincn: 'p1' })).toBeNull();
+    expect(estimatePm25({ aqius: 30, mainus: 'p2', aqicn: 58, maincn: 'p2' })).toBeNull(); // สองมาตรฐานไม่สอดคล้องกัน
+    expect(estimatePm25({ aqius: 80, mainus: 'p2' })).toBeNull(); // ไม่มี aqicn
+    const p = adaptIqAir(withPol({ aqius: 80, mainus: 'p2' }));
     expect(p?.data.aqi).toBe('-');
     expect(p?.data.pm25).toBe('-');
   });
