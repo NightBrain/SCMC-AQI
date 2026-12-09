@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { air4thaiStationId, air4thaiStationUrl, isAir4Thai, sourceInfo, sourceKindOf, validAir4ThaiId } from './station-source';
+import { air4thaiStationId, air4thaiStationUrl, iqairCityUrl, iqairLocationFromUrl, iqairUrlHasKey, isAir4Thai, isIqAir, sourceInfo, sourceKindOf, validAir4ThaiId } from './station-source';
 
 describe('station source helpers', () => {
   test('isAir4Thai goes by hostname only', () => {
@@ -39,5 +39,21 @@ describe('station source helpers', () => {
     expect(sourceInfo('https://dashboard.acair.cmu.ac.th/api/data?reslution=')).toEqual({ kind: 'cmu', label: 'CMU', host: 'dashboard.acair.cmu.ac.th' });
     expect(sourceInfo('https://sensor.example.org/aqi.json')).toEqual({ kind: 'cmu', label: 'API รูปแบบ CMU', host: 'sensor.example.org' });
     expect(sourceInfo('garbage')).toEqual({ kind: 'cmu', label: 'API รูปแบบ CMU', host: '' });
+  });
+
+  test('IQAir: host check, city url round-trip, key never in url', () => {
+    expect(isIqAir('https://api.airvisual.com/v2/city?city=Lamphun&state=Lamphun&country=Thailand')).toBe(true);
+    expect(isIqAir('https://www.iqair.com/thailand')).toBe(false);
+    expect(isIqAir('https://api.airvisual.com.evil.example/v2/city')).toBe(false);
+    const url = iqairCityUrl({ city: 'Chiang Mai', state: 'Chiang Mai', country: 'Thailand' });
+    expect(url).toBe('https://api.airvisual.com/v2/city?city=Chiang%20Mai&state=Chiang%20Mai&country=Thailand');
+    expect(iqairLocationFromUrl(url as string)).toEqual({ city: 'Chiang Mai', state: 'Chiang Mai', country: 'Thailand' });
+    expect(iqairCityUrl({ city: '', state: 'x', country: 'y' })).toBeNull();
+    expect(iqairCityUrl({ city: 'a<b', state: 'x', country: 'y' })).toBeNull();
+    expect(iqairLocationFromUrl('https://api.airvisual.com/v2/nearest_city')).toBeNull();
+    expect(iqairUrlHasKey('https://api.airvisual.com/v2/city?city=a&state=b&country=c&key=SECRET')).toBe(true);
+    expect(iqairUrlHasKey('https://api.airvisual.com/v2/city?city=a&state=b&country=c')).toBe(false);
+    expect(sourceKindOf(url as string)).toBe('iqair');
+    expect(sourceInfo(url as string)).toEqual({ kind: 'iqair', label: 'IQAir', host: 'api.airvisual.com' });
   });
 });

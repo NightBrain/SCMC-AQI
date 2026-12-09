@@ -171,3 +171,46 @@ describe('createAirService: ค่าเฉลี่ย 24 ชม. ณ 07:00 ข
     expect(r!.payload.data).toMatchObject({ pm25Avg24h: 20, pm25AvgAt: '07:00' });
   });
 });
+
+describe('createAirService with IQAir', () => {
+  const url = 'https://api.airvisual.com/v2/city?city=Lamphun&state=Lamphun&country=Thailand';
+  const body = {
+    status: 'success',
+    data: { current: { pollution: { ts: '2026-12-09T03:00:00.000Z', p2: { conc: 20 } }, weather: { ts: '2026-12-09T03:00:00.000Z', tp: 30, hu: 50, ws: 1, pr: 1010, wd: 90 } } },
+  };
+  let t = 5_000_000;
+  const now = () => t;
+
+  test('no key: nothing is fetched and no data is returned', async () => {
+    const fetchFn = vi.fn();
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => null });
+    expect(await svc.get()).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  test('adds the key to the request, adapts the response, caches 30 minutes', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse(body));
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'secretkey123' });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25: 20, temp: 30, timestamp: '09/12/2026 10:00:00' });
+    expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toContain('key=secretkey123');
+    t += 29 * 60 * 1000;
+    await svc.get();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    t += 2 * 60 * 1000;
+    await svc.get();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  test('failure is not retried more often than every 60 seconds (quota protection)', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse({ status: 'fail', data: { message: 'call_limit_reached' } }, { status: 429 }));
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'secretkey123' });
+    expect(await svc.get()).toBeNull();
+    t += 30_000;
+    expect(await svc.get()).toBeNull();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    t += 31_000;
+    await svc.get();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+});

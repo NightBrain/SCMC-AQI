@@ -1,6 +1,8 @@
 import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
 import { avgAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
 import { todayThai } from './history/calendar';
+import { adaptIqAir, withKey } from './iqair';
+import { isIqAir } from './station-source';
 
 export type AirData = {
   aqi: number | string;
@@ -25,6 +27,8 @@ export type AirServiceOptions = {
    * จึงต้องจำค่าที่คำนวณได้ตอนเช้าไว้ใช้ทั้งวัน) ไม่ส่ง = ไม่คงค่า ใช้ค่าที่ต้นทางส่งมาตรง ๆ
    */
   held?: { load(): Promise<HeldAvg | null>; save(h: HeldAvg): Promise<void> };
+  /** API key ของ IQAir (ใช้เฉพาะสถานีที่ต้นทางเป็น IQAir) ไม่มี key = ดึงไม่ได้ */
+  apiKey?: () => Promise<string | null>;
 };
 
 export const UPSTREAM_URL = 'https://dashboard.acair.cmu.ac.th/api/data?reslution=';
@@ -39,13 +43,17 @@ export function isValidPayload(x: unknown): x is AirPayload {
 
 export function createAirService(opts: AirServiceOptions = {}) {
   const now = opts.now ?? Date.now;
-  const ttlMs = opts.ttlMs ?? 5 * 60 * 1000;
-  const timeoutMs = opts.timeoutMs ?? 8000;
   const url = opts.url ?? UPSTREAM_URL;
+  const iqair = isIqAir(url);
+  // IQAir อัปเดตชั่วโมงละครั้งและมีโควตาต่อวัน: เก็บ cache 30 นาที และถ้าล้มเหลวไม่ลองใหม่ถี่กว่าทุก 60 วินาที
+  const ttlMs = opts.ttlMs ?? (iqair ? 30 * 60 * 1000 : 5 * 60 * 1000);
+  const retryMs = 60 * 1000;
+  const timeoutMs = opts.timeoutMs ?? 8000;
   const fetchFn = opts.fetchFn ?? (isAir4Thai(url) ? (air4thaiFetch as unknown as typeof fetch) : fetch);
 
   let cache: { at: number; payload: AirPayload } | null = null;
   let inflight: Promise<AirPayload | null> | null = null;
+  let failedAt = 0;
 
   // ดึง JSON หนึ่งคำขอ (หมดเวลา/ผิดพลาด/ไม่ใช่ 2xx = null)
   async function fetchJson(target: string): Promise<unknown | null> {
@@ -89,6 +97,12 @@ export function createAirService(opts: AirServiceOptions = {}) {
   }
 
   async function fetchUpstream(): Promise<AirPayload | null> {
+    if (iqair) {
+      const key = await opts.apiKey?.();
+      if (!key) return null;
+      const raw = await fetchJson(withKey(url, key));
+      return raw === null ? null : adaptIqAir(raw);
+    }
     // air4thai: ใช้ข้อมูลรายชั่วโมง (มีอุณหภูมิ/ลม/ความกดอากาศและกราฟ 24 ชม.) ถ้าดึงไม่ได้หรือไม่มีแถวที่ใช้ได้ ถอยไปใช้ข้อมูลรายวันของสถานี
     const stationId = isAir4Thai(url) ? air4thaiStationId(url) : null;
     if (stationId) {
@@ -106,13 +120,16 @@ export function createAirService(opts: AirServiceOptions = {}) {
     if (cache && now() - cache.at < ttlMs) {
       return { payload: cache.payload, stale: false };
     }
+    if (iqair && failedAt && now() - failedAt < retryMs) return cache ? { payload: cache.payload, stale: true } : null;
     if (!inflight) {
       inflight = fetchUpstream().finally(() => {
         inflight = null;
       });
     }
     const fresh = await inflight;
+    if (!fresh && iqair) failedAt = now();
     if (fresh) {
+      failedAt = 0;
       cache = { at: now(), payload: fresh };
       return { payload: fresh, stale: false };
     }

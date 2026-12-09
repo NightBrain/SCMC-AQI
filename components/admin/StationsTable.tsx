@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { createStation, setDefaultStation } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
 import { sourceInfo } from '@/lib/station-source';
+import IqAirKey from './IqAirKey';
+import SourceIcon from './SourceIcon';
 import ActionForm from './ActionForm';
 import Modal from './Modal';
 import StationForm from './StationForm';
@@ -25,6 +27,7 @@ const FILTERS: FilterDef<Station>[] = [
     options: [
       { value: 'cmu', label: 'CMU / รูปแบบ CMU', test: (s) => sourceInfo(s.sourceUrl).kind === 'cmu' },
       { value: 'air4thai', label: 'air4thai', test: (s) => sourceInfo(s.sourceUrl).kind === 'air4thai' },
+      { value: 'iqair', label: 'IQAir', test: (s) => sourceInfo(s.sourceUrl).kind === 'iqair' },
     ],
   },
   {
@@ -38,16 +41,19 @@ const FILTERS: FilterDef<Station>[] = [
 ];
 
 // ตารางสถานี: ค้นหา (ชื่อ / slug / URL ข้อมูล) กรองสถานะ แบ่งหน้า และปุ่มเพิ่มสถานีเปิด popup
-export default function StationsTable({ stations }: { stations: Station[] }) {
+export default function StationsTable({ stations, iqairKey }: { stations: Station[]; iqairKey: string | null }) {
   const [adding, setAdding] = useState(false);
   const t = useTable(stations, { text: (s) => s.name + ' ' + s.slug + ' ' + s.sourceUrl, filters: FILTERS });
   return (
     <>
       <div className="page-head">
         <h1>สถานี</h1>
-        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-          + เพิ่มสถานี
-        </button>
+        <div className="actions">
+          <IqAirKey masked={iqairKey} />
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+            + เพิ่มสถานี
+          </button>
+        </div>
       </div>
       <div className="card card-table">
         <TableToolbar t={t} placeholder="ค้นหาชื่อสถานี, ชื่อใน URL หรือ URL ข้อมูล" />
@@ -82,7 +88,10 @@ export default function StationsTable({ stations }: { stations: Station[] }) {
                         const src = sourceInfo(s.sourceUrl);
                         return (
                           <>
-                            <span className={'badge badge-src-' + src.kind}>{src.label}</span>
+                            <span className={'badge badge-src-' + src.kind}>
+                              <span className="badge-ico"><SourceIcon kind={src.kind} size={14} /></span>
+                              {src.label}
+                            </span>
                             {src.host ? <small className="mono">{src.host}</small> : null}
                           </>
                         );
@@ -114,7 +123,7 @@ export default function StationsTable({ stations }: { stations: Station[] }) {
       </div>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มสถานี">
-        <StationForm action={createStation} submit="เพิ่มสถานี" onCancel={() => setAdding(false)} />
+        <StationForm action={createStation} submit="เพิ่มสถานี" onCancel={() => setAdding(false)} iqairKeySet={!!iqairKey} />
       </Modal>
     </>
   );

@@ -1,6 +1,7 @@
 import { createAirService, UPSTREAM_URL, type AirData } from './air-server';
 import type { HeldAvg } from './air-window';
 import { getRepo } from './config/store';
+import { createKeyStore } from './iqair';
 
 type Service = ReturnType<typeof createAirService>;
 type StationSource = { slug: string; sourceUrl: string };
@@ -28,6 +29,13 @@ function heldStore(slug: string) {
   };
 }
 
+export const iqairKeys = createKeyStore(() => getRepo());
+
+/** ล้าง cache ของทุกสถานี (ใช้หลังเปลี่ยน API key เพื่อให้ดึงใหม่ทันที) */
+export function resetAirServices(): void {
+  g.__airServices?.clear();
+}
+
 const DEFAULT_SOURCE: StationSource = { slug: 'cmu', sourceUrl: UPSTREAM_URL };
 
 export function getAirService(station: StationSource = DEFAULT_SOURCE): Service {
@@ -35,7 +43,7 @@ export function getAirService(station: StationSource = DEFAULT_SOURCE): Service 
   const hit = g.__airServices.get(station.slug);
   // URL ของสถานีถูกแก้ในหลังบ้าน: เริ่ม service ใหม่ (ไม่ใช้ข้อมูลค้างจาก URL เดิม)
   if (hit && hit.url === station.sourceUrl) return hit.svc;
-  const svc = createAirService({ url: station.sourceUrl, held: heldStore(station.slug) });
+  const svc = createAirService({ url: station.sourceUrl, held: heldStore(station.slug), apiKey: () => iqairKeys.get() });
   g.__airServices.set(station.slug, { url: station.sourceUrl, svc });
   return svc;
 }

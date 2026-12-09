@@ -6,6 +6,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { isValidPayload } from '@/lib/air-server';
 import { air4thaiFetch, isAir4Thai, lookupAir4ThaiCoords, normalizeUpstream } from '@/lib/air-sources';
+import { iqairKeys, resetAirServices } from '@/lib/air-service';
+import { adaptIqAir, iqairCoords, iqairErrorText, validIqAirKey, withKey } from '@/lib/iqair';
+import { iqairUrlHasKey, isIqAir } from '@/lib/station-source';
 import { getCurrentUser, requireAdmin } from '@/lib/admin/auth';
 import { burnPasswordCheck, hashPassword, passwordError, userStamp, verifyPassword } from '@/lib/admin/password';
 import { cmuAllowedDomain } from '@/lib/admin/cmu-oauth';
@@ -251,8 +254,24 @@ function readStation(fd: FormData) {
 // สถานี air4thai ที่ไม่ได้กรอกพิกัด: ดึงจากรายชื่อสถานีของ air4thai ให้ (ล้มเหลว = บันทึกต่อโดยไม่มีพิกัด)
 async function withCoords(v: StationInput): Promise<StationInput> {
   if (v.lat !== null && v.lng !== null) return v;
-  const c = await lookupAir4ThaiCoords(v.sourceUrl);
+  const c = isIqAir(v.sourceUrl) ? await lookupIqAirCoords(v.sourceUrl) : await lookupAir4ThaiCoords(v.sourceUrl);
   return c ? { ...v, lat: c.lat, lng: c.lng } : v;
+}
+
+// พิกัดของเมืองจาก IQAir (ต้องตั้ง API key แล้ว ล้มเหลว = null แล้วบันทึกต่อโดยไม่มีพิกัด)
+async function lookupIqAirCoords(sourceUrl: string): Promise<{ lat: number; lng: number } | null> {
+  const key = await iqairKeys.get();
+  if (!key) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(withKey(sourceUrl, key), { signal: ctrl.signal, cache: 'no-store', redirect: 'error' });
+    return res.ok ? iqairCoords(JSON.parse(await res.text())) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function createStation(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -290,10 +309,38 @@ export async function setDefaultStation(_prev: ActionState, fd: FormData): Promi
   });
 }
 
+// ทดสอบสถานี IQAir ด้วย key ที่ตั้งไว้ (ไม่ส่ง key กลับไปให้เบราว์เซอร์)
+async function testIqAir(u: URL, signal: AbortSignal): Promise<ActionState> {
+  if (iqairUrlHasKey(u.toString())) return { ok: false, errors: ['URL ของ IQAir ห้ามมี key ติดมา'] };
+  const key = await iqairKeys.get();
+  if (!key) return { ok: false, errors: ['ยังไม่ได้ตั้ง API key ของ IQAir (ปุ่ม "API key IQAir" หน้ารายการสถานี)'] };
+  const res = await fetch(withKey(u.toString(), key), { signal, cache: 'no-store', redirect: 'error' });
+  const text = await res.text();
+  if (text.length > 2_000_000) return { ok: false, errors: ['ข้อมูลใหญ่ผิดปกติ'] };
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    /* ไม่ใช่ JSON: ตอบด้านล่าง */
+  }
+  const fail = iqairErrorText(json);
+  if (fail) return { ok: false, errors: [fail] };
+  if (!res.ok) return { ok: false, errors: ['IQAir ตอบ HTTP ' + res.status] };
+  const p = adaptIqAir(json);
+  if (!p) return { ok: false, errors: ['รูปแบบข้อมูลของ IQAir ไม่ตรงที่คาดไว้'] };
+  const d = p.data;
+  if (d.pm25 === '-') {
+    return { ok: false, errors: ['IQAir ไม่ส่งค่า PM2.5 (ความเข้มข้น) มาให้ในแผน API ของ key นี้ จึงคำนวณ AQI ตามเกณฑ์ไทยไม่ได้ (ไม่นำ AQI แบบสหรัฐฯ มาแสดงแทน)'] };
+  }
+  const temp = d.temp !== '-' ? ', อุณหภูมิ ' + d.temp : '';
+  return { ok: true, message: 'ใช้ได้: AQI ' + d.aqi + ', PM2.5 ' + d.pm25 + temp + ', เวลา ' + d.timestamp };
+}
+
 /** ดึงข้อมูลจาก URL ที่กรอกจริง ๆ แล้วตรวจว่ารูปแบบเหมือน API ของ CMU (ไม่บันทึกอะไร) */
 export async function testStationUrl(_prev: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const url = field(fd, 'sourceUrl').trim();
+  if (!url) return { ok: false, errors: ['กรอกข้อมูลแหล่งข้อมูลให้ครบก่อนทดสอบ (URL / รหัสสถานี / เมือง จังหวัด ประเทศ)'] };
   let u: URL;
   try {
     u = new URL(url);
@@ -304,6 +351,7 @@ export async function testStationUrl(_prev: ActionState, fd: FormData): Promise<
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
+    if (isIqAir(u.toString())) return await testIqAir(u, ctrl.signal);
     // air4thai: ใช้ตัวดึง/ตัวแปลงเดียวกับที่หน้าเว็บใช้จริง (ไม่งั้นทดสอบผ่านแต่หน้าเว็บดึงไม่ได้ หรือกลับกัน)
     const air4thai = isAir4Thai(u.toString());
     const res = air4thai
@@ -333,6 +381,29 @@ export async function testStationUrl(_prev: ActionState, fd: FormData): Promise<
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ---------- API key ของ IQAir ----------
+
+/** บันทึก API key ของ IQAir (เก็บในฐานข้อมูล ไม่ส่งกลับไปแสดงเต็ม) */
+export async function saveIqAirKey(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const key = field(fd, 'apiKey').trim();
+  if (!validIqAirKey(key)) return { ok: false, errors: ['API key ไม่ถูกต้อง (ใช้ตัวอักษร ตัวเลข - _ ยาว 8–80 ตัว ไม่มีช่องว่าง)'] };
+  return withRepo(async () => {
+    await iqairKeys.set(key);
+    resetAirServices();
+    await audit('set-iqair-key');
+    return { ok: true, message: 'บันทึก API key แล้ว' };
+  });
+}
+
+export async function clearIqAirKey(): Promise<ActionState> {
+  return withRepo(async () => {
+    await iqairKeys.clear();
+    resetAirServices();
+    await audit('clear-iqair-key');
+    return { ok: true, message: 'ลบ API key แล้ว (ถ้าตั้ง IQAIR_API_KEY ใน environment ไว้ ระบบจะใช้ค่านั้นแทน)' };
+  });
 }
 
 // ---------- ผู้ใช้ ----------

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AdviceForm from '@/components/admin/AdviceForm';
 import StationForm from '@/components/admin/StationForm';
+import { iqairKeys } from '@/lib/air-service';
 import { getSiteConfig } from '@/lib/config/store';
 import { saveStationAdvice, updateStation } from '../../../actions';
 
@@ -13,6 +14,7 @@ export default async function StationEditPage({ params, searchParams }: Props) {
   const cfg = await getSiteConfig();
   const station = cfg.stations.find((s) => String(s.id) === id);
   if (!station || !station.id) notFound();
+  const keySet = !!(await iqairKeys.get());
   const base = station.isDefault ? '' : '/s/' + station.slug;
   return (
     <>
@@ -24,7 +26,7 @@ export default async function StationEditPage({ params, searchParams }: Props) {
         <a href={base + '/detail'} target="_blank" rel="noopener">{base + '/detail'}</a>
       </p>
       <div className="card">
-        <StationForm action={updateStation} station={station} submit="บันทึกข้อมูลสถานี" />
+        <StationForm action={updateStation} station={station} submit="บันทึกข้อมูลสถานี" iqairKeySet={keySet} />
       </div>
 
       <h2>คำแนะนำเฉพาะสถานีนี้</h2>

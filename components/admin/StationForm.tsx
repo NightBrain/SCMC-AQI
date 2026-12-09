@@ -2,7 +2,8 @@
 import { useActionState, useState } from 'react';
 import { testStationUrl, type ActionState } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
-import { air4thaiStationId, air4thaiStationUrl, sourceKindOf, type SourceKind } from '@/lib/station-source';
+import { air4thaiStationId, air4thaiStationUrl, iqairCityUrl, iqairLocationFromUrl, sourceKindOf, type SourceKind } from '@/lib/station-source';
+import SourceIcon from './SourceIcon';
 import FormStatus from './FormStatus';
 import { submitKeepingValues } from './submit';
 
@@ -12,16 +13,30 @@ type Props = {
   submit: string;
   /** ฟอร์มใน popup: มีปุ่มยกเลิก */
   onCancel?: () => void;
+  /** ตั้ง API key ของ IQAir ไว้แล้วหรือยัง (ยังไม่ตั้ง = เตือนเมื่อเลือกแหล่ง IQAir) */
+  iqairKeySet?: boolean;
 };
 
+const SOURCES: { kind: SourceKind; title: string; hint: string }[] = [
+  { kind: 'cmu', title: 'CMU', hint: 'API รูปแบบเดียวกับ CMU (ระบุ URL เอง)' },
+  { kind: 'air4thai', title: 'air4thai', hint: 'กรมควบคุมมลพิษ (ระบุรหัสสถานี)' },
+  { kind: 'iqair', title: 'IQAir', hint: 'AirVisual API (ระบุเมือง/จังหวัด/ประเทศ ต้องมี API key)' },
+];
+
 // ฟอร์มเพิ่ม/แก้สถานี พร้อมปุ่ม "ทดสอบ URL" ที่ดึงข้อมูลจริงก่อนบันทึก
-export default function StationForm({ action, station, submit, onCancel }: Props) {
+export default function StationForm({ action, station, submit, onCancel, iqairKeySet = true }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const [testState, testAction, testing] = useActionState(testStationUrl, {});
   // แหล่งข้อมูล: air4thai กรอกแค่รหัสสถานี (ระบบสร้าง URL ให้) / CMU กรอก URL เอง
   const [source, setSource] = useState<SourceKind>(sourceKindOf(station?.sourceUrl));
   const [stationId, setStationId] = useState(station?.sourceUrl ? (air4thaiStationId(station.sourceUrl) ?? '') : '');
   const air4thaiUrl = air4thaiStationUrl(stationId) ?? '';
+  // IQAir: เมือง/จังหวัด(รัฐ)/ประเทศ -> URL ระดับเมือง (key ไม่อยู่ใน URL ระบบเติมให้ตอนดึงข้อมูล)
+  const loc0 = station?.sourceUrl ? iqairLocationFromUrl(station.sourceUrl) : null;
+  const [iqCity, setIqCity] = useState(loc0?.city ?? '');
+  const [iqState, setIqState] = useState(loc0?.state ?? '');
+  const [iqCountry, setIqCountry] = useState(loc0?.country ?? 'Thailand');
+  const iqairUrl = iqairCityUrl({ city: iqCity, state: iqState, country: iqCountry }) ?? '';
   return (
     <form
       className="station-form"
@@ -43,14 +58,51 @@ export default function StationForm({ action, station, submit, onCancel }: Props
         </span>
         <small>ใช้ a-z, 0-9 และ - เท่านั้น เปลี่ยนภายหลังแล้วจอที่ชี้ URL เดิมจะใช้ไม่ได้</small>
       </label>
-      <label>
-        <span>แหล่งข้อมูล</span>
-        <select name="sourceKind" value={source} onChange={(e) => setSource(e.target.value as SourceKind)}>
-          <option value="cmu">CMU / API รูปแบบเดียวกับ CMU (ระบุ URL เอง)</option>
-          <option value="air4thai">air4thai · กรมควบคุมมลพิษ (ระบุรหัสสถานี)</option>
-        </select>
-      </label>
-      {source === 'air4thai' ? (
+      <fieldset className="source-picker">
+        <legend>แหล่งข้อมูล</legend>
+        {SOURCES.map((o) => (
+          <label key={o.kind} className="source-opt">
+            <input type="radio" name="sourceKind" value={o.kind} checked={source === o.kind} onChange={() => setSource(o.kind)} />
+            <span className={'source-card source-' + o.kind}>
+              <span className="source-ico">
+                <SourceIcon kind={o.kind} size={22} />
+              </span>
+              <span className="source-txt">
+                <b>{o.title}</b>
+                <small>{o.hint}</small>
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {source === 'iqair' ? (
+        <>
+          <div className="row">
+            <label>
+              <span>เมือง (City)</span>
+              <input type="text" value={iqCity} onChange={(e) => setIqCity(e.target.value)} maxLength={60} required placeholder="เช่น Chiang Mai" spellCheck={false} />
+            </label>
+            <label>
+              <span>จังหวัด/รัฐ (State)</span>
+              <input type="text" value={iqState} onChange={(e) => setIqState(e.target.value)} maxLength={60} required placeholder="เช่น Chiang Mai" spellCheck={false} />
+            </label>
+            <label>
+              <span>ประเทศ (Country)</span>
+              <input type="text" value={iqCountry} onChange={(e) => setIqCountry(e.target.value)} maxLength={60} required placeholder="เช่น Thailand" spellCheck={false} />
+            </label>
+          </div>
+          <small>
+            ใช้ชื่อภาษาอังกฤษตามที่ IQAir ใช้ (ดูได้จากหน้าเมืองนั้นบน iqair.com) ใช้ API key เดียวกันทุกสถานี ตั้งที่หน้ารายการสถานี{' '}
+            {iqairUrl ? <code className="url-preview">{iqairUrl}</code> : null}
+          </small>
+          {!iqairKeySet ? (
+            <p className="form-errors" role="note">
+              ยังไม่ได้ตั้ง API key ของ IQAir — บันทึกสถานีได้ แต่จะดึงข้อมูลไม่ได้จนกว่าจะตั้ง key (ปุ่ม "API key IQAir" ที่หน้ารายการสถานี)
+            </p>
+          ) : null}
+          <input type="hidden" name="sourceUrl" value={iqairUrl} />
+        </>
+      ) : source === 'air4thai' ? (
         <>
           <label>
             <span>รหัสสถานี air4thai</span>
