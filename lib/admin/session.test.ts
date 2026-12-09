@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { hashPassword, passwordError, passwordStamp, verifyPassword } from './password';
 import { userInputErrors } from './users';
-import { allowLoginAttempt, clientIp, createSessionToken, resetLoginAttempts, SESSION_TTL_MS, verifySessionToken } from './session';
+import { allowLoginAttempt, clientIp, createSessionToken, resetLoginAttempts, SESSION_TTL_MS, sessionCookieSecure, verifySessionToken } from './session';
 
 const env = { SESSION_SECRET: 'test-secret' } as unknown as NodeJS.ProcessEnv;
 
@@ -118,3 +118,21 @@ describe('CMU Account (OIDC)', async () => {
     expect(cmuEmailError('not an email')).toMatch(/ไม่ถูกต้อง/);
   });
 });
+
+describe('sessionCookieSecure', () => {
+  const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
+  const prod = { NODE_ENV: 'production' } as NodeJS.ProcessEnv;
+  test('Secure only when the request really came over https (behind a proxy)', () => {
+    expect(sessionCookieSecure(h({ 'x-forwarded-proto': 'https' }), prod)).toBe(true);
+    expect(sessionCookieSecure(h({ 'x-forwarded-proto': 'https,http' }), prod)).toBe(true);
+    expect(sessionCookieSecure(h({ 'x-forwarded-proto': 'HTTPS' }), prod)).toBe(true);
+  });
+  test('plain http (e.g. http://ip:6500) must not set Secure or the browser drops the cookie', () => {
+    expect(sessionCookieSecure(h({}), prod)).toBe(false);
+    expect(sessionCookieSecure(h({ 'x-forwarded-proto': 'http' }), prod)).toBe(false);
+  });
+  test('never Secure outside production', () => {
+    expect(sessionCookieSecure(h({ 'x-forwarded-proto': 'https' }), { NODE_ENV: 'development' } as NodeJS.ProcessEnv)).toBe(false);
+  });
+});
+

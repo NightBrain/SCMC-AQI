@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cmuAllowedDomain, cmuConfig, discover, exchangeCode, fetchAvatar, OAUTH_COOKIE, readIdToken } from '@/lib/admin/cmu-oauth';
 import { userStamp } from '@/lib/admin/password';
-import { clientIp, createSessionToken, SESSION_COOKIE, SESSION_TTL_MS, verifySignedValue } from '@/lib/admin/session';
+import { clientIp, createSessionToken, SESSION_COOKIE, SESSION_TTL_MS, sessionCookieSecure, verifySignedValue } from '@/lib/admin/session';
 import { getUserRepo } from '@/lib/admin/users';
 
 export const dynamic = 'force-dynamic';
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
   const res = go('/admin');
   res.cookies.set(SESSION_COOKIE, createSessionToken({ u: user.username, st: userStamp(user.passwordHash) }), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: sessionCookieSecure(req.headers),
     sameSite: 'strict',
     path: '/admin',
     maxAge: SESSION_TTL_MS / 1000,

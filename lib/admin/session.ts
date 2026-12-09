@@ -17,6 +17,16 @@ function secret(env: NodeJS.ProcessEnv = process.env): string {
   return g.__adminSecret;
 }
 
+/**
+ * ใส่ Secure ให้ cookie ล็อกอินเฉพาะเมื่อเข้าเว็บผ่าน https จริง (ดูจาก X-Forwarded-Proto ของ reverse proxy)
+ * เบราว์เซอร์ทิ้ง cookie ที่เป็น Secure ถ้าเปิดเว็บผ่าน http: ถ้าตั้ง Secure ตลอด การเข้าผ่าน http://ไอพี:พอร์ต
+ * จะล็อกอินผ่านแต่หน้าถัดไปถูกเด้งกลับหน้าล็อกอินทุกครั้ง เข้าผ่าน http ไม่มี proxy = ไม่ Secure (เหมาะกับเครือข่ายภายในเท่านั้น)
+ */
+export function sessionCookieSecure(headers: { get(name: string): string | null }, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== 'production') return false;
+  return (headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase() === 'https';
+}
+
 function hmac(key: string, data: string): Buffer {
   return createHmac('sha256', key).update(data).digest();
 }

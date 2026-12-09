@@ -24,6 +24,7 @@ import {
   createSessionToken,
   resetLoginAttempts,
   SESSION_COOKIE,
+  sessionCookieSecure,
   SESSION_TTL_MS,
 } from '@/lib/admin/session';
 import { OFFICIAL_LEVELS, officialHealth } from '@/lib/config/defaults';
@@ -96,7 +97,7 @@ export async function login(_prev: ActionState, fd: FormData): Promise<ActionSta
   resetLoginAttempts(ip);
   (await cookies()).set(SESSION_COOKIE, createSessionToken(session), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: sessionCookieSecure(await headers()),
     sameSite: 'strict',
     path: '/admin',
     maxAge: SESSION_TTL_MS / 1000,
@@ -598,7 +599,7 @@ export async function resetUserPassword(_prev: ActionState, fd: FormData): Promi
       if (u) {
         (await cookies()).set(SESSION_COOKIE, createSessionToken({ u: u.username, st: userStamp(u.passwordHash) }), {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
+          secure: sessionCookieSecure(await headers()),
           sameSite: 'strict',
           path: '/admin',
           maxAge: SESSION_TTL_MS / 1000,
