@@ -5,19 +5,10 @@ import tls from 'node:tls';
 import type { AirData, AirPayload } from './air-server';
 import { LETSENCRYPT_ROOT_YR_PEM, LETSENCRYPT_YR1_PEM } from './certs/letsencrypt-yr';
 import { avgAtSeven, withHeldAvg } from './air-window';
+import { air4thaiStationId, isAir4Thai } from './station-source';
 import { AIR4THAI_PARAMS, aqiFromPm25, rowsFromAir4ThaiHistory } from './history/daily';
 
-const AIR4THAI_HOST = 'air4thai.com';
-
-/** ต้นทางเป็นของ air4thai (กรมควบคุมมลพิษ) หรือไม่ ดูจากชื่อโฮสต์ของ URL */
-export function isAir4Thai(url: string): boolean {
-  try {
-    const h = new URL(url).hostname.toLowerCase();
-    return h === AIR4THAI_HOST || h.endsWith('.' + AIR4THAI_HOST);
-  } catch {
-    return false;
-  }
-}
+export { isAir4Thai, air4thaiStationId };
 
 // air4thai ใช้ "-1" แทนค่าที่ไม่มี: ค่าติดลบหรืออ่านเป็นตัวเลขไม่ได้ = ไม่มีค่า
 function num(v: unknown): number | '-' {
@@ -151,16 +142,6 @@ export function air4thaiFetch(input: string | URL, init?: { signal?: AbortSignal
 }
 
 const AIR4THAI_LIST_URL = 'https://air4thai.com/forweb/getAQI_JSON.php';
-
-/** รหัสสถานีจาก URL แบบ getStationData.php?stationID=68t (ไม่มี = null) */
-export function air4thaiStationId(url: string): string | null {
-  try {
-    const id = new URL(url).searchParams.get('stationID');
-    return id && /^[0-9A-Za-z]{1,12}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
 
 /** พิกัดสถานีจากรายชื่อสถานีของ air4thai: [{ stationID, lat:"18.5", long:"99.0", … }] (หาไม่เจอ = null) */
 export function pickAir4ThaiCoords(json: unknown, stationId: string): { lat: number; lng: number } | null {

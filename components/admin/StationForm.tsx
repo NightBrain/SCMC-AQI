@@ -1,7 +1,8 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { testStationUrl, type ActionState } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
+import { air4thaiStationId, air4thaiStationUrl, sourceKindOf, type SourceKind } from '@/lib/station-source';
 import FormStatus from './FormStatus';
 import { submitKeepingValues } from './submit';
 
@@ -17,6 +18,10 @@ type Props = {
 export default function StationForm({ action, station, submit, onCancel }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const [testState, testAction, testing] = useActionState(testStationUrl, {});
+  // แหล่งข้อมูล: air4thai กรอกแค่รหัสสถานี (ระบบสร้าง URL ให้) / CMU กรอก URL เอง
+  const [source, setSource] = useState<SourceKind>(sourceKindOf(station?.sourceUrl));
+  const [stationId, setStationId] = useState(station?.sourceUrl ? (air4thaiStationId(station.sourceUrl) ?? '') : '');
+  const air4thaiUrl = air4thaiStationUrl(stationId) ?? '';
   return (
     <form
       className="station-form"
@@ -39,9 +44,40 @@ export default function StationForm({ action, station, submit, onCancel }: Props
         <small>ใช้ a-z, 0-9 และ - เท่านั้น เปลี่ยนภายหลังแล้วจอที่ชี้ URL เดิมจะใช้ไม่ได้</small>
       </label>
       <label>
-        <span>URL ข้อมูล (API รูปแบบเดียวกับ CMU)</span>
-        <input type="url" name="sourceUrl" defaultValue={station?.sourceUrl} maxLength={500} required placeholder="https://…" spellCheck={false} />
+        <span>แหล่งข้อมูล</span>
+        <select name="sourceKind" value={source} onChange={(e) => setSource(e.target.value as SourceKind)}>
+          <option value="cmu">CMU / API รูปแบบเดียวกับ CMU (ระบุ URL เอง)</option>
+          <option value="air4thai">air4thai · กรมควบคุมมลพิษ (ระบุรหัสสถานี)</option>
+        </select>
       </label>
+      {source === 'air4thai' ? (
+        <>
+          <label>
+            <span>รหัสสถานี air4thai</span>
+            <input
+              type="text"
+              value={stationId}
+              onChange={(e) => setStationId(e.target.value.trim())}
+              maxLength={12}
+              required
+              pattern="[0-9A-Za-z]{1,12}"
+              placeholder="เช่น 68t"
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+            <small>
+              ดูรหัสสถานีได้จาก air4thai.com (ช่อง stationID ในลิงก์ของสถานี){' '}
+              {air4thaiUrl ? <code className="url-preview">{air4thaiUrl}</code> : null}
+            </small>
+          </label>
+          <input type="hidden" name="sourceUrl" value={air4thaiUrl} />
+        </>
+      ) : (
+        <label>
+          <span>URL ข้อมูล (API รูปแบบเดียวกับ CMU)</span>
+          <input type="url" name="sourceUrl" defaultValue={station?.sourceUrl} maxLength={500} required placeholder="https://…" spellCheck={false} />
+        </label>
+      )}
       <div className="row">
         <label>
           <span>ละติจูด</span>

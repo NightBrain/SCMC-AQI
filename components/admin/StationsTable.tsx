@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { createStation, setDefaultStation } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
+import { sourceInfo } from '@/lib/station-source';
 import ActionForm from './ActionForm';
 import Modal from './Modal';
 import StationForm from './StationForm';
@@ -16,6 +17,14 @@ const FILTERS: FilterDef<Station>[] = [
       { value: 'on', label: 'เปิด', test: (s) => s.enabled },
       { value: 'off', label: 'ปิด', test: (s) => !s.enabled },
       { value: 'main', label: 'สถานีหลัก', test: (s) => s.isDefault },
+    ],
+  },
+  {
+    key: 'source',
+    label: 'แหล่งข้อมูล',
+    options: [
+      { value: 'cmu', label: 'CMU / รูปแบบ CMU', test: (s) => sourceInfo(s.sourceUrl).kind === 'cmu' },
+      { value: 'air4thai', label: 'air4thai', test: (s) => sourceInfo(s.sourceUrl).kind === 'air4thai' },
     ],
   },
   {
@@ -48,12 +57,13 @@ export default function StationsTable({ stations }: { stations: Station[] }) {
               <tr>
                 <th>สถานี</th>
                 <th>หน้าเว็บ</th>
+                <th>แหล่งข้อมูล</th>
                 <th>สถานะ</th>
                 <th aria-label="จัดการ" />
               </tr>
             </thead>
             <tbody>
-              {t.rows.length === 0 ? <EmptyRow cols={4} t={t} text="ไม่พบสถานีที่ตรงกับเงื่อนไข" /> : null}
+              {t.rows.length === 0 ? <EmptyRow cols={5} t={t} text="ไม่พบสถานีที่ตรงกับเงื่อนไข" /> : null}
               {t.rows.map((s) => {
                 const base = s.isDefault ? '' : '/s/' + s.slug;
                 return (
@@ -66,6 +76,17 @@ export default function StationsTable({ stations }: { stations: Station[] }) {
                       <a href={base || '/'} target="_blank" rel="noopener">{base || '/'}</a>
                       {' · '}
                       <a href={base + '/detail'} target="_blank" rel="noopener">{base + '/detail'}</a>
+                    </td>
+                    <td>
+                      {(() => {
+                        const src = sourceInfo(s.sourceUrl);
+                        return (
+                          <>
+                            <span className={'badge badge-src-' + src.kind}>{src.label}</span>
+                            {src.host ? <small className="mono">{src.host}</small> : null}
+                          </>
+                        );
+                      })()}
                     </td>
                     <td>
                       {s.isDefault ? <span className="badge badge-main">สถานีหลัก</span> : null}
