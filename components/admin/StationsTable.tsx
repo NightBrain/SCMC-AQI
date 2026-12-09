@@ -122,7 +122,7 @@ export default function StationsTable({ stations, iqairKey }: { stations: Statio
         <Pagination t={t} unit="สถานี" />
       </div>
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มสถานี">
+      <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มสถานี" wide>
         <StationForm action={createStation} submit="เพิ่มสถานี" onCancel={() => setAdding(false)} iqairKeySet={!!iqairKey} />
       </Modal>
     </>

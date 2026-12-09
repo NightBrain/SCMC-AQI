@@ -46,6 +46,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
       }}
     >
       {station ? <input type="hidden" name="id" value={station.id} /> : null}
+      <div className="grid2">
       <label>
         <span>ชื่อสถานี</span>
         <input type="text" name="name" defaultValue={station?.name} maxLength={80} required placeholder="เช่น สถานีแม่ริม" />
@@ -58,6 +59,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
         </span>
         <small>ใช้ a-z, 0-9 และ - เท่านั้น เปลี่ยนภายหลังแล้วจอที่ชี้ URL เดิมจะใช้ไม่ได้</small>
       </label>
+      </div>
       <fieldset className="source-picker">
         <legend>แหล่งข้อมูล</legend>
         {SOURCES.map((o) => (
@@ -77,7 +79,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
       </fieldset>
       {source === 'iqair' ? (
         <>
-          <div className="row">
+          <div className="grid3">
             <label>
               <span>เมือง (City)</span>
               <input type="text" value={iqCity} onChange={(e) => setIqCity(e.target.value)} maxLength={60} required placeholder="เช่น Chiang Mai" spellCheck={false} />
@@ -130,7 +132,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
           <input type="url" name="sourceUrl" defaultValue={station?.sourceUrl} maxLength={500} required placeholder="https://…" spellCheck={false} />
         </label>
       )}
-      <div className="row">
+      <div className="grid4">
         <label>
           <span>ละติจูด</span>
           <input type="text" inputMode="decimal" name="lat" defaultValue={station?.lat ?? ''} maxLength={12} placeholder="เช่น 18.7883" spellCheck={false} />
@@ -139,11 +141,6 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
           <span>ลองจิจูด</span>
           <input type="text" inputMode="decimal" name="lng" defaultValue={station?.lng ?? ''} maxLength={12} placeholder="เช่น 98.9853" spellCheck={false} />
         </label>
-      </div>
-      <small>
-        ใช้เลือกสถานีที่ใกล้ผู้ดูที่สุดจาก GPS เว้นว่างได้ (สถานีนั้นจะไม่ถูกเลือกอัตโนมัติ) สถานี air4thai เว้นว่างไว้ ระบบกรอกให้ตอนบันทึก
-      </small>
-      <div className="row">
         <label>
           <span>ลำดับ</span>
           <input type="number" name="sort" defaultValue={station?.sort ?? 0} step={1} />
@@ -155,6 +152,9 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
           <span>เปิดแสดงผล{station?.isDefault ? ' (สถานีหลักปิดไม่ได้)' : ''}</span>
         </label>
       </div>
+      <small>
+        พิกัดใช้เลือกสถานีที่ใกล้ผู้ดูที่สุดจาก GPS เว้นว่างได้ (สถานีนั้นจะไม่ถูกเลือกอัตโนมัติ) สถานี air4thai และ IQAir เว้นว่างไว้ ระบบกรอกให้ตอนบันทึก
+      </small>
       <div className="form-foot">
         <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? 'กำลังบันทึก…' : submit}
