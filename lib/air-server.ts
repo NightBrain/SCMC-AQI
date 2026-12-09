@@ -1,5 +1,5 @@
 import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
-import { avgAtSeven, pointAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
+import { avgAtSeven, mergeHourly, pointAtSeven, windowFor, withHeldAvg, type HeldAvg, type HourlyRow } from './air-window';
 import { todayThai } from './history/calendar';
 import { adaptOpenAq, OPENAQ_API, parseLocationInfo, parseSensors, type SensorMap } from './openaq';
 import type { KeyProvider } from './source-keys';
@@ -34,6 +34,11 @@ export type AirServiceOptions = {
    * จึงต้องจำค่าที่คำนวณได้ตอนเช้าไว้ใช้ทั้งวัน) ไม่ส่ง = ไม่คงค่า ใช้ค่าที่ต้นทางส่งมาตรง ๆ
    */
   held?: { load(): Promise<HeldAvg | null>; save(h: HeldAvg): Promise<void> };
+  /**
+   * ที่เก็บค่า PM2.5 รายชั่วโมงที่ระบบสะสมเอง (48 ชม.ล่าสุด) สำหรับต้นทางที่ส่งมาแค่ค่าล่าสุด (WAQI, OpenAQ) เพื่อเฉลี่ย 24 ชม. รอบ 07:00
+   * src = URL ต้นทางที่ได้ค่าเหล่านี้มา (เปลี่ยนสถานีแล้วต้องไม่ใช้ชุดเดิม) ไม่ส่ง = ใช้ค่าแรกของรอบ 07:00 จุดเดียวแทน
+   */
+  hourly?: { load(): Promise<{ src: string; rows: HourlyRow[] } | null>; save(b: { src: string; rows: HourlyRow[] }): Promise<void> };
   /** key/token ของแหล่งที่ต้องใช้กุญแจ (WAQI, OpenAQ) ไม่มี key = ดึงไม่ได้ */
   apiKey?: (provider: KeyProvider) => Promise<string | null>;
 };
@@ -78,6 +83,29 @@ export function createAirService(opts: AirServiceOptions = {}) {
     }
   }
 
+  let hourlyMem: HourlyRow[] | null = null;
+  async function accumulate(d: AirData): Promise<Array<{ timestamp?: unknown; pm25?: unknown }>> {
+    const store = opts.hourly!;
+    if (!hourlyMem) {
+      try {
+        const b = await store.load();
+        hourlyMem = b && b.src === url ? b.rows : [];
+      } catch {
+        hourlyMem = []; // อ่านไม่ได้ชั่วคราว: เริ่มจากชุดว่าง
+      }
+    }
+    const next = mergeHourly(hourlyMem, d);
+    if (JSON.stringify(next) !== JSON.stringify(hourlyMem)) {
+      hourlyMem = next;
+      try {
+        await store.save({ src: url, rows: next });
+      } catch {
+        // เขียนไม่ได้ชั่วคราว: ยังสะสมในหน่วยความจำ ครั้งหน้าลองใหม่
+      }
+    }
+    return next;
+  }
+
   // ค่าเฉลี่ย 24 ชม. ณ 07:00 คงไว้ทั้งวัน: คำนวณจากประวัติรายชั่วโมงถ้าครบ (>=18 ชม.) แล้วจำไว้ ถ้าประวัติไม่ครบแล้วใช้ค่าที่จำไว้ของรอบเดียวกัน
   // ค่าอื่น (รายชั่วโมง กราฟ อากาศ) ไม่แตะ ไม่มีค่าที่ใช้ได้เลย = ใช้ค่าจากต้นทางตามเดิม
   let heldMem: HeldAvg | null = null;
@@ -87,7 +115,9 @@ export function createAirService(opts: AirServiceOptions = {}) {
     const d = p.data;
     const w = windowFor(d.timestamp);
     if (!w) return p;
-    const rows = [...(Array.isArray(d.history) ? d.history : []), d] as Array<{ timestamp?: unknown; pm25?: unknown }>;
+    let rows = [...(Array.isArray(d.history) ? d.history : []), d] as Array<{ timestamp?: unknown; pm25?: unknown }>;
+    // ต้นทางที่ส่งมาแค่ค่าล่าสุด: สะสมรายชั่วโมงเองไว้เฉลี่ย (ครบ 18 ชม. ขึ้นไปถึงนับเป็นค่าเฉลี่ย ไม่ครบใช้ค่าแรกของรอบแทน)
+    if (d.avgNone === true && opts.hourly) rows = await accumulate(d);
     let h = avgAtSeven(rows, d.timestamp);
     // ต้นทางส่งมาจุดเดียว ไม่มีประวัติให้เฉลี่ย: ใช้ค่าแรกของรอบ 07:00 คงไว้ทั้งวันแทน (ป้ายบอกว่าไม่ใช่ค่าเฉลี่ย)
     if (!h && d.avgNone === true) h = pointAtSeven(d, url);

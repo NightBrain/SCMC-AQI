@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { avgAtSeven, pointAtSeven, windowFor, withHeldAvg } from './air-window';
+import { avgAtSeven, mergeHourly, pointAtSeven, windowFor, withHeldAvg } from './air-window';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 // แถวรายชั่วโมง ตั้งแต่ (day hour) เป็นจำนวน count ชั่วโมงต่อเนื่อง ค่า pm25 = f(index)
@@ -82,3 +82,29 @@ describe('pointAtSeven', () => {
     expect(out).toMatchObject({ pm25Avg24h: 13.5, pm25AvgAt: '10:00', avgNone: true, aqi: 23 });
   });
 });
+
+describe('mergeHourly', () => {
+  test('adds the reading, counts one time once, sorts and ignores unusable data', () => {
+    const a = mergeHourly([], { timestamp: '09/12/2026 10:00:00', pm25: 14.5 });
+    expect(a).toEqual([{ timestamp: '09/12/2026 10:00:00', pm25: 14.5 }]);
+    const b = mergeHourly(a, { timestamp: '09/12/2026 09:00:00', pm25: 10 });
+    expect(b.map((r) => r.timestamp)).toEqual(['09/12/2026 09:00:00', '09/12/2026 10:00:00']);
+    expect(mergeHourly(b, { timestamp: '09/12/2026 10:00:00', pm25: 20 }).find((r) => r.timestamp.endsWith('10:00:00'))?.pm25).toBe(20);
+    expect(mergeHourly(b, { timestamp: '09/12/2026', pm25: 5 })).toEqual(b);
+    expect(mergeHourly(b, { timestamp: '09/12/2026 11:00:00', pm25: '-' })).toEqual(b);
+    expect(mergeHourly([], { timestamp: 'x', pm25: 1 })).toEqual([]);
+  });
+  test('drops anything older than 48 hours from the newest reading', () => {
+    const rows = hours(5, 0, 24 * 4, () => 10); // 05/12 00:00 .. 08/12 23:00
+    const out = mergeHourly(rows, { timestamp: '09/12/2026 00:00:00', pm25: 10 });
+    expect(out[0].timestamp).toBe('07/12/2026 00:00:00');
+    expect(out).toHaveLength(49);
+  });
+  test('hourly values accumulated for ~a day give a real 07:00 average', () => {
+    let buf: Array<{ timestamp: string; pm25: number }> = [];
+    for (const r of hours(8, 8, 24, (i) => i + 1)) buf = mergeHourly(buf, r); // 08/12 08:00 .. 09/12 07:00
+    const h = avgAtSeven(buf, '09/12/2026 07:00:00');
+    expect(h).toMatchObject({ day: '2026-12-09', n: 24, avg: 12.5 });
+  });
+});
+

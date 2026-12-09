@@ -59,6 +59,30 @@ export function avgAtSeven(rows: Array<{ timestamp?: unknown; pm25?: unknown }>,
   return { day: w.day, avg: round2(vs.reduce((a, b) => a + b, 0) / vs.length), n: byHour.size };
 }
 
+/** ค่า PM2.5 รายชั่วโมงที่ระบบสะสมเองสำหรับต้นทางที่ส่งมาแค่ค่าล่าสุด */
+export type HourlyRow = { timestamp: string; pm25: number };
+/** เก็บย้อนหลังแค่ไหน (นาที): ต้องการแค่ 24 ชม. ของรอบ 07:00 + เผื่อรอบเมื่อวานไว้ 48 ชม. แล้วทิ้ง */
+export const KEEP_MIN = 48 * 60;
+
+/** ใส่ค่าล่าสุดเข้าชุดที่สะสมไว้: เวลาเดียวกันนับครั้งเดียว เรียงตามเวลา ทิ้งที่เก่ากว่า KEEP_MIN จากค่าที่ใหม่สุด ข้อมูลไม่ใช้ได้ = ชุดเดิม */
+export function mergeHourly(prev: HourlyRow[], cur: { timestamp?: unknown; pm25?: unknown }): HourlyRow[] {
+  const byMin = new Map<number, HourlyRow>();
+  const put = (ts: unknown, pm: unknown) => {
+    const t = minutes(ts);
+    const v = typeof pm === 'number' ? pm : typeof pm === 'string' ? parseFloat(pm) : NaN;
+    if (t === null || !Number.isFinite(v) || v < 0 || typeof ts !== 'string') return;
+    byMin.set(t, { timestamp: ts.trim(), pm25: round2(v) });
+  };
+  for (const r of prev) put(r.timestamp, r.pm25);
+  put(cur.timestamp, cur.pm25);
+  if (!byMin.size) return [];
+  const newest = Math.max(...byMin.keys());
+  return [...byMin.entries()]
+    .filter(([t]) => t >= newest - KEEP_MIN)
+    .sort((a, b) => a[0] - b[0])
+    .map(([, r]) => r);
+}
+
 /**
  * ต้นทางที่ไม่มีประวัติ (WAQI, OpenAQ): ใช้ค่าแรกของรอบ 07:00 เป็นค่าที่คงไว้ทั้งวัน (ไม่ใช่ค่าเฉลี่ย 24 ชม.)
  * pm25 ต้องเป็นเลขไม่ติดลบ และข้อมูลต้องมีเวลา ไม่งั้น null

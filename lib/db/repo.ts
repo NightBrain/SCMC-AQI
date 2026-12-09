@@ -361,7 +361,7 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
         if (r.rows[0].is_default) throw new RepoError('ลบสถานีหลักไม่ได้ ให้ตั้งสถานีอื่นเป็นสถานีหลักก่อน');
         await c.query('DELETE FROM stations WHERE id = $1', [id]);
         // ค่าเฉลี่ย 24 ชม. รอบ 07:00 ที่จำไว้ของสถานีนี้ไม่ต้องเก็บแล้ว
-        await c.query('DELETE FROM app_settings WHERE key = $1', ['avg0700:' + r.rows[0].slug]);
+        await c.query('DELETE FROM app_settings WHERE key = ANY($1)', [['avg0700:' + r.rows[0].slug, 'hourly:' + r.rows[0].slug]]);
       });
     },
 

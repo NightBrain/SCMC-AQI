@@ -238,6 +238,60 @@ describe('createAirService with WAQI', () => {
       expect(c.pm25Avg24h as number).toBeLessThan(heldPm);
     });
 
+    describe('with the hourly buffer', () => {
+      type Buf = { src: string; rows: Array<{ timestamp: string; pm25: number }> };
+      const bufStore = (init: Buf | null = null) => {
+        let v: Buf | null = init;
+        return { get value() { return v; }, load: async () => v, save: async (b: Buf) => { v = b; } };
+      };
+      const hourRows = (n: number, pm: number) => {
+        const rows: Buf['rows'] = [];
+        for (let i = n; i >= 1; i--) {
+          const t = Date.parse('2026-12-09T00:00:00Z') - i * 3600_000; // 07:00 วันที่ 9 ย้อนไปเป็นชั่วโมง ๆ (เวลาไทยเก็บเป็น local)
+          const d = new Date(t + 7 * 3600_000);
+          const p2 = (x: number) => String(x).padStart(2, '0');
+          rows.push({ timestamp: `${p2(d.getUTCDate())}/12/2026 ${p2(d.getUTCHours())}:00:00`, pm25: pm });
+        }
+        return rows;
+      };
+
+      test('enough accumulated hours: a real 24h average at 07:00 replaces the single value', async () => {
+        const held = store();
+        const hourly = bufStore({ src: url, rows: hourRows(23, 20) }); // 08:00 เมื่อวาน .. 06:00 วันนี้ = 23 ชม.
+        const clock = Date.parse('2026-12-09T00:10:00Z'); // 07:10
+        const svc = createAirService({ url, now: () => clock, ttlMs: 0, held, hourly, apiKey: key, fetchFn: (async () => jsonResponse(feed(40, '2026-12-09T07:00:00+07:00', Date.parse('2026-12-09T00:00:00Z')))) as unknown as typeof fetch });
+        const d = (await svc.get())!.payload.data as Record<string, unknown>;
+        expect(d).toMatchObject({ pm25AvgAt: '07:00', avgNone: false });
+        expect(d.pm25Avg24h as number).toBeGreaterThan(19);
+        expect(d.pm25Avg24h as number).toBeLessThan(21.5);
+        expect(hourly.value?.rows.length).toBe(24);
+        expect(hourly.value?.src).toBe(url);
+      });
+
+      test('too few hours: falls back to the single held value', async () => {
+        const hourly = bufStore({ src: url, rows: hourRows(5, 20) });
+        const svc = createAirService({ url, now: () => Date.parse('2026-12-09T03:05:00Z'), ttlMs: 0, held: store(), hourly, apiKey: key, fetchFn: (async () => jsonResponse(feed(55, '2026-12-09T10:00:00+07:00', Date.parse('2026-12-09T03:00:00Z')))) as unknown as typeof fetch });
+        const d = (await svc.get())!.payload.data as Record<string, unknown>;
+        expect(d).toMatchObject({ pm25AvgAt: '10:00', avgNone: true });
+        expect(hourly.value?.rows.length).toBe(6);
+      });
+
+      test('a buffer saved for another source URL is discarded', async () => {
+        const hourly = bufStore({ src: 'https://api.waqi.info/feed/@A99496/', rows: hourRows(23, 99) });
+        const svc = createAirService({ url, now: () => Date.parse('2026-12-09T00:10:00Z'), ttlMs: 0, held: store(), hourly, apiKey: key, fetchFn: (async () => jsonResponse(feed(40, '2026-12-09T07:00:00+07:00', Date.parse('2026-12-09T00:00:00Z')))) as unknown as typeof fetch });
+        const d = (await svc.get())!.payload.data as Record<string, unknown>;
+        expect(d.avgNone).toBe(true);
+        expect(hourly.value?.rows.length).toBe(1);
+        expect(hourly.value?.src).toBe(url);
+      });
+
+      test('a failing buffer store does not break the response', async () => {
+        const hourly = { load: async () => { throw new Error('down'); }, save: async () => { throw new Error('down'); } };
+        const svc = createAirService({ url, now: () => Date.parse('2026-12-09T03:05:00Z'), ttlMs: 0, held: store(), hourly, apiKey: key, fetchFn: (async () => jsonResponse(feed(55, '2026-12-09T10:00:00+07:00', Date.parse('2026-12-09T03:00:00Z')))) as unknown as typeof fetch });
+        expect((await svc.get())!.payload.data).toMatchObject({ pm25AvgAt: '10:00' });
+      });
+    });
+
     test('a value remembered for a different source URL is not reused', async () => {
       const held = store();
       await held.save({ day: '2026-12-09', avg: 99, n: 1, at: '08:00', src: 'https://api.waqi.info/feed/@A99496/' });
