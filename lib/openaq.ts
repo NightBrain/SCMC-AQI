@@ -103,7 +103,7 @@ export function parseOpenAqSearch(json: unknown, origin: { lat: number; lng: num
     const prov = String(obj(o.provider).name ?? '').slice(0, 40);
     const d = c ? distanceKm(origin, c) : Infinity;
     out.push({
-      id,
+      id: String(id),
       name: String(o.name ?? 'สถานี ' + id).slice(0, 120),
       detail: [prov, c ? d.toFixed(1) + ' กม.' : '', status].filter(Boolean).join(' · '),
       lat: c?.lat ?? null,

@@ -41,8 +41,8 @@ export default function StationForm({ action, station, submit, onCancel, keysSet
   const formRef = useRef<HTMLFormElement>(null);
   // เลือกสถานีจากผลค้นหา: ใส่รหัส และเติมชื่อ/พิกัดในช่องที่ยังว่างอยู่ (ไม่ทับที่กรอกไว้)
   function pick(kind: 'waqi' | 'openaq', f: FoundStation) {
-    if (kind === 'waqi') setWaqiId(String(f.id));
-    else setOpenaqId(String(f.id));
+    if (kind === 'waqi') setWaqiId(f.id);
+    else setOpenaqId(f.id);
     const el = (n: string) => formRef.current?.elements.namedItem(n) as HTMLInputElement | null;
     const fill = (n: string, v: string | null) => {
       const i = el(n);
@@ -104,17 +104,17 @@ export default function StationForm({ action, station, submit, onCancel, keysSet
             <span>{source === 'waqi' ? 'รหัสสถานี WAQI (uid)' : 'รหัสสถานี OpenAQ (location id)'}</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode={source === 'waqi' ? 'text' : 'numeric'}
               value={source === 'waqi' ? waqiId : openaqId}
               onChange={(e) => (source === 'waqi' ? setWaqiId(e.target.value.trim().replace(/^@/, '')) : setOpenaqId(e.target.value.trim()))}
               maxLength={10}
               required
-              pattern="[0-9]{1,9}"
+              pattern={source === 'waqi' ? '[Aa]?[0-9]{1,9}' : '[0-9]{1,9}'}
               placeholder="เลือกจากผลค้นหาด้านบน หรือกรอกตัวเลขเอง"
               spellCheck={false}
             />
             <small>
-              {source === 'waqi' ? 'ดูรหัสได้จากปุ่มค้นหา หรือจากหน้าสถานีบน aqicn.org' : 'ดูรหัสได้จากปุ่มค้นหา หรือที่ explore.openaq.org (เลขท้ายลิงก์ของสถานี)'}{' '}
+              {source === 'waqi' ? 'ดูรหัสได้จากปุ่มค้นหา เซ็นเซอร์ของเครือข่าย WAQI (เช่น GAIA) รหัสขึ้นต้นด้วย A เช่น A99496' : 'ดูรหัสได้จากปุ่มค้นหา หรือที่ explore.openaq.org (เลขท้ายลิงก์ของสถานี)'}{' '}
               {(source === 'waqi' ? waqiUrl : openaqUrl) ? <code className="url-preview">{source === 'waqi' ? waqiUrl : openaqUrl}</code> : null}
             </small>
           </label>

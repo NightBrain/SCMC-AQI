@@ -90,8 +90,9 @@ export function parseWaqiSearch(json: unknown): FoundStation[] | null {
   for (const r of root.data as unknown[]) {
     const o = obj(r);
     const st = obj(o.station);
-    const id = Number(o.uid);
-    if (!Number.isInteger(id) || id < 1 || typeof st.name !== 'string') continue;
+    // uid เป็นตัวเลข (สถานีทั่วไป) หรือข้อความ A + ตัวเลข (เซ็นเซอร์ในเครือข่ายของ WAQI)
+    const id = typeof o.uid === 'number' && Number.isInteger(o.uid) && o.uid > 0 ? String(o.uid) : typeof o.uid === 'string' && /^A?[0-9]{1,9}$/.test(o.uid) ? o.uid : null;
+    if (id === null || typeof st.name !== 'string') continue;
     const geo = Array.isArray(st.geo) ? coords(st.geo[0], st.geo[1]) : null;
     const aqi = String(o.aqi ?? '-');
     const when = String(obj(o.time).stime ?? '');

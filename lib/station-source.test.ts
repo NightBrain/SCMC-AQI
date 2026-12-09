@@ -48,6 +48,11 @@ describe('station source helpers', () => {
     expect(waqiStationUrl('5775')).toBe('https://api.waqi.info/feed/@5775/');
     expect(waqiStationUrl(' @5775 ')).toBe('https://api.waqi.info/feed/@5775/');
     expect(waqiStationUrl('12a')).toBeNull();
+    expect(waqiStationUrl('A99496')).toBe('https://api.waqi.info/feed/@A99496/');
+    expect(waqiStationUrl('@a99496')).toBe('https://api.waqi.info/feed/@A99496/');
+    expect(waqiStationUrl('AA1')).toBeNull();
+    expect(waqiStationUrl('A')).toBeNull();
+    expect(waqiStationId('https://api.waqi.info/feed/@A99496/')).toBe('A99496');
     expect(waqiStationUrl('')).toBeNull();
     expect(waqiStationUrl('1234567890')).toBeNull();
     expect(waqiStationId('https://api.waqi.info/feed/@5775/')).toBe('5775');

@@ -54,21 +54,24 @@ export function isWaqi(url: string): boolean {
   return hostIs(url, WAQI_HOST);
 }
 
-/** รหัสสถานี (uid) ของ WAQI จาก URL แบบ /feed/@12345/ (ไม่ใช่แบบนี้ = null) */
+// รหัสสถานี WAQI: ตัวเลข (สถานีทั่วไป) หรือ A + ตัวเลข (เซ็นเซอร์ในเครือข่ายของ WAQI เช่น GAIA: @A99496)
+const WAQI_ID = /^A?[0-9]{1,9}$/;
+
+/** รหัสสถานี (uid) ของ WAQI จาก URL แบบ /feed/@12345/ หรือ /feed/@A12345/ (ไม่ใช่แบบนี้ = null) */
 export function waqiStationId(url: string): string | null {
   try {
     const u = new URL(url);
-    const m = u.hostname.toLowerCase() === WAQI_HOST ? /^\/feed\/@([0-9]{1,9})\/?$/.exec(u.pathname) : null;
+    const m = u.hostname.toLowerCase() === WAQI_HOST ? /^\/feed\/@(A?[0-9]{1,9})\/?$/.exec(u.pathname) : null;
     return m ? m[1] : null;
   } catch {
     return null;
   }
 }
 
-/** URL ข้อมูลรายสถานีของ WAQI จากรหัสสถานี (uid เป็นตัวเลข 1–9 หลัก ไม่ถูกต้อง = null) */
+/** URL ข้อมูลรายสถานีของ WAQI จากรหัสสถานี (ตัวเลข 1–9 หลัก มี A นำหน้าได้ ไม่ถูกต้อง = null) */
 export function waqiStationUrl(id: string): string | null {
-  const v = id.trim().replace(/^@/, '');
-  return NUM_ID.test(v) ? `https://${WAQI_HOST}/feed/@${v}/` : null;
+  const v = id.trim().replace(/^@/, '').replace(/^a/, 'A');
+  return WAQI_ID.test(v) ? `https://${WAQI_HOST}/feed/@${v}/` : null;
 }
 
 // OpenAQ v3: URL รายสถานี https://api.openaq.org/v3/locations/<id>/latest (API key ส่งทาง header ไม่เก็บใน URL)

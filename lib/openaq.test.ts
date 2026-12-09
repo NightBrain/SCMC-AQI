@@ -65,7 +65,7 @@ describe('openaq', () => {
       { lat: 18.8, lng: 98.95 },
       T,
     )!;
-    expect(r.map((x) => x.id)).toEqual([1, 2]);
+    expect(r.map((x) => x.id)).toEqual(['1', '2']);
     expect(r[0].detail).toContain('Airotec');
     expect(r[0].detail).toContain('วัน');
     expect(r[1].detail).toContain('ชม.');

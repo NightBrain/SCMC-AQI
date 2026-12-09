@@ -61,8 +61,8 @@ describe('waqi', () => {
   test('coords, search parsing, error text, token url', () => {
     expect(waqiCoords(feed())).toEqual({ lat: 18.8, lng: 98.95 });
     expect(waqiCoords({ status: 'ok', data: {} })).toBeNull();
-    const found = parseWaqiSearch({ status: 'ok', data: [{ uid: 5775, aqi: '64', time: { stime: '2026-12-09 10:00:00' }, station: { name: 'Chiang Mai', geo: [18.8, 98.95] } }, { uid: 'x', station: { name: 'bad' } }] });
-    expect(found).toEqual([{ id: 5775, name: 'Chiang Mai', detail: 'AQI 64 · 2026-12-09 10:00', lat: 18.8, lng: 98.95 }]);
+    const found = parseWaqiSearch({ status: 'ok', data: [{ uid: 5775, aqi: '64', time: { stime: '2026-12-09 10:00:00' }, station: { name: 'Chiang Mai', geo: [18.8, 98.95] } }, { uid: 'x', station: { name: 'bad' } }, { uid: 'A99496', aqi: '21', time: { stime: '2026-12-09 10:00:00' }, station: { name: 'GAIA' } }] });
+    expect(found).toEqual([{ id: '5775', name: 'Chiang Mai', detail: 'AQI 64 · 2026-12-09 10:00', lat: 18.8, lng: 98.95 }, { id: 'A99496', name: 'GAIA', detail: 'AQI 21 · 2026-12-09 10:00', lat: null, lng: null }]);
     expect(parseWaqiSearch({ status: 'error' })).toBeNull();
     expect(waqiErrorText({ status: 'error', data: 'Invalid key' })).toContain('token');
     expect(waqiErrorText({ status: 'error', data: { message: 'Over quota' } })).toContain('โควตา');

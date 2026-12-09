@@ -27,7 +27,7 @@ export function coords(lat: unknown, lng: unknown): { lat: number; lng: number }
 }
 
 /** รายการสถานีที่ค้นเจอ (แสดงในหลังบ้านให้เลือก) */
-export type FoundStation = { id: number; name: string; detail: string; lat: number | null; lng: number | null };
+export type FoundStation = { id: string; name: string; detail: string; lat: number | null; lng: number | null };
 
 /** ระยะทางบนผิวโลก (กม.) แบบ haversine */
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
