@@ -1,8 +1,10 @@
 import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
 import { avgAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
 import { todayThai } from './history/calendar';
-import { adaptIqAir, withKey } from './iqair';
-import { isIqAir } from './station-source';
+import { adaptOpenAq, OPENAQ_API, parseSensors, type SensorMap } from './openaq';
+import type { KeyProvider } from './source-keys';
+import { isOpenAq, isWaqi, openaqLocationId } from './station-source';
+import { adaptWaqi, withToken } from './waqi';
 
 export type AirData = {
   aqi: number | string;
@@ -27,8 +29,8 @@ export type AirServiceOptions = {
    * จึงต้องจำค่าที่คำนวณได้ตอนเช้าไว้ใช้ทั้งวัน) ไม่ส่ง = ไม่คงค่า ใช้ค่าที่ต้นทางส่งมาตรง ๆ
    */
   held?: { load(): Promise<HeldAvg | null>; save(h: HeldAvg): Promise<void> };
-  /** API key ของ IQAir (ใช้เฉพาะสถานีที่ต้นทางเป็น IQAir) ไม่มี key = ดึงไม่ได้ */
-  apiKey?: () => Promise<string | null>;
+  /** key/token ของแหล่งที่ต้องใช้กุญแจ (WAQI, OpenAQ) ไม่มี key = ดึงไม่ได้ */
+  apiKey?: (provider: KeyProvider) => Promise<string | null>;
 };
 
 export const UPSTREAM_URL = 'https://dashboard.acair.cmu.ac.th/api/data?reslution=';
@@ -44,9 +46,10 @@ export function isValidPayload(x: unknown): x is AirPayload {
 export function createAirService(opts: AirServiceOptions = {}) {
   const now = opts.now ?? Date.now;
   const url = opts.url ?? UPSTREAM_URL;
-  const iqair = isIqAir(url);
-  // IQAir อัปเดตชั่วโมงละครั้งและมีโควตาต่อวัน: เก็บ cache 30 นาที และถ้าล้มเหลวไม่ลองใหม่ถี่กว่าทุก 60 วินาที
-  const ttlMs = opts.ttlMs ?? (iqair ? 30 * 60 * 1000 : 5 * 60 * 1000);
+  const provider: KeyProvider | null = isWaqi(url) ? 'waqi' : isOpenAq(url) ? 'openaq' : null;
+  // แหล่งที่ต้องใช้กุญแจมีโควตา: ถ้าล้มเหลวไม่ลองใหม่ถี่กว่าทุก 60 วินาที
+  const keyed = provider !== null;
+  const ttlMs = opts.ttlMs ?? 5 * 60 * 1000;
   const retryMs = 60 * 1000;
   const timeoutMs = opts.timeoutMs ?? 8000;
   const fetchFn = opts.fetchFn ?? (isAir4Thai(url) ? (air4thaiFetch as unknown as typeof fetch) : fetch);
@@ -56,11 +59,11 @@ export function createAirService(opts: AirServiceOptions = {}) {
   let failedAt = 0;
 
   // ดึง JSON หนึ่งคำขอ (หมดเวลา/ผิดพลาด/ไม่ใช่ 2xx = null)
-  async function fetchJson(target: string): Promise<unknown | null> {
+  async function fetchJson(target: string, headers?: Record<string, string>): Promise<unknown | null> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetchFn(target, { signal: ctrl.signal, cache: 'no-store' });
+      const res = await fetchFn(target, { signal: ctrl.signal, cache: 'no-store', ...(keyed ? { redirect: 'error' as const } : {}), ...(headers ? { headers } : {}) });
       if (!res.ok) return null;
       return JSON.parse(await res.text());
     } catch {
@@ -96,13 +99,33 @@ export function createAirService(opts: AirServiceOptions = {}) {
     return h ? { status: 'success', data: withHeldAvg(d, h) } : p;
   }
 
-  async function fetchUpstream(): Promise<AirPayload | null> {
-    if (iqair) {
-      const key = await opts.apiKey?.();
-      if (!key) return null;
-      const raw = await fetchJson(withKey(url, key));
-      return raw === null ? null : adaptIqAir(raw);
+  // OpenAQ: ค่าล่าสุดไม่บอกชนิดมลพิษ ต้องเทียบกับรายการเซ็นเซอร์ของสถานี (เก็บไว้ 24 ชม. เรียกใหม่เมื่อเจอเซ็นเซอร์ที่ไม่รู้จัก)
+  let sensors: { at: number; map: SensorMap } | null = null;
+  async function fetchOpenAq(): Promise<AirPayload | null> {
+    const key = await opts.apiKey?.('openaq');
+    const id = openaqLocationId(url);
+    if (!key || !id) return null;
+    const headers = { 'X-API-Key': key, Accept: 'application/json' };
+    const latest = await fetchJson(`${OPENAQ_API}/v3/locations/${id}/latest?limit=100`, headers);
+    if (latest === null) return null;
+    const ids = ((latest as { results?: Array<{ sensorsId?: unknown }> }).results ?? []).map((r) => Number(r?.sensorsId));
+    if (!sensors || now() - sensors.at > 24 * 3600_000 || ids.some((i) => !sensors!.map.has(i))) {
+      const loc = await fetchJson(`${OPENAQ_API}/v3/locations/${id}`, headers);
+      const map = loc === null ? null : parseSensors(loc);
+      if (!map) return null;
+      sensors = { at: now(), map };
     }
+    return adaptOpenAq(latest, sensors.map, now());
+  }
+
+  async function fetchUpstream(): Promise<AirPayload | null> {
+    if (provider === 'waqi') {
+      const token = await opts.apiKey?.('waqi');
+      if (!token) return null;
+      const raw = await fetchJson(withToken(url, token));
+      return raw === null ? null : adaptWaqi(raw, now());
+    }
+    if (provider === 'openaq') return fetchOpenAq();
     // air4thai: ใช้ข้อมูลรายชั่วโมง (มีอุณหภูมิ/ลม/ความกดอากาศและกราฟ 24 ชม.) ถ้าดึงไม่ได้หรือไม่มีแถวที่ใช้ได้ ถอยไปใช้ข้อมูลรายวันของสถานี
     const stationId = isAir4Thai(url) ? air4thaiStationId(url) : null;
     if (stationId) {
@@ -120,14 +143,14 @@ export function createAirService(opts: AirServiceOptions = {}) {
     if (cache && now() - cache.at < ttlMs) {
       return { payload: cache.payload, stale: false };
     }
-    if (iqair && failedAt && now() - failedAt < retryMs) return cache ? { payload: cache.payload, stale: true } : null;
+    if (keyed && failedAt && now() - failedAt < retryMs) return cache ? { payload: cache.payload, stale: true } : null;
     if (!inflight) {
       inflight = fetchUpstream().finally(() => {
         inflight = null;
       });
     }
     const fresh = await inflight;
-    if (!fresh && iqair) failedAt = now();
+    if (!fresh && keyed) failedAt = now();
     if (fresh) {
       failedAt = 0;
       cache = { at: now(), payload: fresh };

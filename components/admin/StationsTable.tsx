@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { createStation, setDefaultStation } from '@/app/admin/actions';
+import { createStation, deleteStation, setDefaultStation } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
 import { sourceInfo } from '@/lib/station-source';
-import IqAirKey from './IqAirKey';
+import SourceKey from './SourceKey';
 import SourceIcon from './SourceIcon';
 import ActionForm from './ActionForm';
 import Modal from './Modal';
@@ -27,7 +27,8 @@ const FILTERS: FilterDef<Station>[] = [
     options: [
       { value: 'cmu', label: 'CMU / รูปแบบ CMU', test: (s) => sourceInfo(s.sourceUrl).kind === 'cmu' },
       { value: 'air4thai', label: 'air4thai', test: (s) => sourceInfo(s.sourceUrl).kind === 'air4thai' },
-      { value: 'iqair', label: 'IQAir', test: (s) => sourceInfo(s.sourceUrl).kind === 'iqair' },
+      { value: 'waqi', label: 'WAQI', test: (s) => sourceInfo(s.sourceUrl).kind === 'waqi' },
+      { value: 'openaq', label: 'OpenAQ', test: (s) => sourceInfo(s.sourceUrl).kind === 'openaq' },
     ],
   },
   {
@@ -41,7 +42,7 @@ const FILTERS: FilterDef<Station>[] = [
 ];
 
 // ตารางสถานี: ค้นหา (ชื่อ / slug / URL ข้อมูล) กรองสถานะ แบ่งหน้า และปุ่มเพิ่มสถานีเปิด popup
-export default function StationsTable({ stations, iqairKey }: { stations: Station[]; iqairKey: string | null }) {
+export default function StationsTable({ stations, keys }: { stations: Station[]; keys: { waqi: string | null; openaq: string | null } }) {
   const [adding, setAdding] = useState(false);
   const t = useTable(stations, { text: (s) => s.name + ' ' + s.slug + ' ' + s.sourceUrl, filters: FILTERS });
   return (
@@ -49,7 +50,8 @@ export default function StationsTable({ stations, iqairKey }: { stations: Statio
       <div className="page-head">
         <h1>สถานี</h1>
         <div className="actions">
-          <IqAirKey masked={iqairKey} />
+          <SourceKey provider="waqi" masked={keys.waqi} />
+          <SourceKey provider="openaq" masked={keys.openaq} />
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             + เพิ่มสถานี
           </button>
@@ -111,6 +113,12 @@ export default function StationsTable({ stations, iqairKey }: { stations: Statio
                             <input type="hidden" name="id" value={s.id} />
                           </ActionForm>
                         ) : null}
+                        {s.id && !s.isDefault ? (
+                          <ActionForm action={deleteStation} submit="ลบ" variant="danger" danger className="inline-form"
+                            confirm={'ลบสถานี "' + s.name + '" (/s/' + s.slug + ')? หน้าเว็บของสถานีนี้จะใช้ไม่ได้และกู้คืนไม่ได้'} confirmText="ลบสถานี">
+                            <input type="hidden" name="id" value={s.id} />
+                          </ActionForm>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -123,7 +131,7 @@ export default function StationsTable({ stations, iqairKey }: { stations: Statio
       </div>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มสถานี" wide>
-        <StationForm action={createStation} submit="เพิ่มสถานี" onCancel={() => setAdding(false)} iqairKeySet={!!iqairKey} />
+        <StationForm action={createStation} submit="เพิ่มสถานี" onCancel={() => setAdding(false)} keysSet={{ waqi: !!keys.waqi, openaq: !!keys.openaq }} />
       </Modal>
     </>
   );

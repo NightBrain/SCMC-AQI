@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { air4thaiStationId, air4thaiStationUrl, iqairCityUrl, iqairLocationFromUrl, iqairUrlHasKey, isAir4Thai, isIqAir, sourceInfo, sourceKindOf, validAir4ThaiId } from './station-source';
+import { air4thaiStationId, air4thaiStationUrl, isAir4Thai, isOpenAq, isWaqi, openaqLocationId, openaqLocationUrl, sourceInfo, sourceKindOf, sourceUrlHasSecret, validAir4ThaiId, waqiStationId, waqiStationUrl } from './station-source';
 
 describe('station source helpers', () => {
   test('isAir4Thai goes by hostname only', () => {
@@ -41,19 +41,41 @@ describe('station source helpers', () => {
     expect(sourceInfo('garbage')).toEqual({ kind: 'cmu', label: 'API รูปแบบ CMU', host: '' });
   });
 
-  test('IQAir: host check, city url round-trip, key never in url', () => {
-    expect(isIqAir('https://api.airvisual.com/v2/city?city=Lamphun&state=Lamphun&country=Thailand')).toBe(true);
-    expect(isIqAir('https://www.iqair.com/thailand')).toBe(false);
-    expect(isIqAir('https://api.airvisual.com.evil.example/v2/city')).toBe(false);
-    const url = iqairCityUrl({ city: 'Chiang Mai', state: 'Chiang Mai', country: 'Thailand' });
-    expect(url).toBe('https://api.airvisual.com/v2/city?city=Chiang%20Mai&state=Chiang%20Mai&country=Thailand');
-    expect(iqairLocationFromUrl(url as string)).toEqual({ city: 'Chiang Mai', state: 'Chiang Mai', country: 'Thailand' });
-    expect(iqairCityUrl({ city: '', state: 'x', country: 'y' })).toBeNull();
-    expect(iqairCityUrl({ city: 'a<b', state: 'x', country: 'y' })).toBeNull();
-    expect(iqairLocationFromUrl('https://api.airvisual.com/v2/nearest_city')).toBeNull();
-    expect(iqairUrlHasKey('https://api.airvisual.com/v2/city?city=a&state=b&country=c&key=SECRET')).toBe(true);
-    expect(iqairUrlHasKey('https://api.airvisual.com/v2/city?city=a&state=b&country=c')).toBe(false);
-    expect(sourceKindOf(url as string)).toBe('iqair');
-    expect(sourceInfo(url as string)).toEqual({ kind: 'iqair', label: 'IQAir', host: 'api.airvisual.com' });
+  test('WAQI: host check, station url round-trip, token never in url', () => {
+    expect(isWaqi('https://api.waqi.info/feed/@5775/')).toBe(true);
+    expect(isWaqi('https://api.waqi.info.evil.example/feed/@5775/')).toBe(false);
+    expect(isWaqi('https://aqicn.org/station/x')).toBe(false);
+    expect(waqiStationUrl('5775')).toBe('https://api.waqi.info/feed/@5775/');
+    expect(waqiStationUrl(' @5775 ')).toBe('https://api.waqi.info/feed/@5775/');
+    expect(waqiStationUrl('12a')).toBeNull();
+    expect(waqiStationUrl('')).toBeNull();
+    expect(waqiStationUrl('1234567890')).toBeNull();
+    expect(waqiStationId('https://api.waqi.info/feed/@5775/')).toBe('5775');
+    expect(waqiStationId('https://api.waqi.info/feed/chiang-mai/')).toBeNull();
+    expect(waqiStationId('https://api.waqi.info/search/?keyword=x')).toBeNull();
+    expect(sourceKindOf('https://api.waqi.info/feed/@5775/')).toBe('waqi');
+    expect(sourceInfo('https://api.waqi.info/feed/@5775/')).toEqual({ kind: 'waqi', label: 'WAQI', host: 'api.waqi.info' });
+    expect(sourceUrlHasSecret('https://api.waqi.info/feed/@5775/?token=SECRET')).toBe(true);
+    expect(sourceUrlHasSecret('https://api.waqi.info/feed/@5775/')).toBe(false);
+  });
+
+  test('OpenAQ: host check, location url round-trip, key never in url', () => {
+    expect(isOpenAq('https://api.openaq.org/v3/locations/2178/latest')).toBe(true);
+    expect(isOpenAq('https://api.openaq.org.evil.example/v3/locations/2178/latest')).toBe(false);
+    expect(openaqLocationUrl('2178')).toBe('https://api.openaq.org/v3/locations/2178/latest');
+    expect(openaqLocationUrl('21 78')).toBeNull();
+    expect(openaqLocationUrl('../x')).toBeNull();
+    expect(openaqLocationId('https://api.openaq.org/v3/locations/2178/latest')).toBe('2178');
+    expect(openaqLocationId('https://api.openaq.org/v3/locations/2178')).toBeNull();
+    expect(sourceKindOf('https://api.openaq.org/v3/locations/2178/latest')).toBe('openaq');
+    expect(sourceInfo('https://api.openaq.org/v3/locations/2178/latest')).toEqual({ kind: 'openaq', label: 'OpenAQ', host: 'api.openaq.org' });
+    expect(sourceUrlHasSecret('https://api.openaq.org/v3/locations/2178/latest?api_key=SECRET')).toBe(true);
+    expect(sourceUrlHasSecret('https://api.openaq.org/v3/locations/2178/latest?limit=5')).toBe(false);
+  });
+
+  test('IQAir is no longer a source: its host is treated as a plain CMU-format URL', () => {
+    const u = 'https://api.airvisual.com/v2/city?city=Chiang%20Mai&state=Chiang%20Mai&country=Thailand';
+    expect(sourceKindOf(u)).toBe('cmu');
+    expect(sourceInfo(u).kind).toBe('cmu');
   });
 });

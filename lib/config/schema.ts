@@ -1,6 +1,6 @@
 // ตรวจค่าที่มาจากหลังบ้าน (ตอนบันทึก) และจากฐานข้อมูล (ตอนอ่าน) โดยไม่พึ่งไลบรารีภายนอก
 // ทุกฟังก์ชันคืน { ok: true, value } หรือ { ok: false, errors } (ข้อความภาษาไทยสำหรับแสดงในฟอร์ม)
-import { iqairUrlHasKey } from '../station-source';
+import { sourceUrlHasSecret } from '../station-source';
 import { DEFAULT_TOPICS, TOPIC_ICONS } from '../advice-topics';
 import { FACE_COUNT, MAX_LEVELS, MAX_TOPICS, MIN_LEVELS, MIN_TOPICS, type Advice, type AdviceTopic, type LevelConfig, type LevelHealth } from './types';
 
@@ -172,7 +172,7 @@ export function parseStation(raw: Record<string, unknown>): Result<StationInput>
     const u = new URL(sourceUrl);
     if (u.protocol !== 'https:') errors.push('URL ข้อมูลต้องขึ้นต้นด้วย https://');
     if (u.username || u.password) errors.push('URL ข้อมูลห้ามมีชื่อผู้ใช้/รหัสผ่าน');
-    if (iqairUrlHasKey(sourceUrl)) errors.push('URL ของ IQAir ห้ามมี key ติดมา: ตั้ง API key ที่ปุ่ม "API key IQAir" หน้ารายการสถานี');
+    if (sourceUrlHasSecret(sourceUrl)) errors.push('URL ของ WAQI/OpenAQ ห้ามมี token/key ติดมา: ตั้งที่ปุ่ม API key หน้ารายการสถานี');
   } catch {
     errors.push('URL ข้อมูลไม่ถูกต้อง');
   }

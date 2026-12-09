@@ -5,7 +5,7 @@ import tls from 'node:tls';
 import type { AirData, AirPayload } from './air-server';
 import { LETSENCRYPT_ROOT_YR_PEM, LETSENCRYPT_YR1_PEM } from './certs/letsencrypt-yr';
 import { avgAtSeven, withHeldAvg } from './air-window';
-import { air4thaiStationId, isAir4Thai, isIqAir } from './station-source';
+import { air4thaiStationId, isAir4Thai, isOpenAq, isWaqi } from './station-source';
 import { AIR4THAI_PARAMS, aqiFromPm25, rowsFromAir4ThaiHistory } from './history/daily';
 
 export { isAir4Thai, air4thaiStationId };
@@ -175,7 +175,8 @@ export async function lookupAir4ThaiCoords(sourceUrl: string, timeoutMs = 8000):
 export type SourceCredit = { text: string; href: string };
 
 export function sourceCredit(url: string): SourceCredit | null {
-  if (isIqAir(url)) return { text: 'ที่มาข้อมูล: IQAir (iqair.com) · แผนฟรีไม่ส่งค่า PM2.5 ระบบจึงประมาณจากค่า AQI ของ IQAir', href: 'https://www.iqair.com' };
+  if (isWaqi(url)) return { text: 'ที่มาข้อมูล: World Air Quality Index Project (waqi.info) และหน่วยงานเจ้าของสถานี · WAQI ส่งค่าเป็น AQI ระบบจึงประมาณ PM2.5 จากค่านั้น', href: 'https://waqi.info' };
+  if (isOpenAq(url)) return { text: 'ที่มาข้อมูล: OpenAQ (openaq.org) และหน่วยงานเจ้าของสถานี', href: 'https://openaq.org' };
   return isAir4Thai(url) ? { text: 'ที่มาข้อมูล: กรมควบคุมมลพิษ (air4thai.com)', href: 'https://air4thai.com' } : null;
 }
 

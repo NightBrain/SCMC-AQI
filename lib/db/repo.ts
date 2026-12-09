@@ -353,6 +353,18 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
       await pool.query(UPSERT_SQL, ['history_backfill:v3:' + stationId, JSON.stringify(true)]);
     },
 
+    async deleteStation(id: number) {
+      await migrate();
+      await tx(async (c) => {
+        const r = await c.query<{ slug: string; is_default: boolean }>('SELECT slug, is_default FROM stations WHERE id = $1 FOR UPDATE', [id]);
+        if (!r.rowCount) throw new RepoError('ไม่พบสถานีนี้');
+        if (r.rows[0].is_default) throw new RepoError('ลบสถานีหลักไม่ได้ ให้ตั้งสถานีอื่นเป็นสถานีหลักก่อน');
+        await c.query('DELETE FROM stations WHERE id = $1', [id]);
+        // ค่าเฉลี่ย 24 ชม. รอบ 07:00 ที่จำไว้ของสถานีนี้ไม่ต้องเก็บแล้ว
+        await c.query('DELETE FROM app_settings WHERE key = $1', ['avg0700:' + r.rows[0].slug]);
+      });
+    },
+
     async setDefaultStation(id: number) {
       await migrate();
       await tx(async (c) => {

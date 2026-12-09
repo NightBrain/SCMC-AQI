@@ -1,10 +1,10 @@
 import StationsTable from '@/components/admin/StationsTable';
-import { iqairKeys } from '@/lib/air-service';
+import { sourceKeys } from '@/lib/air-service';
 import { getSiteConfig } from '@/lib/config/store';
-import { maskKey } from '@/lib/iqair';
+import { maskKey } from '@/lib/source-keys';
 
 export default async function StationsPage() {
   const cfg = await getSiteConfig();
-  const key = await iqairKeys.get();
-  return <StationsTable stations={cfg.stations} iqairKey={key ? maskKey(key) : null} />;
+  const [waqi, openaq] = await Promise.all([sourceKeys.waqi.get(), sourceKeys.openaq.get()]);
+  return <StationsTable stations={cfg.stations} keys={{ waqi: waqi ? maskKey(waqi) : null, openaq: openaq ? maskKey(openaq) : null }} />;
 }

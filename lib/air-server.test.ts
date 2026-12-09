@@ -172,29 +172,30 @@ describe('createAirService: ค่าเฉลี่ย 24 ชม. ณ 07:00 ข
   });
 });
 
-describe('createAirService with IQAir', () => {
-  const url = 'https://api.airvisual.com/v2/city?city=Lamphun&state=Lamphun&country=Thailand';
+describe('createAirService with WAQI', () => {
+  const url = 'https://api.waqi.info/feed/@5775/';
+  const base = Date.parse('2026-12-09T03:00:00Z');
   const body = {
-    status: 'success',
-    data: { current: { pollution: { ts: '2026-12-09T03:00:00.000Z', p2: { conc: 20 } }, weather: { ts: '2026-12-09T03:00:00.000Z', tp: 30, hu: 50, ws: 1, pr: 1010, wd: 90 } } },
+    status: 'ok',
+    data: { aqi: 55, iaqi: { pm25: { v: 55 }, t: { v: 30 }, h: { v: 50 } }, time: { v: (base + 7 * 3600_000) / 1000, iso: '2026-12-09T10:00:00+07:00' } },
   };
-  let t = 5_000_000;
+  let t = base + 60_000;
   const now = () => t;
 
-  test('no key: nothing is fetched and no data is returned', async () => {
+  test('no token: nothing is fetched and no data is returned', async () => {
     const fetchFn = vi.fn();
     const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => null });
     expect(await svc.get()).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  test('adds the key to the request, adapts the response, caches 30 minutes', async () => {
+  test('adds the token to the request, adapts the response, caches 5 minutes', async () => {
     const fetchFn = vi.fn(async () => jsonResponse(body));
-    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'secretkey123' });
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async (p) => (p === 'waqi' ? 'tokentoken12' : null) });
     const r = await svc.get();
-    expect(r!.payload.data).toMatchObject({ pm25: 20, temp: 30, timestamp: '09/12/2026 10:00:00' });
-    expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toContain('key=secretkey123');
-    t += 29 * 60 * 1000;
+    expect(r!.payload.data).toMatchObject({ temp: 30, timestamp: '09/12/2026 10:00:00', pm25Estimated: true });
+    expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toContain('token=tokentoken12');
+    t += 4 * 60 * 1000;
     await svc.get();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     t += 2 * 60 * 1000;
@@ -203,8 +204,8 @@ describe('createAirService with IQAir', () => {
   });
 
   test('failure is not retried more often than every 60 seconds (quota protection)', async () => {
-    const fetchFn = vi.fn(async () => jsonResponse({ status: 'fail', data: { message: 'call_limit_reached' } }, { status: 429 }));
-    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'secretkey123' });
+    const fetchFn = vi.fn(async () => jsonResponse({ status: 'error', data: 'Over quota' }, { status: 429 }));
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'tokentoken12' });
     expect(await svc.get()).toBeNull();
     t += 30_000;
     expect(await svc.get()).toBeNull();
@@ -212,5 +213,38 @@ describe('createAirService with IQAir', () => {
     t += 31_000;
     await svc.get();
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('createAirService with OpenAQ', () => {
+  const url = 'https://api.openaq.org/v3/locations/2178/latest';
+  const base = Date.parse('2026-12-09T03:00:00Z');
+  const loc = { results: [{ id: 2178, sensors: [{ id: 1, parameter: { name: 'pm25', units: 'µg/m³' } }, { id: 2, parameter: { name: 'temperature', units: 'c' } }] }] };
+  const latest = {
+    results: [
+      { datetime: { utc: '2026-12-09T03:00:00Z' }, value: 20, sensorsId: 1 },
+      { datetime: { utc: '2026-12-09T03:00:00Z' }, value: 29.5, sensorsId: 2 },
+    ],
+  };
+  const now = () => base + 60_000;
+
+  test('sends the key as a header, fetches sensors once and adapts the latest values', async () => {
+    const fetchFn = vi.fn(async (u: string) => jsonResponse(String(u).endsWith('/latest?limit=100') ? latest : loc));
+    const svc = createAirService({ url, now, ttlMs: 0, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async (p) => (p === 'openaq' ? 'openaqkey123' : null) });
+    const r = await svc.get();
+    expect(r!.payload.data).toMatchObject({ pm25: 20, temp: 29.5, timestamp: '09/12/2026 10:00:00' });
+    const init = (fetchFn.mock.calls[0] as unknown as [string, { headers: Record<string, string> }])[1];
+    expect(init.headers['X-API-Key']).toBe('openaqkey123');
+    expect(String((fetchFn.mock.calls[0] as unknown[])[0])).not.toContain('openaqkey123');
+    await svc.get();
+    // รอบที่สอง: ใช้รายการเซ็นเซอร์ที่จำไว้ ไม่เรียก /locations/<id> ซ้ำ (3 คำขอ: latest, location, latest)
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
+  test('no key: nothing is fetched', async () => {
+    const fetchFn = vi.fn();
+    const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => null });
+    expect(await svc.get()).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

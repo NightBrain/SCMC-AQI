@@ -1,8 +1,9 @@
 'use client';
-import { useActionState, useState } from 'react';
-import { testStationUrl, type ActionState } from '@/app/admin/actions';
+import { useActionState, useRef, useState } from 'react';
+import { searchStations, testStationUrl, type ActionState } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
-import { air4thaiStationId, air4thaiStationUrl, iqairCityUrl, iqairLocationFromUrl, sourceKindOf, type SourceKind } from '@/lib/station-source';
+import type { FoundStation } from '@/lib/source-util';
+import { air4thaiStationId, air4thaiStationUrl, openaqLocationId, openaqLocationUrl, sourceKindOf, waqiStationId, waqiStationUrl, type SourceKind } from '@/lib/station-source';
 import SourceIcon from './SourceIcon';
 import FormStatus from './FormStatus';
 import { submitKeepingValues } from './submit';
@@ -13,32 +14,47 @@ type Props = {
   submit: string;
   /** ฟอร์มใน popup: มีปุ่มยกเลิก */
   onCancel?: () => void;
-  /** ตั้ง API key ของ IQAir ไว้แล้วหรือยัง (ยังไม่ตั้ง = เตือนเมื่อเลือกแหล่ง IQAir) */
-  iqairKeySet?: boolean;
+  /** ตั้ง key/token ของ WAQI / OpenAQ ไว้แล้วหรือยัง (ยังไม่ตั้ง = เตือนเมื่อเลือกแหล่งนั้น) */
+  keysSet?: { waqi: boolean; openaq: boolean };
 };
 
 const SOURCES: { kind: SourceKind; title: string; hint: string }[] = [
   { kind: 'cmu', title: 'CMU', hint: 'API รูปแบบเดียวกับ CMU (ระบุ URL เอง)' },
   { kind: 'air4thai', title: 'air4thai', hint: 'กรมควบคุมมลพิษ (ระบุรหัสสถานี)' },
-  { kind: 'iqair', title: 'IQAir', hint: 'AirVisual API (ระบุเมือง/จังหวัด/ประเทศ ต้องมี API key)' },
+  { kind: 'waqi', title: 'WAQI', hint: 'World Air Quality Index (ค้นหาสถานี ต้องมี token)' },
+  { kind: 'openaq', title: 'OpenAQ', hint: 'ข้อมูลเปิดทั่วโลก ค่า PM2.5 จริง (ค้นหาสถานี ต้องมี API key)' },
 ];
 
 // ฟอร์มเพิ่ม/แก้สถานี พร้อมปุ่ม "ทดสอบ URL" ที่ดึงข้อมูลจริงก่อนบันทึก
-export default function StationForm({ action, station, submit, onCancel, iqairKeySet = true }: Props) {
+export default function StationForm({ action, station, submit, onCancel, keysSet = { waqi: true, openaq: true } }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const [testState, testAction, testing] = useActionState(testStationUrl, {});
   // แหล่งข้อมูล: air4thai กรอกแค่รหัสสถานี (ระบบสร้าง URL ให้) / CMU กรอก URL เอง
   const [source, setSource] = useState<SourceKind>(sourceKindOf(station?.sourceUrl));
   const [stationId, setStationId] = useState(station?.sourceUrl ? (air4thaiStationId(station.sourceUrl) ?? '') : '');
   const air4thaiUrl = air4thaiStationUrl(stationId) ?? '';
-  // IQAir: เมือง/จังหวัด(รัฐ)/ประเทศ -> URL ระดับเมือง (key ไม่อยู่ใน URL ระบบเติมให้ตอนดึงข้อมูล)
-  const loc0 = station?.sourceUrl ? iqairLocationFromUrl(station.sourceUrl) : null;
-  const [iqCity, setIqCity] = useState(loc0?.city ?? '');
-  const [iqState, setIqState] = useState(loc0?.state ?? '');
-  const [iqCountry, setIqCountry] = useState(loc0?.country ?? 'Thailand');
-  const iqairUrl = iqairCityUrl({ city: iqCity, state: iqState, country: iqCountry }) ?? '';
+  // WAQI / OpenAQ: รหัสสถานี (ตัวเลข) -> URL รายสถานี (key/token ไม่อยู่ใน URL ระบบเติมให้ตอนดึงข้อมูล)
+  const [waqiId, setWaqiId] = useState(station?.sourceUrl ? (waqiStationId(station.sourceUrl) ?? '') : '');
+  const [openaqId, setOpenaqId] = useState(station?.sourceUrl ? (openaqLocationId(station.sourceUrl) ?? '') : '');
+  const waqiUrl = waqiStationUrl(waqiId) ?? '';
+  const openaqUrl = openaqLocationUrl(openaqId) ?? '';
+  const formRef = useRef<HTMLFormElement>(null);
+  // เลือกสถานีจากผลค้นหา: ใส่รหัส และเติมชื่อ/พิกัดในช่องที่ยังว่างอยู่ (ไม่ทับที่กรอกไว้)
+  function pick(kind: 'waqi' | 'openaq', f: FoundStation) {
+    if (kind === 'waqi') setWaqiId(String(f.id));
+    else setOpenaqId(String(f.id));
+    const el = (n: string) => formRef.current?.elements.namedItem(n) as HTMLInputElement | null;
+    const fill = (n: string, v: string | null) => {
+      const i = el(n);
+      if (i && v && !i.value.trim()) i.value = v;
+    };
+    fill('name', f.name.slice(0, 80));
+    fill('lat', f.lat === null ? null : String(f.lat));
+    fill('lng', f.lng === null ? null : String(f.lng));
+  }
   return (
     <form
+      ref={formRef}
       className="station-form"
       onSubmit={(e) => {
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
@@ -77,32 +93,32 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
           </label>
         ))}
       </fieldset>
-      {source === 'iqair' ? (
+      {source === 'waqi' || source === 'openaq' ? (
         <>
-          <div className="grid3">
-            <label>
-              <span>เมือง (City)</span>
-              <input type="text" value={iqCity} onChange={(e) => setIqCity(e.target.value)} maxLength={60} required placeholder="เช่น Chiang Mai" spellCheck={false} />
-            </label>
-            <label>
-              <span>จังหวัด/รัฐ (State)</span>
-              <input type="text" value={iqState} onChange={(e) => setIqState(e.target.value)} maxLength={60} required placeholder="เช่น Chiang Mai" spellCheck={false} />
-            </label>
-            <label>
-              <span>ประเทศ (Country)</span>
-              <input type="text" value={iqCountry} onChange={(e) => setIqCountry(e.target.value)} maxLength={60} required placeholder="เช่น Thailand" spellCheck={false} />
-            </label>
-          </div>
-          <small>
-            ใช้ชื่อภาษาอังกฤษตามที่ IQAir ใช้ (ดูได้จากหน้าเมืองนั้นบน iqair.com) ใช้ API key เดียวกันทุกสถานี ตั้งที่หน้ารายการสถานี{' '}
-            {iqairUrl ? <code className="url-preview">{iqairUrl}</code> : null}
-          </small>
-          {!iqairKeySet ? (
-            <p className="form-errors" role="note">
-              ยังไม่ได้ตั้ง API key ของ IQAir — บันทึกสถานีได้ แต่จะดึงข้อมูลไม่ได้จนกว่าจะตั้ง key (ปุ่ม "API key IQAir" ที่หน้ารายการสถานี)
-            </p>
-          ) : null}
-          <input type="hidden" name="sourceUrl" value={iqairUrl} />
+          {source === 'waqi' ? (
+            <StationFinder key="waqi" kind="waqi" keySet={keysSet.waqi} formRef={formRef} onPick={(f) => pick('waqi', f)} />
+          ) : (
+            <StationFinder key="openaq" kind="openaq" keySet={keysSet.openaq} formRef={formRef} onPick={(f) => pick('openaq', f)} />
+          )}
+          <label>
+            <span>{source === 'waqi' ? 'รหัสสถานี WAQI (uid)' : 'รหัสสถานี OpenAQ (location id)'}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={source === 'waqi' ? waqiId : openaqId}
+              onChange={(e) => (source === 'waqi' ? setWaqiId(e.target.value.trim().replace(/^@/, '')) : setOpenaqId(e.target.value.trim()))}
+              maxLength={10}
+              required
+              pattern="[0-9]{1,9}"
+              placeholder="เลือกจากผลค้นหาด้านบน หรือกรอกตัวเลขเอง"
+              spellCheck={false}
+            />
+            <small>
+              {source === 'waqi' ? 'ดูรหัสได้จากปุ่มค้นหา หรือจากหน้าสถานีบน aqicn.org' : 'ดูรหัสได้จากปุ่มค้นหา หรือที่ explore.openaq.org (เลขท้ายลิงก์ของสถานี)'}{' '}
+              {(source === 'waqi' ? waqiUrl : openaqUrl) ? <code className="url-preview">{source === 'waqi' ? waqiUrl : openaqUrl}</code> : null}
+            </small>
+          </label>
+          <input type="hidden" name="sourceUrl" value={source === 'waqi' ? waqiUrl : openaqUrl} />
         </>
       ) : source === 'air4thai' ? (
         <>
@@ -153,7 +169,7 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
         </label>
       </div>
       <small>
-        พิกัดใช้เลือกสถานีที่ใกล้ผู้ดูที่สุดจาก GPS เว้นว่างได้ (สถานีนั้นจะไม่ถูกเลือกอัตโนมัติ) สถานี air4thai และ IQAir เว้นว่างไว้ ระบบกรอกให้ตอนบันทึก
+        พิกัดใช้เลือกสถานีที่ใกล้ผู้ดูที่สุดจาก GPS เว้นว่างได้ (สถานีนั้นจะไม่ถูกเลือกอัตโนมัติ) สถานี air4thai, WAQI และ OpenAQ เว้นว่างไว้ ระบบกรอกให้ตอนบันทึก (WAQI/OpenAQ ต้องตั้ง key แล้ว)
       </small>
       <div className="form-foot">
         <button type="submit" className="btn btn-primary" disabled={pending}>
@@ -171,5 +187,78 @@ export default function StationForm({ action, station, submit, onCancel, iqairKe
         <FormStatus state={testState} />
       </div>
     </form>
+  );
+}
+
+// ค้นหาสถานีของ WAQI (ด้วยคำ) / OpenAQ (รอบพิกัดในฟอร์ม รัศมี 25 กม.) แล้วให้เลือกจากรายการ
+function StationFinder({ kind, keySet, formRef, onPick }: { kind: 'waqi' | 'openaq'; keySet: boolean; formRef: React.RefObject<HTMLFormElement | null>; onPick: (f: FoundStation) => void }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<FoundStation[] | null>(null);
+  const [error, setError] = useState('');
+  const label = kind === 'waqi' ? 'WAQI' : 'OpenAQ';
+  async function run() {
+    const val = (n: string) => (formRef.current?.elements.namedItem(n) as HTMLInputElement | null)?.value ?? '';
+    setBusy(true);
+    setError('');
+    try {
+      const r = await searchStations(kind, q, val('lat'), val('lng'));
+      setItems(r.ok ? r.items : null);
+      if (!r.ok) setError(r.error ?? 'ค้นหาไม่สำเร็จ');
+      else if (!r.items.length) setError('ไม่พบสถานี ลองคำอื่น' + (kind === 'openaq' ? ' หรือเปลี่ยนพิกัด' : ''));
+    } catch {
+      setItems(null);
+      setError('ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="finder">
+      {!keySet ? (
+        <p className="form-errors" role="note">
+          ยังไม่ได้ตั้ง {kind === 'waqi' ? 'token' : 'API key'} ของ {label} — ค้นหาและดึงข้อมูลไม่ได้จนกว่าจะตั้ง (ปุ่ม "{label} key" ที่หน้ารายการสถานี) หรือกรอกรหัสสถานีเองแล้วตั้ง key ทีหลังก็ได้
+        </p>
+      ) : null}
+      <div className="finder-bar">
+        {kind === 'waqi' ? (
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void run();
+              }
+            }}
+            maxLength={60}
+            placeholder="ค้นหาสถานี เช่น Chiang Mai, Lamphun, Bangkok"
+            aria-label="ค้นหาสถานี WAQI"
+            spellCheck={false}
+          />
+        ) : (
+          <span className="finder-note">ค้นสถานีที่วัด PM2.5 ในรัศมี 25 กม. รอบละติจูด/ลองจิจูดที่กรอกด้านล่าง</span>
+        )}
+        <button type="button" className="btn btn-secondary" onClick={() => void run()} disabled={busy}>
+          {busy ? 'กำลังค้นหา…' : 'ค้นหาสถานี'}
+        </button>
+      </div>
+      {error ? <p className="form-errors" role="alert">{error}</p> : null}
+      {items && items.length ? (
+        <ul className="finder-list">
+          {items.map((f) => (
+            <li key={f.id}>
+              <button type="button" className="finder-item" onClick={() => onPick(f)}>
+                <b>{f.name}</b>
+                <small>
+                  รหัส {f.id} · {f.detail}
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

@@ -1,10 +1,11 @@
 // แหล่งข้อมูลของสถานี (ใช้ได้ทั้งฝั่ง server และฟอร์มหลังบ้าน จึงไม่ import อะไรที่ผูกกับ Node)
-// ระบบแยกแหล่งจากโดเมนของ URL: air4thai.com = กรมควบคุมมลพิษ, api.airvisual.com = IQAir ที่เหลือ = รูปแบบเดียวกับ API ของ CMU
+// ระบบแยกแหล่งจากโดเมนของ URL: air4thai.com = กรมควบคุมมลพิษ, api.waqi.info = WAQI, api.openaq.org = OpenAQ ที่เหลือ = รูปแบบเดียวกับ API ของ CMU
 
 export const AIR4THAI_HOST = 'air4thai.com';
-export const IQAIR_HOST = 'api.airvisual.com';
+export const WAQI_HOST = 'api.waqi.info';
+export const OPENAQ_HOST = 'api.openaq.org';
 
-export type SourceKind = 'cmu' | 'air4thai' | 'iqair';
+export type SourceKind = 'cmu' | 'air4thai' | 'waqi' | 'openaq';
 
 /** ต้นทางเป็นของ air4thai (กรมควบคุมมลพิษ) หรือไม่ ดูจากชื่อโฮสต์ของ URL */
 export function isAir4Thai(url: string): boolean {
@@ -38,61 +39,82 @@ export function air4thaiStationUrl(id: string): string | null {
   return STATION_ID.test(v) ? `https://${AIR4THAI_HOST}/forweb/getStationData.php?stationID=${v}` : null;
 }
 
-/** ต้นทางเป็นของ IQAir (AirVisual API) หรือไม่ ดูจากชื่อโฮสต์ของ URL (API key ไม่เก็บใน URL: ระบบเติมให้ตอนดึงข้อมูล) */
-export function isIqAir(url: string): boolean {
+// WAQI (World Air Quality Index): URL รายสถานี https://api.waqi.info/feed/@<uid>/ (token ไม่เก็บใน URL: ระบบเติมให้ตอนดึงข้อมูล)
+const NUM_ID = /^[0-9]{1,9}$/;
+
+function hostIs(url: string, host: string): boolean {
   try {
-    return new URL(url).hostname.toLowerCase() === IQAIR_HOST;
+    return new URL(url).hostname.toLowerCase() === host;
   } catch {
     return false;
   }
 }
 
-export type IqAirLocation = { city: string; state: string; country: string };
-
-const LOC_PART = /^[^\u0000-\u001f<>"'`\\]{1,60}$/;
-
-/** URL ข้อมูลระดับเมืองของ IQAir จากชื่อเมือง/รัฐ(จังหวัด)/ประเทศ (ชื่อภาษาอังกฤษตามที่ IQAir ใช้) ข้อมูลไม่ครบหรือแปลกปลอม = null */
-export function iqairCityUrl(loc: IqAirLocation): string | null {
-  const city = loc.city.trim();
-  const state = loc.state.trim();
-  const country = loc.country.trim();
-  if (![city, state, country].every((v) => LOC_PART.test(v))) return null;
-  const q = new URLSearchParams({ city, state, country });
-  return `https://${IQAIR_HOST}/v2/city?${q.toString().replace(/\+/g, '%20')}`;
+export function isWaqi(url: string): boolean {
+  return hostIs(url, WAQI_HOST);
 }
 
-/** ชื่อเมือง/รัฐ/ประเทศจาก URL แบบ /v2/city?city=…&state=…&country=… (ไม่ใช่แบบนี้ = null) */
-export function iqairLocationFromUrl(url: string): IqAirLocation | null {
+/** รหัสสถานี (uid) ของ WAQI จาก URL แบบ /feed/@12345/ (ไม่ใช่แบบนี้ = null) */
+export function waqiStationId(url: string): string | null {
   try {
     const u = new URL(url);
-    if (u.hostname.toLowerCase() !== IQAIR_HOST || u.pathname !== '/v2/city') return null;
-    const loc = { city: u.searchParams.get('city') ?? '', state: u.searchParams.get('state') ?? '', country: u.searchParams.get('country') ?? '' };
-    return iqairCityUrl(loc) ? loc : null;
+    const m = u.hostname.toLowerCase() === WAQI_HOST ? /^\/feed\/@([0-9]{1,9})\/?$/.exec(u.pathname) : null;
+    return m ? m[1] : null;
   } catch {
     return null;
   }
 }
 
-/** URL ของ IQAir มี API key ติดมาด้วยหรือไม่ (ห้ามเก็บ key ลงในรายการสถานี) */
-export function iqairUrlHasKey(url: string): boolean {
+/** URL ข้อมูลรายสถานีของ WAQI จากรหัสสถานี (uid เป็นตัวเลข 1–9 หลัก ไม่ถูกต้อง = null) */
+export function waqiStationUrl(id: string): string | null {
+  const v = id.trim().replace(/^@/, '');
+  return NUM_ID.test(v) ? `https://${WAQI_HOST}/feed/@${v}/` : null;
+}
+
+// OpenAQ v3: URL รายสถานี https://api.openaq.org/v3/locations/<id>/latest (API key ส่งทาง header ไม่เก็บใน URL)
+export function isOpenAq(url: string): boolean {
+  return hostIs(url, OPENAQ_HOST);
+}
+
+/** รหัสสถานี (location id) ของ OpenAQ จาก URL แบบ /v3/locations/12345/latest (ไม่ใช่แบบนี้ = null) */
+export function openaqLocationId(url: string): string | null {
   try {
     const u = new URL(url);
-    return u.hostname.toLowerCase() === IQAIR_HOST && [...u.searchParams.keys()].some((k) => k.toLowerCase() === 'key');
+    const m = u.hostname.toLowerCase() === OPENAQ_HOST ? /^\/v3\/locations\/([0-9]{1,9})\/latest\/?$/.exec(u.pathname) : null;
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** URL ข้อมูลล่าสุดของสถานี OpenAQ จากรหัสสถานี (ไม่ถูกต้อง = null) */
+export function openaqLocationUrl(id: string): string | null {
+  const v = id.trim();
+  return NUM_ID.test(v) ? `https://${OPENAQ_HOST}/v3/locations/${v}/latest` : null;
+}
+
+/** URL ของ WAQI / OpenAQ มี key/token ติดมาด้วยหรือไม่ (ห้ามเก็บกุญแจลงในรายการสถานี) */
+export function sourceUrlHasSecret(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.toLowerCase();
+    return (h === WAQI_HOST || h === OPENAQ_HOST) && [...u.searchParams.keys()].some((k) => /^(token|key|api[_-]?key|x-api-key)$/i.test(k));
   } catch {
     return false;
   }
 }
 
-/** แหล่งที่ฟอร์มควรเลือกให้สถานีนี้: air4thai / IQAir เฉพาะเมื่อมีค่า (รหัสสถานี / เมือง) ให้แก้ได้ ที่เหลือแสดงเป็น URL ตรง ๆ */
+/** แหล่งที่ฟอร์มควรเลือกให้สถานีนี้: air4thai / WAQI / OpenAQ เฉพาะเมื่อมีรหัสสถานีให้แก้ได้ ที่เหลือแสดงเป็น URL ตรง ๆ */
 export function sourceKindOf(url: string | undefined): SourceKind {
   if (!url) return 'cmu';
-  if (iqairLocationFromUrl(url)) return 'iqair';
+  if (waqiStationId(url)) return 'waqi';
+  if (openaqLocationId(url)) return 'openaq';
   return isAir4Thai(url) && air4thaiStationId(url) ? 'air4thai' : 'cmu';
 }
 
 export type SourceInfo = { kind: SourceKind; /** ชื่อที่แสดงในตาราง */ label: string; /** โฮสต์ของ URL (ว่างถ้า URL อ่านไม่ได้) */ host: string };
 
-/** ชื่อแหล่งข้อมูลสำหรับแสดงในหลังบ้าน: air4thai / IQAir / CMU (โดเมน cmu.ac.th) / API รูปแบบ CMU ของโฮสต์อื่น */
+/** ชื่อแหล่งข้อมูลสำหรับแสดงในหลังบ้าน: air4thai / WAQI / OpenAQ / CMU (โดเมน cmu.ac.th) / API รูปแบบ CMU ของโฮสต์อื่น */
 export function sourceInfo(url: string): SourceInfo {
   let host = '';
   try {
@@ -101,7 +123,8 @@ export function sourceInfo(url: string): SourceInfo {
     /* URL อ่านไม่ได้: host ว่าง */
   }
   if (isAir4Thai(url)) return { kind: 'air4thai', label: 'air4thai · กรมควบคุมมลพิษ', host };
-  if (isIqAir(url)) return { kind: 'iqair', label: 'IQAir', host };
+  if (isWaqi(url)) return { kind: 'waqi', label: 'WAQI', host };
+  if (isOpenAq(url)) return { kind: 'openaq', label: 'OpenAQ', host };
   const cmu = host === 'cmu.ac.th' || host.endsWith('.cmu.ac.th');
   return { kind: 'cmu', label: cmu ? 'CMU' : 'API รูปแบบ CMU', host };
 }

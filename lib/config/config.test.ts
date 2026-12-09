@@ -31,6 +31,7 @@ function memoryRepo(init: { levels?: unknown; advice?: unknown; health?: unknown
     async updateStation() {},
     async setStationAdvice() {},
     async setDefaultStation() {},
+    async deleteStation() {},
   };
   return repo;
 }

@@ -6,9 +6,12 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { isValidPayload } from '@/lib/air-server';
 import { air4thaiFetch, isAir4Thai, lookupAir4ThaiCoords, normalizeUpstream } from '@/lib/air-sources';
-import { iqairKeys, resetAirServices } from '@/lib/air-service';
-import { adaptIqAir, iqairCoords, iqairErrorText, validIqAirKey, withKey } from '@/lib/iqair';
-import { iqairUrlHasKey, isIqAir } from '@/lib/station-source';
+import { resetAirServices, sourceKeys } from '@/lib/air-service';
+import { adaptOpenAq, OPENAQ_API, openaqCoords, openaqErrorText, openaqSearchUrl, parseOpenAqSearch, parseSensors } from '@/lib/openaq';
+import { isKeyProvider, KEY_PROVIDERS, validKey, type KeyProvider } from '@/lib/source-keys';
+import type { FoundStation } from '@/lib/source-util';
+import { isOpenAq, isWaqi, openaqLocationId, sourceUrlHasSecret } from '@/lib/station-source';
+import { adaptWaqi, parseWaqiSearch, waqiCoords, waqiErrorText, withToken } from '@/lib/waqi';
 import { getCurrentUser, requireAdmin } from '@/lib/admin/auth';
 import { burnPasswordCheck, hashPassword, passwordError, userStamp, verifyPassword } from '@/lib/admin/password';
 import { cmuAllowedDomain } from '@/lib/admin/cmu-oauth';
@@ -254,19 +257,54 @@ function readStation(fd: FormData) {
 // สถานี air4thai ที่ไม่ได้กรอกพิกัด: ดึงจากรายชื่อสถานีของ air4thai ให้ (ล้มเหลว = บันทึกต่อโดยไม่มีพิกัด)
 async function withCoords(v: StationInput): Promise<StationInput> {
   if (v.lat !== null && v.lng !== null) return v;
-  const c = isIqAir(v.sourceUrl) ? await lookupIqAirCoords(v.sourceUrl) : await lookupAir4ThaiCoords(v.sourceUrl);
+  const c = isWaqi(v.sourceUrl) || isOpenAq(v.sourceUrl) ? await lookupKeyedCoords(v.sourceUrl) : await lookupAir4ThaiCoords(v.sourceUrl);
   return c ? { ...v, lat: c.lat, lng: c.lng } : v;
 }
 
-// พิกัดของเมืองจาก IQAir (ต้องตั้ง API key แล้ว ล้มเหลว = null แล้วบันทึกต่อโดยไม่มีพิกัด)
-async function lookupIqAirCoords(sourceUrl: string): Promise<{ lat: number; lng: number } | null> {
-  const key = await iqairKeys.get();
-  if (!key) return null;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+/** ลบสถานี (ลบสถานีหลักไม่ได้) คำแนะนำเฉพาะสถานีลบตามไปด้วย */
+export async function deleteStation(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const id = Number(field(fd, 'id'));
+  if (!Number.isInteger(id) || id < 1) return { ok: false, errors: ['ไม่พบสถานีนี้'] };
+  return withRepo(async (repo) => {
+    await repo.deleteStation(id);
+    resetAirServices();
+    await audit('delete-station', 'id=' + id);
+    return { ok: true, message: 'ลบสถานีแล้ว' };
+  });
+}
+
+// พิกัดของสถานี WAQI / OpenAQ (ต้องตั้ง key แล้ว ล้มเหลว = null แล้วบันทึกต่อโดยไม่มีพิกัด)
+async function lookupKeyedCoords(sourceUrl: string): Promise<{ lat: number; lng: number } | null> {
   try {
-    const res = await fetch(withKey(sourceUrl, key), { signal: ctrl.signal, cache: 'no-store', redirect: 'error' });
-    return res.ok ? iqairCoords(JSON.parse(await res.text())) : null;
+    if (isWaqi(sourceUrl)) {
+      const token = await sourceKeys.waqi.get();
+      const r = token ? await keyedGet(withToken(sourceUrl, token)) : null;
+      return r?.ok ? waqiCoords(r.json) : null;
+    }
+    const key = await sourceKeys.openaq.get();
+    const id = openaqLocationId(sourceUrl);
+    const r = key && id ? await keyedGet(`${OPENAQ_API}/v3/locations/${id}`, { 'X-API-Key': key }) : null;
+    return r?.ok ? openaqCoords(r.json) : null;
+  } catch {
+    return null;
+  }
+}
+
+// GET ไปยัง WAQI/OpenAQ (ห้ามตามการเปลี่ยนเส้นทาง: ไม่ให้ key/token ตามไปยังโฮสต์อื่น) คืนสถานะ + JSON (ไม่ใช่ JSON = json เป็น null)
+async function keyedGet(url: string, headers?: Record<string, string>, ms = 8000): Promise<{ ok: boolean; status: number; json: unknown } | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store', redirect: 'error', headers: { Accept: 'application/json', ...headers } });
+    const text = await res.text();
+    if (text.length > 2_000_000) return null;
+    let json: unknown = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* ไม่ใช่ JSON */
+    }
+    return { ok: res.ok, status: res.status, json };
   } catch {
     return null;
   } finally {
@@ -309,32 +347,44 @@ export async function setDefaultStation(_prev: ActionState, fd: FormData): Promi
   });
 }
 
-// ทดสอบสถานี IQAir ด้วย key ที่ตั้งไว้ (ไม่ส่ง key กลับไปให้เบราว์เซอร์)
-async function testIqAir(u: URL, signal: AbortSignal): Promise<ActionState> {
-  if (iqairUrlHasKey(u.toString())) return { ok: false, errors: ['URL ของ IQAir ห้ามมี key ติดมา'] };
-  const key = await iqairKeys.get();
-  if (!key) return { ok: false, errors: ['ยังไม่ได้ตั้ง API key ของ IQAir (ปุ่ม "API key IQAir" หน้ารายการสถานี)'] };
-  const res = await fetch(withKey(u.toString(), key), { signal, cache: 'no-store', redirect: 'error' });
-  const text = await res.text();
-  if (text.length > 2_000_000) return { ok: false, errors: ['ข้อมูลใหญ่ผิดปกติ'] };
-  let json: unknown = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    /* ไม่ใช่ JSON: ตอบด้านล่าง */
-  }
-  const fail = iqairErrorText(json);
-  if (fail) return { ok: false, errors: [fail] };
-  if (!res.ok) return { ok: false, errors: ['IQAir ตอบ HTTP ' + res.status] };
-  const p = adaptIqAir(json);
-  if (!p) return { ok: false, errors: ['รูปแบบข้อมูลของ IQAir ไม่ตรงที่คาดไว้'] };
-  const d = p.data;
-  if (d.pm25 === '-') {
-    return { ok: false, errors: ['IQAir ไม่ส่งค่า PM2.5 มาให้ และประมาณจาก AQI ไม่ได้ (มลพิษหลักของเมืองนี้ตอนนี้ไม่ใช่ PM2.5 หรือค่า AQI สองมาตรฐานไม่สอดคล้องกัน) จึงไม่มี AQI ตามเกณฑ์ไทยให้แสดง ลองใหม่อีกครั้งภายหลังหรือใช้แผนที่ส่งค่า PM2.5'] };
-  }
+const NO_KEY = (p: KeyProvider) => ({ ok: false, errors: ['ยังไม่ได้ตั้ง ' + KEY_PROVIDERS[p].what + ' ของ ' + KEY_PROVIDERS[p].label + ' (ปุ่ม "' + KEY_PROVIDERS[p].label + ' key" หน้ารายการสถานี)'] }) as ActionState;
+
+function okMessage(d: Record<string, unknown>, note = ''): ActionState {
   const temp = d.temp !== '-' ? ', อุณหภูมิ ' + d.temp : '';
-  const est = d.pm25Estimated === true ? ' (ประมาณจาก AQI ของ IQAir เพราะแผนนี้ไม่ส่งค่า PM2.5 จริง)' : '';
-  return { ok: true, message: 'ใช้ได้: AQI ' + d.aqi + ', PM2.5 ' + d.pm25 + est + temp + ', เวลา ' + d.timestamp };
+  return { ok: true, message: 'ใช้ได้: AQI ' + d.aqi + ', PM2.5 ' + d.pm25 + note + temp + ', เวลา ' + d.timestamp };
+}
+
+// ทดสอบสถานี WAQI ด้วย token ที่ตั้งไว้ (ไม่ส่ง token กลับไปให้เบราว์เซอร์)
+async function testWaqi(u: URL): Promise<ActionState> {
+  if (sourceUrlHasSecret(u.toString())) return { ok: false, errors: ['URL ของ WAQI ห้ามมี token ติดมา'] };
+  const token = await sourceKeys.waqi.get();
+  if (!token) return NO_KEY('waqi');
+  const r = await keyedGet(withToken(u.toString(), token));
+  if (!r) return { ok: false, errors: ['ต้นทางไม่ตอบหรือตอบผิดปกติ'] };
+  const fail = waqiErrorText(r.json);
+  if (fail) return { ok: false, errors: [fail] };
+  if (!r.ok) return { ok: false, errors: ['WAQI ตอบ HTTP ' + r.status] };
+  const p = adaptWaqi(r.json);
+  if (!p) return { ok: false, errors: ['สถานีนี้ไม่มีค่า PM2.5 ที่ใช้ได้ หรือข้อมูลเก่ากว่า 6 ชั่วโมง (สถานีหยุดส่งข้อมูล) ลองสถานีอื่น'] };
+  return okMessage(p.data, ' (ประมาณจากค่า AQI ที่ WAQI ส่งมา)');
+}
+
+// ทดสอบสถานี OpenAQ ด้วย key ที่ตั้งไว้
+async function testOpenAq(u: URL): Promise<ActionState> {
+  if (sourceUrlHasSecret(u.toString())) return { ok: false, errors: ['URL ของ OpenAQ ห้ามมี key ติดมา'] };
+  const key = await sourceKeys.openaq.get();
+  if (!key) return NO_KEY('openaq');
+  const id = openaqLocationId(u.toString());
+  if (!id) return { ok: false, errors: ['URL ของ OpenAQ ต้องเป็นแบบ https://api.openaq.org/v3/locations/<รหัสสถานี>/latest'] };
+  const h = { 'X-API-Key': key };
+  const [latest, loc] = await Promise.all([keyedGet(`${OPENAQ_API}/v3/locations/${id}/latest?limit=100`, h), keyedGet(`${OPENAQ_API}/v3/locations/${id}`, h)]);
+  if (!latest || !loc) return { ok: false, errors: ['ต้นทางไม่ตอบหรือตอบผิดปกติ'] };
+  const fail = openaqErrorText(latest.status) ?? openaqErrorText(loc.status);
+  if (fail) return { ok: false, errors: [fail] };
+  const sensors = parseSensors(loc.json);
+  const p = sensors ? adaptOpenAq(latest.json, sensors) : null;
+  if (!p) return { ok: false, errors: ['สถานีนี้ไม่มีค่า PM2.5 (หน่วย µg/m³) ที่ใช้ได้ หรือข้อมูลเก่ากว่า 6 ชั่วโมง ลองสถานีอื่น'] };
+  return okMessage(p.data);
 }
 
 /** ดึงข้อมูลจาก URL ที่กรอกจริง ๆ แล้วตรวจว่ารูปแบบเหมือน API ของ CMU (ไม่บันทึกอะไร) */
@@ -352,7 +402,8 @@ export async function testStationUrl(_prev: ActionState, fd: FormData): Promise<
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    if (isIqAir(u.toString())) return await testIqAir(u, ctrl.signal);
+    if (isWaqi(u.toString())) return await testWaqi(u);
+    if (isOpenAq(u.toString())) return await testOpenAq(u);
     // air4thai: ใช้ตัวดึง/ตัวแปลงเดียวกับที่หน้าเว็บใช้จริง (ไม่งั้นทดสอบผ่านแต่หน้าเว็บดึงไม่ได้ หรือกลับกัน)
     const air4thai = isAir4Thai(u.toString());
     const res = air4thai
@@ -384,27 +435,72 @@ export async function testStationUrl(_prev: ActionState, fd: FormData): Promise<
   }
 }
 
-// ---------- API key ของ IQAir ----------
+// ---------- API key / token ของแหล่งข้อมูล (WAQI, OpenAQ) ----------
 
-/** บันทึก API key ของ IQAir (เก็บในฐานข้อมูล ไม่ส่งกลับไปแสดงเต็ม) */
-export async function saveIqAirKey(_prev: ActionState, fd: FormData): Promise<ActionState> {
+function providerOf(fd: FormData): KeyProvider | null {
+  const p = field(fd, 'provider');
+  return isKeyProvider(p) ? p : null;
+}
+
+/** บันทึก key/token ของแหล่งข้อมูล (เก็บในฐานข้อมูล ไม่ส่งกลับไปแสดงเต็ม) */
+export async function saveSourceKey(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const provider = providerOf(fd);
+  if (!provider) return { ok: false, errors: ['ไม่รู้จักแหล่งข้อมูลนี้'] };
   const key = field(fd, 'apiKey').trim();
-  if (!validIqAirKey(key)) return { ok: false, errors: ['API key ไม่ถูกต้อง (ใช้ตัวอักษร ตัวเลข - _ ยาว 8–80 ตัว ไม่มีช่องว่าง)'] };
+  const what = KEY_PROVIDERS[provider].what;
+  if (!validKey(key)) return { ok: false, errors: [what + ' ไม่ถูกต้อง (ใช้ตัวอักษร ตัวเลข - _ ยาว 8–128 ตัว ไม่มีช่องว่าง)'] };
   return withRepo(async () => {
-    await iqairKeys.set(key);
+    await sourceKeys[provider].set(key);
     resetAirServices();
-    await audit('set-iqair-key');
-    return { ok: true, message: 'บันทึก API key แล้ว' };
+    await audit('set-' + provider + '-key');
+    return { ok: true, message: 'บันทึก ' + what + ' แล้ว' };
   });
 }
 
-export async function clearIqAirKey(): Promise<ActionState> {
+export async function clearSourceKey(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const provider = providerOf(fd);
+  if (!provider) return { ok: false, errors: ['ไม่รู้จักแหล่งข้อมูลนี้'] };
   return withRepo(async () => {
-    await iqairKeys.clear();
+    await sourceKeys[provider].clear();
     resetAirServices();
-    await audit('clear-iqair-key');
-    return { ok: true, message: 'ลบ API key แล้ว (ถ้าตั้ง IQAIR_API_KEY ใน environment ไว้ ระบบจะใช้ค่านั้นแทน)' };
+    await audit('clear-' + provider + '-key');
+    return { ok: true, message: 'ลบ ' + KEY_PROVIDERS[provider].what + ' แล้ว (ถ้าตั้ง ' + KEY_PROVIDERS[provider].env + ' ใน environment ไว้ ระบบจะใช้ค่านั้นแทน)' };
   });
+}
+
+export type SearchResult = { ok: boolean; items: FoundStation[]; error?: string };
+
+/** ค้นสถานีให้เลือกในฟอร์ม: WAQI ค้นด้วยคำ (ชื่อเมือง/สถานี) / OpenAQ ค้นรอบพิกัด (รัศมีสูงสุด 25 กม.) ใช้ key ที่ตั้งไว้ */
+export async function searchStations(kind: string, q: string, lat?: string, lng?: string): Promise<SearchResult> {
+  await requireAdmin();
+  if (kind === 'waqi') {
+    const keyword = q.trim().slice(0, 60);
+    if (keyword.length < 2) return { ok: false, items: [], error: 'พิมพ์ชื่อเมืองหรือสถานีอย่างน้อย 2 ตัวอักษร' };
+    const token = await sourceKeys.waqi.get();
+    if (!token) return { ok: false, items: [], error: NO_KEY('waqi').errors![0] };
+    const r = await keyedGet(withToken('https://api.waqi.info/search/?keyword=' + encodeURIComponent(keyword), token));
+    if (!r) return { ok: false, items: [], error: 'ต้นทางไม่ตอบ ลองใหม่อีกครั้ง' };
+    const fail = waqiErrorText(r.json);
+    const items = parseWaqiSearch(r.json);
+    if (fail || !items) return { ok: false, items: [], error: fail ?? 'รูปแบบผลค้นหาของ WAQI ไม่ตรงที่คาดไว้' };
+    return { ok: true, items: items.slice(0, 40) };
+  }
+  if (kind === 'openaq') {
+    const la = Number(lat);
+    const ln = Number(lng);
+    if (!lat?.trim() || !lng?.trim() || !Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) {
+      return { ok: false, items: [], error: 'กรอกละติจูดและลองจิจูดของจุดที่จะค้นหาก่อน (ช่องล่างของฟอร์ม) ระบบค้นสถานีในรัศมี 25 กม.' };
+    }
+    const key = await sourceKeys.openaq.get();
+    if (!key) return { ok: false, items: [], error: NO_KEY('openaq').errors![0] };
+    const r = await keyedGet(openaqSearchUrl(la, ln), { 'X-API-Key': key });
+    if (!r) return { ok: false, items: [], error: 'ต้นทางไม่ตอบ ลองใหม่อีกครั้ง' };
+    const fail = openaqErrorText(r.status);
+    const items = fail ? null : parseOpenAqSearch(r.json, { lat: la, lng: ln });
+    if (fail || !items) return { ok: false, items: [], error: fail ?? 'รูปแบบผลค้นหาของ OpenAQ ไม่ตรงที่คาดไว้' };
+    return { ok: true, items: items.slice(0, 40) };
+  }
+  return { ok: false, items: [], error: 'ไม่รู้จักแหล่งข้อมูลนี้' };
 }
 
 // ---------- ผู้ใช้ ----------

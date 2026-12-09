@@ -622,9 +622,11 @@ p.form-errors { list-style: none; }
 .source-txt b { font-weight: 600; }
 .source-card.source-cmu { --src: #7c3aed; }
 .source-card.source-air4thai { --src: #0e7490; }
-.source-card.source-iqair { --src: #0b6fc2; }
+.source-card.source-waqi { --src: #d97706; }
+.source-card.source-openaq { --src: #188cff; }
 .badge .badge-ico { display: inline-flex; vertical-align: -0.2em; margin-right: 0.3rem; }
-.badge-src-iqair { background: #dbeafe; color: #1e40af; }
+.badge-src-waqi { background: #fef3c7; color: #92400e; }
+.badge-src-openaq { background: #dbeafe; color: #1e40af; }
 
 .btn.btn-attn { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
 .page-head .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -642,7 +644,7 @@ p.form-errors { list-style: none; }
 .station-form .grid2 input:not([type='checkbox']), .station-form .grid3 input, .station-form .grid4 input:not([type='checkbox']) { width: 100%; box-sizing: border-box; }
 .station-form .grid4 .switch { padding-bottom: 0.6rem; }
 @media (min-width: 721px) {
-  .source-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .source-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .source-card { flex-direction: column; align-items: stretch; text-align: center; height: 100%; gap: 0.5rem; padding: 0.8rem 0.9rem; }
   .source-ico { width: 100%; height: 3rem; padding: 0; }
   .source-txt { text-align: center; }
@@ -651,3 +653,14 @@ p.form-errors { list-style: none; }
   .station-form .grid2, .station-form .grid3 { grid-template-columns: minmax(0, 1fr); }
   .station-form .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ค้นหาสถานี WAQI / OpenAQ ในฟอร์มสถานี */
+.finder { display: grid; gap: 0.6rem; }
+.finder-bar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.finder-bar input[type='search'] { flex: 1 1 14rem; min-width: 0; font: inherit; padding: 0.55rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+.finder-bar .btn { flex: none; white-space: nowrap; }
+.finder-note { flex: 1 1 14rem; color: #475569; font-size: 0.9rem; }
+.finder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; max-height: 14rem; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.35rem; }
+.finder-item { display: grid; gap: 0.1rem; width: 100%; text-align: left; font: inherit; padding: 0.45rem 0.65rem; border: 0; border-radius: 10px; background: #f8fafc; cursor: pointer; color: inherit; }
+.finder-item:hover, .finder-item:focus-visible { background: #e0f2fe; outline: none; }
+.finder-item small { color: #64748b; }

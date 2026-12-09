@@ -25,8 +25,9 @@ services:
       CMU_OAUTH_REDIRECT_URI: ${CMU_OAUTH_REDIRECT_URI:-}
       CMU_OAUTH_ISSUER: ${CMU_OAUTH_ISSUER:-}
       CMU_ALLOWED_DOMAIN: ${CMU_ALLOWED_DOMAIN:-}
-      # API key ของ IQAir (AirVisual) สำหรับสถานีที่เลือกแหล่งข้อมูล IQAir ไม่ตั้ง = ใช้แหล่ง IQAir ไม่ได้
-      IQAIR_API_KEY: ${IQAIR_API_KEY:-}
+      # token ของ WAQI / API key ของ OpenAQ สำหรับสถานีที่เลือกแหล่งข้อมูลนั้น ไม่ตั้ง = ตั้งในหลังบ้านแทน (ปุ่ม WAQI key / OpenAQ key หน้ารายการสถานี)
+      WAQI_API_TOKEN: ${WAQI_API_TOKEN:-}
+      OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
       # ให้ Node เก็บ memory เองก่อนจะชนเพดาน RAM ของ container (ไม่ให้ถูก OOM-kill)
       NODE_OPTIONS: --max-old-space-size=96
 

@@ -20,6 +20,7 @@ export interface ConfigRepo {
   updateStation(id: number, input: StationInput): Promise<void>;
   setStationAdvice(id: number, advice: Advice[] | null): Promise<void>;
   setDefaultStation(id: number): Promise<void>;
+  deleteStation(id: number): Promise<void>;
 }
 
 const TTL_MS = 60 * 1000;
