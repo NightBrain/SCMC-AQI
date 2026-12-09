@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
-import { createStation, deleteStation, setDefaultStation } from '@/app/admin/actions';
+import { useEffect, useState, useTransition } from 'react';
+import { createStation, deleteStation, setDefaultStation, setStationEnabled } from '@/app/admin/actions';
 import type { Station } from '@/lib/config/types';
 import { sourceInfo } from '@/lib/station-source';
 import SourceKey from './SourceKey';
 import SourceIcon from './SourceIcon';
 import ActionForm from './ActionForm';
+import { confirmAction } from './alerts';
 import Modal from './Modal';
 import StationForm from './StationForm';
 import { EmptyRow, Pagination, TableToolbar, useTable, type FilterDef } from './table';
@@ -42,6 +43,37 @@ const FILTERS: FilterDef<Station>[] = [
 ];
 
 // ตารางสถานี: ค้นหา (ชื่อ / slug / URL ข้อมูล) กรองสถานะ แบ่งหน้า และปุ่มเพิ่มสถานีเปิด popup
+// สวิตช์เปิด/ปิดสถานีในแถว: ปิดต้องยืนยัน, ล้มเหลวคืนค่าเดิมพร้อมข้อความ, สถานีหลักปิดไม่ได้
+function StationSwitch({ id, name, enabled, isDefault }: { id: number; name: string; enabled: boolean; isDefault: boolean }) {
+  const [on, setOn] = useState(enabled);
+  const [msg, setMsg] = useState('');
+  const [pending, start] = useTransition();
+  useEffect(() => setOn(enabled), [enabled]);
+  const change = async (next: boolean) => {
+    if (!next && !(await confirmAction({ title: 'ปิดสถานี "' + name + '"? หน้าเว็บของสถานีนี้จะใช้ไม่ได้และไม่อยู่ในรายการเลือกกับแผนที่ (เปิดกลับได้ภายหลัง)', confirmText: 'ปิดสถานี', danger: true }))) return;
+    setMsg('');
+    setOn(next);
+    const fd = new FormData();
+    fd.set('id', String(id));
+    fd.set('enabled', String(next));
+    start(async () => {
+      const r = await setStationEnabled({}, fd);
+      if (!r.ok) {
+        setOn(!next);
+        setMsg((r.errors && r.errors[0]) || 'บันทึกไม่สำเร็จ');
+      }
+    });
+  };
+  return (
+    <>
+      <label className="switch" title={isDefault ? 'สถานีหลักปิดไม่ได้ ตั้งสถานีอื่นเป็นสถานีหลักก่อน' : on ? 'ปิดสถานีนี้' : 'เปิดสถานีนี้'}>
+        <input type="checkbox" role="switch" checked={on} disabled={pending || (isDefault && on)} aria-label={'เปิด/ปิดสถานี ' + name} onChange={(e) => void change(e.target.checked)} />
+      </label>
+      {msg ? <small className="field-error" role="alert">{msg}</small> : null}
+    </>
+  );
+}
+
 export default function StationsTable({ stations, keys }: { stations: Station[]; keys: { waqi: string | null; openaq: string | null } }) {
   const [adding, setAdding] = useState(false);
   const t = useTable(stations, { text: (s) => s.name + ' ' + s.slug + ' ' + s.sourceUrl, filters: FILTERS });
@@ -101,6 +133,7 @@ export default function StationsTable({ stations, keys }: { stations: Station[];
                     </td>
                     <td>
                       {s.isDefault ? <span className="badge badge-main">สถานีหลัก</span> : null}
+                      {s.id ? <StationSwitch id={s.id} name={s.name} enabled={s.enabled} isDefault={s.isDefault} /> : null}
                       <span className={'badge ' + (s.enabled ? 'badge-on' : 'badge-off')}>{s.enabled ? 'เปิด' : 'ปิด'}</span>
                       {s.advice ? <span className="badge">คำแนะนำเฉพาะ</span> : null}
                     </td>

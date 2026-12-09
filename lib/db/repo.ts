@@ -365,6 +365,16 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
       });
     },
 
+    async setStationEnabled(id: number, enabled: boolean) {
+      await migrate();
+      await tx(async (c) => {
+        const r = await c.query<{ is_default: boolean }>('SELECT is_default FROM stations WHERE id = $1 FOR UPDATE', [id]);
+        if (!r.rowCount) throw new RepoError('ไม่พบสถานีนี้');
+        if (r.rows[0].is_default && !enabled) throw new RepoError('ปิดสถานีหลักไม่ได้ ให้ตั้งสถานีอื่นเป็นสถานีหลักก่อน');
+        await c.query('UPDATE stations SET enabled = $2, updated_at = now() WHERE id = $1', [id, enabled]);
+      });
+    },
+
     async setDefaultStation(id: number) {
       await migrate();
       await tx(async (c) => {

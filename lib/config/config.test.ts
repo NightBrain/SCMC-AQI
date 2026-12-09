@@ -30,6 +30,7 @@ function memoryRepo(init: { levels?: unknown; advice?: unknown; health?: unknown
     async createStation() { return 2; },
     async updateStation() {},
     async setStationAdvice() {},
+    async setStationEnabled() {},
     async setDefaultStation() {},
     async deleteStation() {},
   };

@@ -19,6 +19,7 @@ export interface ConfigRepo {
   createStation(input: StationInput): Promise<number>;
   updateStation(id: number, input: StationInput): Promise<void>;
   setStationAdvice(id: number, advice: Advice[] | null): Promise<void>;
+  setStationEnabled(id: number, enabled: boolean): Promise<void>;
   setDefaultStation(id: number): Promise<void>;
   deleteStation(id: number): Promise<void>;
 }

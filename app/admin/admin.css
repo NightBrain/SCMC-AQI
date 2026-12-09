@@ -81,6 +81,8 @@ body.admin {
 
 .switch { flex-direction: row !important; align-items: center; gap: 0.5rem !important; font-weight: 500; cursor: pointer; }
 .switch { user-select: none; }
+.table .switch { display: inline-flex; vertical-align: middle; margin-right: 0.5rem; }
+.field-error { display: block; color: #b91c1c; margin-top: 0.25rem; }
 .switch input[role="switch"] {
     appearance: none;
     -webkit-appearance: none;

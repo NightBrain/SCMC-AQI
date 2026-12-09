@@ -338,6 +338,19 @@ export async function updateStation(_prev: ActionState, fd: FormData): Promise<A
   });
 }
 
+/** สวิตช์เปิด/ปิดสถานีในตาราง (ปิด = หน้า /s/<slug> ของสถานีนั้นใช้ไม่ได้ และไม่อยู่ในรายการเลือก/แผนที่) สถานีหลักปิดไม่ได้ */
+export async function setStationEnabled(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const id = Number(field(fd, 'id'));
+  const v = field(fd, 'enabled');
+  if (!Number.isInteger(id) || id < 1 || (v !== 'true' && v !== 'false')) return { ok: false, errors: ['ข้อมูลไม่ถูกต้อง'] };
+  const enabled = v === 'true';
+  return withRepo(async (repo) => {
+    await repo.setStationEnabled(id, enabled);
+    await audit('set-station-enabled', 'id=' + id + ' enabled=' + enabled);
+    return { ok: true, message: enabled ? 'เปิดสถานีแล้ว' : 'ปิดสถานีแล้ว' };
+  });
+}
+
 export async function setDefaultStation(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const id = Number(field(fd, 'id'));
   if (!Number.isInteger(id) || id < 1) return { ok: false, errors: ['ไม่พบสถานีนี้'] };
