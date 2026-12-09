@@ -108,17 +108,6 @@ function getAqiIcon(color: string, type: string, ink?: string): string {
   );
 }
 
-// timestamp จาก API รูปแบบ "dd/mm/yyyy HH:MM:SS" (เวลาไทย) -> "อัปเดตล่าสุด dd/mm/yyyy HH:MM น."
-function showUpdateTime(ts: string) {
-  var m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/.exec(ts || '');
-  if (!m) {
-    // ข้อมูลรายวัน (ไม่มีเวลา): แสดงเป็นวันที่
-    if (/^\d\d\/\d\d\/\d{4}$/.test(ts || '')) $('current-time').innerText = 'อัปเดตล่าสุด ' + ts;
-    return;
-  }
-  $('current-time').innerText = 'อัปเดตล่าสุด ' + m[1] + '/' + m[2] + '/' + m[3] + ' ' + m[4] + ' น.';
-}
-
 function readCache(): Cached | null {
   try {
     var c = JSON.parse(localStorage.getItem(cacheKey()) as string);
@@ -189,7 +178,6 @@ function updateAqiMarker(aqi: number) {
 function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   if (isNaN(aqi)) return;
   lastAqi = aqi;
-  showUpdateTime(ts);
   var level = LEVELS[getAqiLevelIndex(aqi, LEVELS)];
   var color = level.color;
   var text = level.text;
@@ -202,14 +190,14 @@ function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   var tempVal = $('temp-value');
   var statusTxt = $('status-text-large');
   var pmVal = $('pm25-value');
-  var noteTxt = $('aqi-note');
 
   aqiVal.innerText = String(aqi);
   // สีอ่อน (เหลือง/ฟ้า) ใช้สีเข้มของระดับนั้นเพื่อให้อ่านบนพื้นขาวได้
   aqiVal.style.color = level.ink;
   pmVal.innerText = pmText(pm);
   pmVal.style.color = level.ink;
-  noteTxt.innerText = avgNoteFor(ts, pm && pm.pm25AvgAt, !!pm && pm.avgNone === true);
+  // บรรทัดท้ายหน้า: ชื่อสถานี | คำอธิบายค่า (เฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 / ค่าปัจจุบัน) แทนเวลาอัปเดตเดิม
+  $('current-time').innerText = avgNoteFor(ts, pm && pm.pm25AvgAt, !!pm && pm.avgNone === true);
   tempVal.innerText = isNaN(temp) ? '--°C' : temp.toFixed(1) + '°C';
   var tempColor = getTempColor(temp);
   tempVal.style.color = tempColor;
