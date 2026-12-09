@@ -699,15 +699,15 @@ a.cal-cell.is-selected {
   bottom: 3.4rem;
   width: min(40%, 22.5rem);
   overflow: auto;
-  padding: 0.9rem 0.9rem 0.8rem;
+  padding: 1.3rem 1.3rem 1.2rem;
   border-radius: 1.2rem;
   background: rgba(255, 255, 255, 0.97);
   box-shadow: 0 0.6rem 1.8rem -0.5rem rgba(15, 23, 42, 0.35);
 }
 .map-panel-x {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 0.8rem;
+  right: 0.8rem;
   width: 2.1rem;
   height: 2.1rem;
   border: 0;
@@ -730,7 +730,7 @@ a.cal-cell.is-selected {
   color: var(--lv);
 }
 .map-panel-name {
-  margin: 0.2rem 2.4rem 0.5rem 0;
+  margin: 0.3rem 2.4rem 0.9rem 0;
   font-size: 1rem;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -738,8 +738,8 @@ a.cal-cell.is-selected {
 .map-hero {
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem 0.4rem;
+  gap: 0.6rem;
+  padding: 1.2rem 0.8rem;
   border-radius: 1rem;
   background: #fff;
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
@@ -782,7 +782,7 @@ a.cal-cell.is-selected {
   font-size: 0.95rem;
 }
 .map-avg-note {
-  margin: 0.55rem 0;
+  margin: 0.9rem 0;
   text-align: center;
   font-size: 0.75rem;
   color: var(--text-3);
@@ -801,7 +801,7 @@ a.cal-cell.is-selected {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.7rem 1rem;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
 .map-advice li:first-child {
@@ -831,7 +831,7 @@ a.cal-cell.is-selected {
   display: flex;
   gap: 1rem;
   justify-content: center;
-  margin-top: 0.7rem;
+  margin-top: 1.1rem;
 }
 .map-panel-links a {
   font-weight: 600;
