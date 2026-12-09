@@ -1,8 +1,9 @@
 import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
 import { avgAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
 import { todayThai } from './history/calendar';
-import { adaptOpenAq, OPENAQ_API, parseSensors, type SensorMap } from './openaq';
+import { adaptOpenAq, OPENAQ_API, parseLocationInfo, parseSensors, type SensorMap } from './openaq';
 import type { KeyProvider } from './source-keys';
+import type { SourceDetail } from './source-util';
 import { isOpenAq, isWaqi, openaqLocationId } from './station-source';
 import { adaptWaqi, withToken } from './waqi';
 
@@ -11,6 +12,10 @@ export type AirData = {
   temp: number | string;
   timestamp: string;
   history?: unknown[];
+  /** true = ต้นทางส่งมาแค่ค่าล่าสุดจุดเดียว ไม่มีค่าเฉลี่ย 24 ชม. (หน้าเว็บเขียนว่า "ค่าปัจจุบัน" แทน) */
+  avgNone?: boolean;
+  /** ต้นทางจริงของข้อมูล (WAQI/OpenAQ): ชื่อสถานี หน่วยงานเจ้าของ ลิงก์ ใช้แสดงที่มาข้อมูล */
+  source?: SourceDetail;
   [k: string]: unknown;
 };
 
@@ -100,7 +105,7 @@ export function createAirService(opts: AirServiceOptions = {}) {
   }
 
   // OpenAQ: ค่าล่าสุดไม่บอกชนิดมลพิษ ต้องเทียบกับรายการเซ็นเซอร์ของสถานี (เก็บไว้ 24 ชม. เรียกใหม่เมื่อเจอเซ็นเซอร์ที่ไม่รู้จัก)
-  let sensors: { at: number; map: SensorMap } | null = null;
+  let sensors: { at: number; map: SensorMap; info: SourceDetail } | null = null;
   async function fetchOpenAq(): Promise<AirPayload | null> {
     const key = await opts.apiKey?.('openaq');
     const id = openaqLocationId(url);
@@ -113,9 +118,9 @@ export function createAirService(opts: AirServiceOptions = {}) {
       const loc = await fetchJson(`${OPENAQ_API}/v3/locations/${id}`, headers);
       const map = loc === null ? null : parseSensors(loc);
       if (!map) return null;
-      sensors = { at: now(), map };
+      sensors = { at: now(), map, info: parseLocationInfo(loc, id) };
     }
-    return adaptOpenAq(latest, sensors.map, now());
+    return adaptOpenAq(latest, sensors.map, now(), sensors.info);
   }
 
   async function fetchUpstream(): Promise<AirPayload | null> {

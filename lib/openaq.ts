@@ -2,7 +2,7 @@
 // ใช้เฉพาะค่าที่มีหน่วยตรงกับที่หน้าเว็บใช้ (PM2.5/PM10 เป็น µg/m³, อุณหภูมิ °C, ความชื้น %) ค่าอื่น = '-' (ไม่เดาหน่วย) AQI คำนวณใหม่จาก PM2.5 ตามเกณฑ์กรมควบคุมมลพิษ
 import type { AirData, AirPayload } from './air-server';
 import { aqiFromPm25 } from './history/daily';
-import { coords, distanceKm, MAX_AGE_MS, obj, thaiStamp, type FoundStation } from './source-util';
+import { cleanText, coords, distanceKm, MAX_AGE_MS, obj, thaiStamp, type FoundStation, type SourceDetail } from './source-util';
 
 /** เซ็นเซอร์ของสถานี: id -> ชื่อพารามิเตอร์ (pm25, pm10, temperature, relativehumidity ...) และหน่วย */
 export type SensorMap = Map<number, { param: string; units: string }>;
@@ -24,6 +24,15 @@ export function parseSensors(locJson: unknown): SensorMap | null {
   return m;
 }
 
+/** ชื่อสถานี + หน่วยงานผู้ให้ข้อมูล + ลิงก์หน้าสถานีบน OpenAQ จากผล /v3/locations/<id> */
+export function parseLocationInfo(locJson: unknown, id: string): SourceDetail {
+  const r = obj(locJson).results;
+  const loc = Array.isArray(r) ? obj(r[0]) : {};
+  const owner = cleanText(obj(loc.owner).name);
+  const provider = cleanText(obj(loc.provider).name);
+  return { station: cleanText(loc.name), org: provider ?? owner, href: /^[0-9]{1,9}$/.test(id) ? `https://explore.openaq.org/locations/${id}` : undefined };
+}
+
 const UG_M3 = /^(µ|μ|u)g\s*\/\s*m(3|³)$/i;
 
 /** พิกัดของสถานีจากผล /v3/locations/<id> */
@@ -34,7 +43,7 @@ export function openaqCoords(locJson: unknown): { lat: number; lng: number } | n
 }
 
 /** ผลของ /latest + รายการเซ็นเซอร์ -> รูปแบบ CMU (null = ไม่มี PM2.5 ที่หน่วยถูกต้อง หรือค่าเก่าเกิน 6 ชม.) */
-export function adaptOpenAq(latestJson: unknown, sensors: SensorMap, now: number = Date.now()): AirPayload | null {
+export function adaptOpenAq(latestJson: unknown, sensors: SensorMap, now: number = Date.now(), source?: SourceDetail): AirPayload | null {
   const results = obj(latestJson).results;
   if (!Array.isArray(results)) return null;
   const fresh = (r: Record<string, unknown>) => {
@@ -77,7 +86,7 @@ export function adaptOpenAq(latestJson: unknown, sensors: SensorMap, now: number
     wind_dir: '-',
     press: '-',
   };
-  const data: AirData = { ...row, history: [row] };
+  const data: AirData = { ...row, history: [row], avgNone: true, ...(source ? { source } : {}) };
   return { status: 'success', data };
 }
 

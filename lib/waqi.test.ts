@@ -35,7 +35,7 @@ describe('waqi', () => {
     expect(d.pm25).toBeCloseTo(Math.round((12.1 + (13 / 49) * 23.3) * 10) / 10, 5);
     expect(d.aqi).toBe(aqiFromPm25(d.pm25 as number));
     expect(d.aqi).not.toBe(64); // ไม่ใช่ AQI สหรัฐฯ ของ WAQI
-    expect(d).toMatchObject({ temp: 28, hum: 55, press: 1008, wind_speed: 1.5, wind_dir: '-', o3: '-', co: '-', pm25Estimated: true });
+    expect(d).toMatchObject({ temp: 28, hum: 55, press: 1008, wind_speed: 1.5, wind_dir: '-', o3: '-', co: '-', pm25Estimated: true, avgNone: true });
     expect((d.history ?? []).length).toBe(1);
   });
 
@@ -46,6 +46,17 @@ describe('waqi', () => {
     expect(adaptWaqi(feed(), T + 5 * 3600_000)).not.toBeNull();
     expect(adaptWaqi(feed(), T - 2 * 3600_000)).toBeNull();
     expect(adaptWaqi(null, T)).toBeNull();
+  });
+
+  test('source detail: station, originating agency (not WAQI) and a safe link', () => {
+    const f = feed();
+    (f.data as Record<string, unknown>).city = { geo: [18.8, 98.95], name: '  ประตูหน้า มช.  ', url: 'https://aqicn.org/station/@99496' };
+    (f.data as Record<string, unknown>).attributions = [{ url: 'https://waqi.info/', name: 'World Air Quality Index Project' }, { url: 'https://www.cmuccdc.org/', name: 'Chiang Mai Univ CCDC' }];
+    expect(adaptWaqi(f, T + 60_000)?.data.source).toEqual({ station: 'ประตูหน้า มช.', org: 'Chiang Mai Univ CCDC', href: 'https://aqicn.org/station/@99496' });
+    (f.data as Record<string, unknown>).city = { name: 'x', url: 'https://evil.example/station/1' };
+    expect(adaptWaqi(f, T + 60_000)?.data.source?.href).toBeUndefined();
+    (f.data as Record<string, unknown>).attributions = [{ url: 'https://waqi.info/', name: 'World Air Quality Index Project' }];
+    expect(adaptWaqi(f, T + 60_000)?.data.source?.org).toBeUndefined();
   });
 
   test('time comes from iso / s+tz, never from the local-as-UTC field v', () => {

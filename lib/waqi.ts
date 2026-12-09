@@ -3,7 +3,7 @@
 // ก๊าซ (O3, NO2, SO2, CO) WAQI ก็ส่งเป็น AQI ไม่ใช่หน่วยเดียวกับที่หน้าเว็บใช้ จึงไม่ใส่ ('-') และ AQI ที่แสดงคำนวณใหม่จาก PM2.5 ตามเกณฑ์กรมควบคุมมลพิษ
 import type { AirData, AirPayload } from './air-server';
 import { aqiFromPm25 } from './history/daily';
-import { coords, MAX_AGE_MS, num, obj, thaiStamp, type FoundStation } from './source-util';
+import { cleanText, coords, MAX_AGE_MS, num, obj, safeHref, thaiStamp, type FoundStation, type SourceDetail } from './source-util';
 
 /** ใส่ token ลงใน URL ของ WAQI (token อยู่ใน query ตามที่ API กำหนด ห้ามบันทึก/แสดง URL ที่ได้) */
 export function withToken(url: string, token: string): string {
@@ -71,7 +71,11 @@ export function adaptWaqi(json: unknown, now: number = Date.now()): AirPayload |
     wind_dir: '-',
     press: num(iaqi(d, 'p')),
   };
-  const data: AirData = { ...row, history: [row], pm25Estimated: true };
+  // หน่วยงานเจ้าของข้อมูลจริง = ผู้ให้ข้อมูลรายแรกที่ไม่ใช่ WAQI เอง (ต้องอ้างอิงตามเงื่อนไขของ WAQI)
+  const attrs = Array.isArray(d.attributions) ? (d.attributions as unknown[]).map(obj) : [];
+  const org = attrs.find((a) => !/waqi\.info|world air quality index/i.test(String(a.url ?? '') + ' ' + String(a.name ?? '')));
+  const source: SourceDetail = { station: cleanText(obj(d.city).name), org: cleanText(org?.name), href: safeHref(obj(d.city).url, ['aqicn.org', 'www.aqicn.org']) };
+  const data: AirData = { ...row, history: [row], pm25Estimated: true, avgNone: true, source };
   return { status: 'success', data };
 }
 

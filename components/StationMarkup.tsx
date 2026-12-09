@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation';
+import { getAirSnapshot } from '@/lib/air-service';
 import { sourceCredit } from '@/lib/air-sources';
 import { findStation, getSiteConfig } from '@/lib/config/store';
 import { renderStationMarkup } from '@/lib/station-page';
+import { isOpenAq, isWaqi } from '@/lib/station-source';
 
 // markup เป็น HTML ดิบ + script ES5 แยก (public/js/*.js) ที่ไม่ขึ้นกับ bundle ของ React/Next
 // เพื่อให้จอ signage และเบราว์เซอร์ในแอปรุ่นเก่ายังทำงานได้แม้ bundle ของ Next โหลด/รันไม่ได้
@@ -10,9 +12,11 @@ export default async function StationMarkup({ markup, slug }: { markup: string; 
   const cfg = await getSiteConfig();
   const station = findStation(cfg, slug);
   if (!station) notFound();
+  // ชื่อสถานี/หน่วยงานต้นทางจริงอยู่ในข้อมูลที่ดึงมา (รอไม่เกิน 1 วินาที ไม่ได้ = แสดงที่มาแบบทั่วไป)
+  const snap = isWaqi(station.sourceUrl) || isOpenAq(station.sourceUrl) ? await getAirSnapshot(station, 1000) : null;
   const html = renderStationMarkup(markup, { levels: cfg.levels, health: cfg.health, topics: cfg.topics, stationName: station.name,
     slug,
-    credit: sourceCredit(station.sourceUrl),
+    credit: sourceCredit(station.sourceUrl, snap?.source),
     // dropdown เลือกสถานี: ส่งเฉพาะสถานีที่เปิดอยู่ (หน้า signage ไม่ใช้ markup ส่วนนี้)
     stations: cfg.stations
       .filter((s) => s.enabled)

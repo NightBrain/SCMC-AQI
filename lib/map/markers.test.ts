@@ -89,5 +89,6 @@ describe('avgNoteFor', () => {
     expect(avgNoteFor('08/12/2026', undefined)).toBe('ค่าเฉลี่ยรายวัน (24 ชม.)');
     expect(avgNoteFor('08/12/2026 17:00:00', undefined)).toBe('ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา 17:00 น.');
     expect(avgNoteFor(undefined, undefined)).toBe('ค่าเฉลี่ยย้อนหลัง 24 ชม.');
+    expect(avgNoteFor('09/12/2026 10:00:00', undefined, true)).toBe('ค่าปัจจุบัน ณ เวลา 10:00 น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { aqiFromPm25 } from './history/daily';
-import { adaptOpenAq, openaqCoords, openaqErrorText, openaqSearchUrl, parseOpenAqSearch, parseSensors } from './openaq';
+import { adaptOpenAq, openaqCoords, parseLocationInfo, openaqErrorText, openaqSearchUrl, parseOpenAqSearch, parseSensors } from './openaq';
 
 const T = Date.parse('2026-12-09T03:00:00Z');
 const loc = {
@@ -35,6 +35,7 @@ describe('openaq', () => {
     expect(d).toMatchObject({ pm25: 20, pm10: 31.3, temp: 29.5, hum: 61, o3: '-', timestamp: '09/12/2026 10:00:00', wind_speed: '-' });
     expect(d.aqi).toBe(aqiFromPm25(20));
     expect(d.pm25Estimated).toBeUndefined();
+    expect(d.avgNone).toBe(true);
   });
 
   test('rejects: no PM2.5, wrong units, stale (>6 h), unknown sensors', () => {
@@ -45,6 +46,14 @@ describe('openaq', () => {
     expect(adaptOpenAq({ results: [rec(99, 20)] }, sensors, T)).toBeNull();
     expect(adaptOpenAq({}, sensors, T)).toBeNull();
     expect(adaptOpenAq({ results: [rec(1, -3)] }, sensors, T)).toBeNull();
+  });
+
+  test('location info feeds the source detail', () => {
+    const info = parseLocationInfo({ results: [{ name: 'Airotec CMRU', provider: { name: 'Airotec' }, owner: { name: 'Someone' } }] }, '2178');
+    expect(info).toEqual({ station: 'Airotec CMRU', org: 'Airotec', href: 'https://explore.openaq.org/locations/2178' });
+    expect(parseLocationInfo({}, '../x').href).toBeUndefined();
+    expect(adaptOpenAq({ results: [rec(1, 20)] }, sensors, T, info)?.data.source).toEqual(info);
+    expect(adaptOpenAq({ results: [rec(1, 20)] }, sensors, T)?.data.source).toBeUndefined();
   });
 
   test('ignores out-of-range humidity but keeps PM2.5', () => {

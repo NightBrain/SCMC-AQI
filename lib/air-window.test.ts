@@ -60,4 +60,9 @@ describe('withHeldAvg', () => {
     expect(out).toMatchObject({ pm25Avg24h: 20, aqi: 38, pm25AvgAt: '07:00', pm25: 17.3 });
     expect(data.aqi).toBe(47);
   });
+
+  test('a real held average clears the "no 24h average" flag', () => {
+    const out = withHeldAvg({ aqi: 10, pm25: 5, avgNone: true }, { day: '2026-12-08', avg: 20, n: 24 });
+    expect(out.avgNone).toBe(false);
+  });
 });

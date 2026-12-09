@@ -12,6 +12,8 @@ export type StationReading = {
   /** ค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชม. และเวลาที่นับถึง (HH:MM) ถ้าต้นทางบอก */
   pm25Avg24h?: unknown;
   pm25AvgAt?: unknown;
+  /** ต้นทางไม่มีค่าเฉลี่ย 24 ชม. (ส่งค่าล่าสุดจุดเดียว) */
+  avgNone?: unknown;
   stale: boolean;
 } | null;
 
@@ -72,7 +74,11 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
  * คำอธิบายค่าเฉลี่ย PM2.5 ใต้ตัวเลข ให้ตรงกับหน้ารายละเอียด: ค่าเฉลี่ย 24 ชม. เลื่อนไปทุกชั่วโมง นับถึงเวลาของข้อมูลล่าสุด
  * (air4thai รายชั่วโมงบอกเวลามาให้, CMU ใช้เวลาจาก timestamp) รายวันไม่มีเวลา
  */
-export function avgNoteFor(timestamp: unknown, avgAt: unknown): string {
+export function avgNoteFor(timestamp: unknown, avgAt: unknown, avgNone = false): string {
+  if (avgNone && typeof timestamp === 'string') {
+    const n = /^\d\d\/\d\d\/\d{4} (\d\d:\d\d)/.exec(timestamp);
+    return n ? 'ค่าปัจจุบัน ณ เวลา ' + n[1] + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)' : 'ค่าปัจจุบัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)';
+  }
   if (typeof avgAt === 'string' && /^\d\d:\d\d$/.test(avgAt)) return 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.';
   if (typeof timestamp === 'string') {
     if (/^\d\d\/\d\d\/\d{4}$/.test(timestamp)) return 'ค่าเฉลี่ยรายวัน (24 ชม.)';
@@ -104,7 +110,7 @@ export function buildMarkers(stations: Station[], readings: StationReading[], cf
         onColor: tier.onColor,
         text: tier.text,
         pm25Avg: num(r.pm25Avg24h) ?? num(r.pm25),
-        avgNote: avgNoteFor(r.timestamp, r.pm25AvgAt),
+        avgNote: avgNoteFor(r.timestamp, r.pm25AvgAt, r.avgNone === true),
         advice: topics.map((t, k) => ({ title: t.title, fa: 'fa-solid ' + (TOPIC_ICONS[t.icon] || TOPIC_ICONS.run).fa, text: tier.advice[k] || '' })),
       };
     }

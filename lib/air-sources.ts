@@ -5,6 +5,7 @@ import tls from 'node:tls';
 import type { AirData, AirPayload } from './air-server';
 import { LETSENCRYPT_ROOT_YR_PEM, LETSENCRYPT_YR1_PEM } from './certs/letsencrypt-yr';
 import { avgAtSeven, withHeldAvg } from './air-window';
+import type { SourceDetail } from './source-util';
 import { air4thaiStationId, isAir4Thai, isOpenAq, isWaqi } from './station-source';
 import { AIR4THAI_PARAMS, aqiFromPm25, rowsFromAir4ThaiHistory } from './history/daily';
 
@@ -174,9 +175,17 @@ export async function lookupAir4ThaiCoords(sourceUrl: string, timeoutMs = 8000):
 /** ที่มาของข้อมูลที่ต้องแสดงในหน้าสถานี (null = ไม่ต้องแสดง เช่น ข้อมูลของ CMU เอง) */
 export type SourceCredit = { text: string; href: string };
 
-export function sourceCredit(url: string): SourceCredit | null {
-  if (isWaqi(url)) return { text: 'ที่มาข้อมูล: World Air Quality Index Project (waqi.info) และหน่วยงานเจ้าของสถานี · WAQI ส่งค่าเป็น AQI ระบบจึงประมาณ PM2.5 จากค่านั้น', href: 'https://waqi.info' };
-  if (isOpenAq(url)) return { text: 'ที่มาข้อมูล: OpenAQ (openaq.org) และหน่วยงานเจ้าของสถานี', href: 'https://openaq.org' };
+export function sourceCredit(url: string, source?: SourceDetail): SourceCredit | null {
+  // ชื่อสถานี/หน่วยงานเจ้าของข้อมูลจริง (ถ้ารู้) เช่น: สถานี "ประตูหน้า มช." · Chiang Mai Univ CCDC ผ่าน WAQI
+  const station = source?.station ? 'สถานี "' + source.station + '" · ' : '';
+  const via = (name: string) => (source?.org ? source.org + ' ผ่าน ' + name : name);
+  if (isWaqi(url)) {
+    return {
+      text: 'ที่มาข้อมูล: ' + station + via('WAQI (waqi.info)') + ' · WAQI ส่งค่าเป็น AQI ระบบจึงประมาณ PM2.5 จากค่านั้น',
+      href: source?.href ?? 'https://waqi.info',
+    };
+  }
+  if (isOpenAq(url)) return { text: 'ที่มาข้อมูล: ' + station + via('OpenAQ (openaq.org)'), href: source?.href ?? 'https://openaq.org' };
   return isAir4Thai(url) ? { text: 'ที่มาข้อมูล: กรมควบคุมมลพิษ (air4thai.com)', href: 'https://air4thai.com' } : null;
 }
 

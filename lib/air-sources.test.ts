@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { createAirService, isValidPayload } from './air-server';
-import { adaptAir4Thai, adaptAir4ThaiHourly, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, lookupAir4ThaiCoords, normalizeUpstream, pickAir4ThaiCoords } from './air-sources';
+import { adaptAir4Thai, adaptAir4ThaiHourly, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, lookupAir4ThaiCoords, normalizeUpstream, pickAir4ThaiCoords, sourceCredit } from './air-sources';
 
 const URL_68T = 'https://air4thai.com/forweb/getStationData.php?stationID=68t';
 
@@ -195,5 +195,19 @@ describe('createAirService for air4thai', () => {
     const fetchFn = vi.fn(async (u: string) => (u.includes('getHistoryData') ? resp({ result: 'OK', stations: [{ data: [] }] }) : resp(sample)));
     const r = await createAirService({ url: URL_68T, fetchFn: fetchFn as unknown as typeof fetch }).get();
     expect(r!.payload.data.timestamp).toBe('08/12/2026');
+  });
+});
+
+describe('sourceCredit with upstream detail', () => {
+  test('WAQI: names the station and the originating agency, links to the station page', () => {
+    const c = sourceCredit('https://api.waqi.info/feed/@A532975/', { station: 'สนามกีฬากลาง', org: 'Chiang Mai Univ CCDC', href: 'https://aqicn.org/station/@A532975' });
+    expect(c?.text).toContain('สถานี "สนามกีฬากลาง"');
+    expect(c?.text).toContain('Chiang Mai Univ CCDC ผ่าน WAQI');
+    expect(c?.href).toBe('https://aqicn.org/station/@A532975');
+  });
+  test('without detail it falls back to the generic credit', () => {
+    expect(sourceCredit('https://api.waqi.info/feed/@A532975/')?.href).toBe('https://waqi.info');
+    expect(sourceCredit('https://api.openaq.org/v3/locations/1/latest')?.text).toContain('OpenAQ');
+    expect(sourceCredit('https://api.openaq.org/v3/locations/1/latest', { station: 'X', org: 'Y', href: 'https://explore.openaq.org/locations/1' })?.text).toContain('Y ผ่าน OpenAQ');
   });
 });

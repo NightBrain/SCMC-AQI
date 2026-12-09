@@ -100,8 +100,10 @@ export function startDashboard(): () => void {
 
       // Left Hero
       $('val-aqi').innerText = isNaN(aqi) ? "--" : String(aqi);
-      var pmAvg = Number(data.pm25Avg24h);
-      $('val-pm25avg').innerText = (data.pm25Avg24h === null || data.pm25Avg24h === undefined || data.pm25Avg24h === '' || isNaN(pmAvg)) ? '--' : pmAvg.toFixed(1);
+      // ต้นทางที่ไม่มีค่าเฉลี่ย 24 ชม. (avgNone) ใช้ PM2.5 ปัจจุบันแทน ซึ่งเป็นค่าที่ AQI คิดมาจาก
+      var avgSrc = data.avgNone === true && data.pm25 !== undefined ? data.pm25 : data.pm25Avg24h;
+      var pmAvg = Number(avgSrc);
+      $('val-pm25avg').innerText = (avgSrc === null || avgSrc === undefined || avgSrc === '' || isNaN(pmAvg)) ? '--' : pmAvg.toFixed(1);
       // เลข AQI กับ PM2.5 เฉลี่ยวางคู่กันขนาดเท่ากัน ช่องละครึ่งเท่ากัน: ประมาณความกว้างรวม (หน่วย em) จากเลขที่ยาวกว่า ให้ CSS ย่อขยายพอดีการ์ด
       var numEm = function (s: string) { return s.replace(/[^.]/g, '').length * 0.3 + s.replace(/\./g, '').length * 0.57; };
       $q('.hero-center').style.setProperty('--num-em', (2 * Math.max(numEm($('val-aqi').innerText), numEm($('val-pm25avg').innerText)) + 0.4).toFixed(2));
@@ -160,7 +162,11 @@ export function startDashboard(): () => void {
       var avgAt = /^\d\d:\d\d$/.test(String(data.pm25AvgAt)) ? String(data.pm25AvgAt) : (tm ? tm[4] : '');
       if (avgAt) {
           var avgNote = $q('.hero-note');
-          if (avgNote) avgNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.';
+          if (avgNote) {
+              avgNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ' + (data.avgNone === true
+                  ? 'ค่าปัจจุบัน ณ เวลา ' + avgAt + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)'
+                  : 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.');
+          }
       }
 
       // ข้อมูลรายวัน (timestamp ไม่มีเวลา เช่น air4thai): คำบรรยายที่ markup เขียนไว้สำหรับข้อมูลรายชั่วโมงต้องเปลี่ยนให้ตรง

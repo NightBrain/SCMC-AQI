@@ -35,3 +35,25 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
+
+/** รายละเอียดของต้นทางจริงที่ใช้แสดง "ที่มาข้อมูล": ชื่อสถานี, หน่วยงานเจ้าของข้อมูล, ลิงก์หน้าสถานี (ผ่านการตรวจแล้ว) */
+export type SourceDetail = { station?: string; org?: string; href?: string };
+
+/** ข้อความสั้นที่ปลอดภัยสำหรับแสดง (ตัดช่องว่าง/ควบคุมอักขระ, ยาวไม่เกิน 120) ว่าง = undefined */
+export function cleanText(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  // eslint-disable-next-line no-control-regex
+  const t = v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return t || undefined;
+}
+
+/** ลิงก์ https ของโฮสต์ที่อนุญาตเท่านั้น (ไม่ใช่ = undefined) */
+export function safeHref(v: unknown, hosts: string[]): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !u.username && !u.password && hosts.includes(u.hostname.toLowerCase()) ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}

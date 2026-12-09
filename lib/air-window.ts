@@ -56,5 +56,5 @@ export function avgAtSeven(rows: Array<{ timestamp?: unknown; pm25?: unknown }>,
 /** ใส่ค่าที่คงไว้ลงในข้อมูล: PM2.5 เฉลี่ย, AQI ที่คิดจากค่านั้น และเวลา "07:00" (ไม่แก้ object เดิม) */
 export function withHeldAvg<T extends Record<string, unknown>>(data: T, h: HeldAvg): T {
   const aqi = aqiFromPm25(h.avg);
-  return { ...data, pm25Avg24h: h.avg, aqi: aqi ?? data.aqi, pm25AvgAt: '07:00' };
+  return { ...data, pm25Avg24h: h.avg, aqi: aqi ?? data.aqi, pm25AvgAt: '07:00', avgNone: false };
 }
