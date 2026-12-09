@@ -1380,6 +1380,13 @@
                 height: 16rem;
             }
 
+            /* มือถือ: การ์ดกว้างแค่ ~160px จึงลด padding ด้านในลงเล็กน้อย และให้ชื่อไทยอ่านได้ (ไม่เล็กเกิน ~12px) */
+            .hero-panel { padding: 1.2rem 1.2rem 1.1rem; }
+            .hero-center { padding: 1rem 1.1rem; }
+            .stat-card { padding: 0.9rem 0.8rem 0.85rem; }
+            .weather-card { padding: 0.9rem 0.8rem; }
+            .trend-panel { padding: 0.9rem 1rem; }
+            .stat-name-th { margin: 0 -0.3rem; font-size: calc((0.75rem) / var(--tz, 1)); }
         }
 
         /* ==========================================================

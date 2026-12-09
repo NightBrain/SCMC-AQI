@@ -3,6 +3,7 @@ import { getAqiLevelIndex } from '../aqi-levels';
 import { DEFAULT_TOPICS, TOPIC_ICONS } from '../advice-topics';
 import type { Advice, AdviceTopic, LevelConfig, Station } from '../config/types';
 import { buildTiers } from '../tiers';
+import { avgNoteFor } from '../avg-note';
 
 /** ค่าล่าสุดของสถานีหนึ่ง (null = ต้นทางไม่ตอบ) */
 export type StationReading = {
@@ -70,24 +71,7 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
   return s.isDefault ? '' : '/s/' + encodeURIComponent(s.slug);
 }
 
-/**
- * คำอธิบายค่าเฉลี่ย PM2.5 ใต้ตัวเลข ให้ตรงกับหน้ารายละเอียด: ค่าเฉลี่ย 24 ชม. เลื่อนไปทุกชั่วโมง นับถึงเวลาของข้อมูลล่าสุด
- * (air4thai รายชั่วโมงบอกเวลามาให้, CMU ใช้เวลาจาก timestamp) รายวันไม่มีเวลา
- */
-export function avgNoteFor(timestamp: unknown, avgAt: unknown, avgNone = false): string {
-  if (avgNone && typeof avgAt === 'string' && /^\d\d:\d\d$/.test(avgAt)) return 'ค่า ณ เวลา ' + avgAt + ' น. คงไว้ทั้งวัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)';
-  if (avgNone && typeof timestamp === 'string') {
-    const n = /^\d\d\/\d\d\/\d{4} (\d\d:\d\d)/.exec(timestamp);
-    return n ? 'ค่าปัจจุบัน ณ เวลา ' + n[1] + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)' : 'ค่าปัจจุบัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)';
-  }
-  if (typeof avgAt === 'string' && /^\d\d:\d\d$/.test(avgAt)) return 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.';
-  if (typeof timestamp === 'string') {
-    if (/^\d\d\/\d\d\/\d{4}$/.test(timestamp)) return 'ค่าเฉลี่ยรายวัน (24 ชม.)';
-    const t = /^\d\d\/\d\d\/\d{4} (\d\d:\d\d)/.exec(timestamp);
-    if (t) return 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + t[1] + ' น.';
-  }
-  return 'ค่าเฉลี่ยย้อนหลัง 24 ชม.';
-}
+export { avgNoteFor };
 
 export type MapConfig = { levels: LevelConfig[]; advice: Advice[]; topics?: AdviceTopic[] };
 

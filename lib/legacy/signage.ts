@@ -4,6 +4,7 @@ import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
 import { isVeryLight, isWhite } from '../color';
+import { avgNoteFor } from '../avg-note';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
 import { isPreview, listenPreview } from './preview';
 import {
@@ -23,13 +24,15 @@ var lastAqi = NaN;
 var LEVELS = AQI_LEVELS;
 var levelsKey = '';
 
-type Cached = { t: number; d: { aqi: number | string; temp: number | string; timestamp: string }; c?: PublicConfig };
+// ค่า PM2.5 ที่แสดงคู่กับ AQI (ชุดเดียวกับหน้ารายละเอียด): ค่าเฉลี่ย 24 ชม. ณ 07:00 คงไว้ทั้งวัน
+type Pm = { pm25?: unknown; pm25Avg24h?: unknown; pm25AvgAt?: unknown; avgNone?: unknown };
+type Cached = { t: number; d: { aqi: number | string; temp: number | string; timestamp: string } & Pm; c?: PublicConfig };
 
 // พรีวิวในหลังบ้าน: config ที่กำลังแก้ และค่า AQI ทดลอง ใช้แทนค่าจริงจนกว่าหน้าแม่จะส่งใหม่
 var realCfg: PublicConfig | null = null;
 var previewCfg: PublicConfig | null = null;
 var previewAqi: number | null = null;
-var lastReal: { aqi: number; temp: number; ts: string } | null = null;
+var lastReal: { aqi: number; temp: number; ts: string; pm?: Pm } | null = null;
 
 // ใช้ config จากหลังบ้าน (ที่มากับ /api/air หรือแคช)
 function applyConfig(cfg: PublicConfig | null | undefined) {
@@ -38,9 +41,22 @@ function applyConfig(cfg: PublicConfig | null | undefined) {
 }
 
 // แสดงค่าที่ได้ (ถ้าพรีวิวตั้งค่า AQI ทดลองไว้ ใช้ค่านั้นแทน)
-function show(aqi: number, temp: number, ts: string) {
-  lastReal = { aqi: aqi, temp: temp, ts: ts };
-  renderUI(previewAqi !== null ? previewAqi : aqi, temp, ts);
+function show(aqi: number, temp: number, ts: string, pm?: Pm) {
+  lastReal = { aqi: aqi, temp: temp, ts: ts, pm: pm };
+  renderUI(previewAqi !== null ? previewAqi : aqi, temp, ts, pm);
+}
+
+// ตัวเลข PM2.5 เหมือนหน้ารายละเอียด: ใช้ค่าเฉลี่ย 24 ชม. ถ้าต้นทางไม่มี (avgNone) ใช้ค่าปัจจุบันที่ AQI คิดมาจากมัน
+function pmText(pm?: Pm): string {
+  if (!pm) return '--';
+  var src = pm.avgNone === true && (pm.pm25Avg24h === undefined || pm.pm25Avg24h === null) && pm.pm25 !== undefined ? pm.pm25 : pm.pm25Avg24h;
+  var n = Number(src);
+  return src === null || src === undefined || src === '' || isNaN(n) ? '--' : n.toFixed(1);
+}
+
+// ดึงเฉพาะฟิลด์ PM2.5 จากข้อมูลที่ได้ (เก็บลงแคชด้วย)
+function pickPm(d: Pm): Pm {
+  return { pm25: d.pm25, pm25Avg24h: d.pm25Avg24h, pm25AvgAt: d.pm25AvgAt, avgNone: d.avgNone };
 }
 
 // ระดับ AQI (สี/ช่วง/ชื่อ) และชื่อสถานี
@@ -143,7 +159,7 @@ function paintScale() {
   var html = '';
   for (var i = 0; i < LEVELS.length; i++) {
     var lv = LEVELS[i];
-    html += '<div class="scale-seg" style="background:' + lv.color + ';color:' + (isWhite(lv.textOnColor) ? '#fff' : '#1a1a1a') + '">' + lv.range + '</div>';
+    html += '<div class="scale-seg" style="background:' + lv.color + (isVeryLight(lv.color) ? ';color:#7a4a12' : '') + '">' + lv.range + '</div>';
   }
   bar.innerHTML = html;
 }
@@ -170,7 +186,7 @@ function updateAqiMarker(aqi: number) {
   setTimeout(place, 300);
 }
 
-function renderUI(aqi: number, temp: number, ts: string) {
+function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   if (isNaN(aqi)) return;
   lastAqi = aqi;
   showUpdateTime(ts);
@@ -185,11 +201,15 @@ function renderUI(aqi: number, temp: number, ts: string) {
   var aqiVal = $('aqi-value');
   var tempVal = $('temp-value');
   var statusTxt = $('status-text-large');
-  var labelTxt = document.querySelector('.aqi-label') as HTMLElement | null;
+  var pmVal = $('pm25-value');
+  var noteTxt = $('aqi-note');
 
   aqiVal.innerText = String(aqi);
   // สีอ่อน (เหลือง/ฟ้า) ใช้สีเข้มของระดับนั้นเพื่อให้อ่านบนพื้นขาวได้
   aqiVal.style.color = level.ink;
+  pmVal.innerText = pmText(pm);
+  pmVal.style.color = level.ink;
+  noteTxt.innerText = avgNoteFor(ts, pm && pm.pm25AvgAt, !!pm && pm.avgNone === true);
   tempVal.innerText = isNaN(temp) ? '--°C' : temp.toFixed(1) + '°C';
   var tempColor = getTempColor(temp);
   tempVal.style.color = tempColor;
@@ -208,7 +228,8 @@ function renderUI(aqi: number, temp: number, ts: string) {
 
   $('status-icon').innerHTML = getAqiIcon(color, type, level.ink);
   $('weather-icon-box').innerHTML = getThermometerIcon(tempColor);
-  if (labelTxt) labelTxt.style.color = level.ink;
+  var labels = document.querySelectorAll('.aqi-label');
+  for (var li = 0; li < labels.length; li++) (labels[li] as HTMLElement).style.color = level.ink;
 }
 
 export function startSignage(): () => void {
@@ -227,8 +248,9 @@ export function startSignage(): () => void {
         return;
       }
       applyConfig(cfg);
-      show(Number(d.aqi), Number(d.temp), d.timestamp);
-      if (!isPreview()) writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp }, cfg);
+      var pm = pickPm(d as Pm);
+      show(Number(d.aqi), Number(d.temp), d.timestamp, pm);
+      if (!isPreview()) writeCache({ aqi: d.aqi, temp: d.temp, timestamp: d.timestamp, pm25: pm.pm25, pm25Avg24h: pm.pm25Avg24h, pm25AvgAt: pm.pm25AvgAt, avgNone: pm.avgNone }, cfg);
       done(true);
     });
   }
@@ -237,11 +259,13 @@ export function startSignage(): () => void {
   function refresh() {
     if (stopped) return;
     var c = readCache();
+    // แคชจากเวอร์ชันก่อนที่ยังไม่เก็บค่า PM2.5: ข้ามไปดึงใหม่ครั้งเดียว
+    if (c && !('pm25' in c.d) && !('pm25Avg24h' in c.d)) c = null;
     var age = c ? Date.now() - c.t : Infinity;
     var wait = c ? nextDelay(c.d.timestamp) : 0;
     if (c && age >= 0 && age < wait) {
       applyConfig(c.c);
-      show(Number(c.d.aqi), Number(c.d.temp), c.d.timestamp);
+      show(Number(c.d.aqi), Number(c.d.temp), c.d.timestamp, pickPm(c.d));
       refreshTimer = setTimeout(refresh, wait - age + 1000);
     } else {
       fetchAirData(function (ok) {
@@ -269,7 +293,7 @@ export function startSignage(): () => void {
     applyConfig(null);
     // ยังไม่มีข้อมูลจริง (ต้นทางล่ม) แต่เลือกค่า AQI ทดลองไว้: แสดงค่านั้นได้เลย
     var r = lastReal || { aqi: NaN, temp: NaN, ts: '' };
-    show(r.aqi, r.temp, r.ts);
+    show(r.aqi, r.temp, r.ts, r.pm);
     lastReal = r.ts || !isNaN(r.aqi) ? r : null;
   });
   refresh();

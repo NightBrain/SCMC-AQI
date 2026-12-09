@@ -1031,24 +1031,34 @@ a.cal-cell.is-selected {
     width: auto;
     max-height: 62%;
   }
+  /* 4 คอลัมน์กว้างเท่ากันในแถวเดียว (ไม่มีเส้นคั่น): หน้ายิ้ม | AQI | PM2.5 | ป้ายระดับ (ป้ายยาวตัดบรรทัดได้) */
   .map-hero {
-    grid-template-columns: auto 1fr;
-    justify-items: stretch;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-items: center;
     align-items: center;
-    column-gap: 0.8rem;
+    column-gap: 0.4rem;
+    padding: 0.9rem 0.6rem;
   }
   .map-face {
-    width: 4.6rem;
-    grid-row: 1 / span 2;
-  }
-  .map-pill {
-    justify-self: start;
+    width: 4.4rem;
   }
   .map-nums {
-    justify-content: flex-start;
+    display: contents;
+  }
+  .map-num-sep {
+    display: none;
   }
   .map-num b {
-    font-size: 1.9rem;
+    font-size: 2rem;
+  }
+  .map-pill {
+    justify-self: stretch;
+    padding: 0.35rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.85rem;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 }
 
