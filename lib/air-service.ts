@@ -21,7 +21,8 @@ function heldStore(slug: string) {
   return {
     async load(): Promise<HeldAvg | null> {
       const v = (await repo()?.getSetting(key)) as Partial<HeldAvg> | null | undefined;
-      return v && typeof v.day === 'string' && typeof v.avg === 'number' && typeof v.n === 'number' ? { day: v.day, avg: v.avg, n: v.n } : null;
+      if (!v || typeof v.day !== 'string' || typeof v.avg !== 'number' || typeof v.n !== 'number') return null;
+      return { day: v.day, avg: v.avg, n: v.n, ...(typeof v.at === 'string' ? { at: v.at } : {}), ...(typeof v.src === 'string' ? { src: v.src } : {}) };
     },
     async save(h: HeldAvg): Promise<void> {
       await repo()?.setSetting(key, h);

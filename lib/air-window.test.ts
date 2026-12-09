@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { avgAtSeven, windowFor, withHeldAvg } from './air-window';
+import { avgAtSeven, pointAtSeven, windowFor, withHeldAvg } from './air-window';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 // แถวรายชั่วโมง ตั้งแต่ (day hour) เป็นจำนวน count ชั่วโมงต่อเนื่อง ค่า pm25 = f(index)
@@ -64,5 +64,21 @@ describe('withHeldAvg', () => {
   test('a real held average clears the "no 24h average" flag', () => {
     const out = withHeldAvg({ aqi: 10, pm25: 5, avgNone: true }, { day: '2026-12-08', avg: 20, n: 24 });
     expect(out.avgNone).toBe(false);
+  });
+});
+
+describe('pointAtSeven', () => {
+  test('keeps the reading, its time and its source for the 07:00 round', () => {
+    expect(pointAtSeven({ timestamp: '09/12/2026 10:00:00', pm25: 13.456 }, 'u')).toEqual({ day: '2026-12-09', avg: 13.46, n: 1, at: '10:00', src: 'u' });
+    expect(pointAtSeven({ timestamp: '09/12/2026 06:00:00', pm25: 5 }, 'u')?.day).toBe('2026-12-08');
+  });
+  test('refuses data without a time or a usable PM2.5', () => {
+    expect(pointAtSeven({ timestamp: '09/12/2026', pm25: 5 }, 'u')).toBeNull();
+    expect(pointAtSeven({ timestamp: '09/12/2026 10:00:00', pm25: '-' }, 'u')).toBeNull();
+    expect(pointAtSeven({ timestamp: '09/12/2026 10:00:00', pm25: -1 }, 'u')).toBeNull();
+  });
+  test('withHeldAvg keeps avgNone and the real time for a point value', () => {
+    const out = withHeldAvg({ aqi: 90, pm25: 40, avgNone: true }, { day: '2026-12-09', avg: 13.5, n: 1, at: '10:00', src: 'u' });
+    expect(out).toMatchObject({ pm25Avg24h: 13.5, pm25AvgAt: '10:00', avgNone: true, aqi: 23 });
   });
 });

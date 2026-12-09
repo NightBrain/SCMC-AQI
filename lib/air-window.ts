@@ -13,6 +13,12 @@ export type HeldAvg = {
   avg: number;
   /** จำนวนชั่วโมงที่ใช้คำนวณ (สูงสุด 24) */
   n: number;
+  /**
+   * เฉพาะค่าที่ไม่ใช่ค่าเฉลี่ย: ต้นทางส่งมาแค่ค่าล่าสุดจุดเดียว จึงเก็บค่าแรกของรอบ (n = 1) ไว้ทั้งวัน
+   * at = เวลาของค่านั้น (HH:MM), src = URL ต้นทางที่ได้ค่านั้นมา (เปลี่ยนสถานี/ต้นทางแล้วต้องไม่ใช้ค่าเดิม)
+   */
+  at?: string;
+  src?: string;
 };
 
 const TS_RE = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/;
@@ -53,8 +59,20 @@ export function avgAtSeven(rows: Array<{ timestamp?: unknown; pm25?: unknown }>,
   return { day: w.day, avg: round2(vs.reduce((a, b) => a + b, 0) / vs.length), n: byHour.size };
 }
 
+/**
+ * ต้นทางที่ไม่มีประวัติ (WAQI, OpenAQ): ใช้ค่าแรกของรอบ 07:00 เป็นค่าที่คงไว้ทั้งวัน (ไม่ใช่ค่าเฉลี่ย 24 ชม.)
+ * pm25 ต้องเป็นเลขไม่ติดลบ และข้อมูลต้องมีเวลา ไม่งั้น null
+ */
+export function pointAtSeven(row: { timestamp?: unknown; pm25?: unknown }, src: string): HeldAvg | null {
+  const w = windowFor(row.timestamp);
+  const t = TS_RE.exec(typeof row.timestamp === 'string' ? row.timestamp.trim() : '');
+  const v = typeof row.pm25 === 'number' ? row.pm25 : typeof row.pm25 === 'string' ? parseFloat(row.pm25) : NaN;
+  if (!w || !t || !Number.isFinite(v) || v < 0) return null;
+  return { day: w.day, avg: round2(v), n: 1, at: t[4] + ':' + t[5], src };
+}
+
 /** ใส่ค่าที่คงไว้ลงในข้อมูล: PM2.5 เฉลี่ย, AQI ที่คิดจากค่านั้น และเวลา "07:00" (ไม่แก้ object เดิม) */
 export function withHeldAvg<T extends Record<string, unknown>>(data: T, h: HeldAvg): T {
   const aqi = aqiFromPm25(h.avg);
-  return { ...data, pm25Avg24h: h.avg, aqi: aqi ?? data.aqi, pm25AvgAt: '07:00', avgNone: false };
+  return { ...data, pm25Avg24h: h.avg, aqi: aqi ?? data.aqi, pm25AvgAt: h.at ?? '07:00', avgNone: h.at !== undefined };
 }

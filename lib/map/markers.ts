@@ -75,6 +75,7 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
  * (air4thai รายชั่วโมงบอกเวลามาให้, CMU ใช้เวลาจาก timestamp) รายวันไม่มีเวลา
  */
 export function avgNoteFor(timestamp: unknown, avgAt: unknown, avgNone = false): string {
+  if (avgNone && typeof avgAt === 'string' && /^\d\d:\d\d$/.test(avgAt)) return 'ค่า ณ เวลา ' + avgAt + ' น. คงไว้ทั้งวัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)';
   if (avgNone && typeof timestamp === 'string') {
     const n = /^\d\d\/\d\d\/\d{4} (\d\d:\d\d)/.exec(timestamp);
     return n ? 'ค่าปัจจุบัน ณ เวลา ' + n[1] + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)' : 'ค่าปัจจุบัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)';

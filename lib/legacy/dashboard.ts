@@ -101,7 +101,7 @@ export function startDashboard(): () => void {
       // Left Hero
       $('val-aqi').innerText = isNaN(aqi) ? "--" : String(aqi);
       // ต้นทางที่ไม่มีค่าเฉลี่ย 24 ชม. (avgNone) ใช้ PM2.5 ปัจจุบันแทน ซึ่งเป็นค่าที่ AQI คิดมาจาก
-      var avgSrc = data.avgNone === true && data.pm25 !== undefined ? data.pm25 : data.pm25Avg24h;
+      var avgSrc = data.avgNone === true && (data.pm25Avg24h === undefined || data.pm25Avg24h === null) && data.pm25 !== undefined ? data.pm25 : data.pm25Avg24h;
       var pmAvg = Number(avgSrc);
       $('val-pm25avg').innerText = (avgSrc === null || avgSrc === undefined || avgSrc === '' || isNaN(pmAvg)) ? '--' : pmAvg.toFixed(1);
       // เลข AQI กับ PM2.5 เฉลี่ยวางคู่กันขนาดเท่ากัน ช่องละครึ่งเท่ากัน: ประมาณความกว้างรวม (หน่วย em) จากเลขที่ยาวกว่า ให้ CSS ย่อขยายพอดีการ์ด
@@ -163,9 +163,12 @@ export function startDashboard(): () => void {
       if (avgAt) {
           var avgNote = $q('.hero-note');
           if (avgNote) {
-              avgNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ' + (data.avgNone === true
-                  ? 'ค่าปัจจุบัน ณ เวลา ' + avgAt + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)'
-                  : 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.');
+              var held = data.avgNone === true && /^\d\d:\d\d$/.test(String(data.pm25AvgAt));
+              avgNote.innerHTML = '<i class="fa-solid fa-circle-info"></i> ' + (held
+                  ? 'ค่า ณ เวลา ' + avgAt + ' น. คงไว้ทั้งวัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)'
+                  : data.avgNone === true
+                      ? 'ค่าปัจจุบัน ณ เวลา ' + avgAt + ' น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)'
+                      : 'ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา ' + avgAt + ' น.');
           }
       }
 

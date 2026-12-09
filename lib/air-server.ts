@@ -1,5 +1,5 @@
 import { adaptAir4ThaiHourly, air4thaiFetch, air4thaiHourlyUrl, air4thaiStationId, isAir4Thai, normalizeUpstream } from './air-sources';
-import { avgAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
+import { avgAtSeven, pointAtSeven, windowFor, withHeldAvg, type HeldAvg } from './air-window';
 import { todayThai } from './history/calendar';
 import { adaptOpenAq, OPENAQ_API, parseLocationInfo, parseSensors, type SensorMap } from './openaq';
 import type { KeyProvider } from './source-keys';
@@ -89,17 +89,27 @@ export function createAirService(opts: AirServiceOptions = {}) {
     if (!w) return p;
     const rows = [...(Array.isArray(d.history) ? d.history : []), d] as Array<{ timestamp?: unknown; pm25?: unknown }>;
     let h = avgAtSeven(rows, d.timestamp);
-    try {
-      let saved = heldMem && heldMem.day === w.day ? heldMem : null;
-      if (!saved) {
-        const s = await store.load();
-        saved = s && s.day === w.day ? s : null;
+    // ต้นทางส่งมาจุดเดียว ไม่มีประวัติให้เฉลี่ย: ใช้ค่าแรกของรอบ 07:00 คงไว้ทั้งวันแทน (ป้ายบอกว่าไม่ใช่ค่าเฉลี่ย)
+    if (!h && d.avgNone === true) h = pointAtSeven(d, url);
+    // ค่าจุดเดียวที่จำไว้ใช้ได้เฉพาะต้นทางเดิม (แก้ URL/เปลี่ยนสถานีแล้วต้องเริ่มใหม่)
+    const usable = (s: HeldAvg | null): HeldAvg | null => (s && s.day === w.day && (s.src === undefined || s.src === url) ? s : null);
+    let saved = usable(heldMem);
+    if (!saved) {
+      try {
+        saved = usable(await store.load());
+      } catch {
+        // ที่เก็บอ่านไม่ได้ชั่วคราว: ใช้ที่คำนวณได้ตอนนี้ (ถ้ามี)
       }
-      if (h && (!saved || h.n > saved.n)) await store.save(h);
-      else if (saved) h = saved; // ค่าที่จำไว้ครบกว่าหรือเท่ากัน ใช้ค่านั้น (ค่าไม่ขยับระหว่างวัน)
-      if (h) heldMem = h;
-    } catch {
-      // ที่เก็บใช้ไม่ได้ชั่วคราว: ใช้ที่คำนวณได้ตอนนี้ (ถ้ามี)
+    }
+    const fresh = !!h && (!saved || h.n > saved.n);
+    if (!fresh && saved) h = saved; // ค่าที่จำไว้ครบกว่าหรือเท่ากัน ใช้ค่านั้น (ค่าไม่ขยับระหว่างวัน)
+    if (h) heldMem = h; // จำในหน่วยความจำก่อนเสมอ ต่อให้เขียนฐานข้อมูลไม่สำเร็จค่าก็ยังนิ่งในรอบ process นี้
+    if (fresh && h) {
+      try {
+        await store.save(h);
+      } catch {
+        // เขียนไม่ได้ชั่วคราว: ครั้งหน้าลองใหม่
+      }
     }
     return h ? { status: 'success', data: withHeldAvg(d, h) } : p;
   }
@@ -128,9 +138,13 @@ export function createAirService(opts: AirServiceOptions = {}) {
       const token = await opts.apiKey?.('waqi');
       if (!token) return null;
       const raw = await fetchJson(withToken(url, token));
-      return raw === null ? null : adaptWaqi(raw, now());
+      const p = raw === null ? null : adaptWaqi(raw, now());
+      return p ? await holdAvg(p) : null;
     }
-    if (provider === 'openaq') return fetchOpenAq();
+    if (provider === 'openaq') {
+      const p = await fetchOpenAq();
+      return p ? await holdAvg(p) : null;
+    }
     // air4thai: ใช้ข้อมูลรายชั่วโมง (มีอุณหภูมิ/ลม/ความกดอากาศและกราฟ 24 ชม.) ถ้าดึงไม่ได้หรือไม่มีแถวที่ใช้ได้ ถอยไปใช้ข้อมูลรายวันของสถานี
     const stationId = isAir4Thai(url) ? air4thaiStationId(url) : null;
     if (stationId) {

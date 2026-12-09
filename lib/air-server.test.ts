@@ -203,6 +203,64 @@ describe('createAirService with WAQI', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  describe('single reading: the first value after 07:00 is held all day', () => {
+    type Held = { day: string; avg: number; n: number; at?: string; src?: string };
+    const store = () => {
+      let v: Held | null = null;
+      return { get value() { return v; }, load: async () => v, save: async (h: Held) => { v = h; } };
+    };
+    const feed = (aqi: number, iso: string, epochMs: number) => ({
+      status: 'ok',
+      data: { aqi, iaqi: { pm25: { v: aqi }, t: { v: 30 }, h: { v: 50 } }, time: { v: epochMs / 1000, iso } },
+    });
+    const key = async () => 'tokentoken12';
+
+    test('later readings the same day keep the held PM2.5, AQI and time; the next 07:00 takes a new one', async () => {
+      const held = store();
+      let clock = Date.parse('2026-12-09T03:05:00Z'); // 10:05 เวลาไทย
+      let json: unknown = feed(55, '2026-12-09T10:00:00+07:00', Date.parse('2026-12-09T03:00:00Z'));
+      const svc = createAirService({ url, now: () => clock, ttlMs: 0, held, apiKey: key, fetchFn: (async () => jsonResponse(json)) as unknown as typeof fetch });
+      const a = (await svc.get())!.payload.data as Record<string, unknown>;
+      expect(a).toMatchObject({ pm25AvgAt: '10:00', avgNone: true });
+      const heldPm = a.pm25Avg24h as number;
+      const heldAqi = a.aqi;
+
+      clock = Date.parse('2026-12-09T08:05:00Z'); // 15:05: ฝุ่นพุ่ง
+      json = feed(150, '2026-12-09T15:00:00+07:00', Date.parse('2026-12-09T08:00:00Z'));
+      const b = (await svc.get())!.payload.data as Record<string, unknown>;
+      expect(b).toMatchObject({ pm25Avg24h: heldPm, aqi: heldAqi, pm25AvgAt: '10:00', avgNone: true });
+      expect(b.pm25 as number).toBeGreaterThan(heldPm); // ค่ารายชั่วโมงยังเปลี่ยนตามจริง
+
+      clock = Date.parse('2026-12-10T00:05:00Z'); // วันถัดไป 07:05
+      json = feed(30, '2026-12-10T07:00:00+07:00', Date.parse('2026-12-10T00:00:00Z'));
+      const c = (await svc.get())!.payload.data as Record<string, unknown>;
+      expect(c).toMatchObject({ pm25AvgAt: '07:00', avgNone: true });
+      expect(c.pm25Avg24h as number).toBeLessThan(heldPm);
+    });
+
+    test('a value remembered for a different source URL is not reused', async () => {
+      const held = store();
+      await held.save({ day: '2026-12-09', avg: 99, n: 1, at: '08:00', src: 'https://api.waqi.info/feed/@A99496/' });
+      const svc = createAirService({ url, now: () => Date.parse('2026-12-09T03:05:00Z'), ttlMs: 0, held, apiKey: key, fetchFn: (async () => jsonResponse(feed(55, '2026-12-09T10:00:00+07:00', Date.parse('2026-12-09T03:00:00Z')))) as unknown as typeof fetch });
+      const d = (await svc.get())!.payload.data as Record<string, unknown>;
+      expect(d.pm25Avg24h).not.toBe(99);
+      expect(d.pm25AvgAt).toBe('10:00');
+      expect(held.value?.src).toBe(url);
+    });
+
+    test('still held in memory when the database cannot be written', async () => {
+      const broken = { load: async () => null, save: async () => { throw new Error('db down'); } };
+      let clock = Date.parse('2026-12-09T03:05:00Z');
+      let json: unknown = feed(55, '2026-12-09T10:00:00+07:00', Date.parse('2026-12-09T03:00:00Z'));
+      const svc = createAirService({ url, now: () => clock, ttlMs: 0, held: broken, apiKey: key, fetchFn: (async () => jsonResponse(json)) as unknown as typeof fetch });
+      const a = (await svc.get())!.payload.data as Record<string, unknown>;
+      clock = Date.parse('2026-12-09T08:05:00Z');
+      json = feed(150, '2026-12-09T15:00:00+07:00', Date.parse('2026-12-09T08:00:00Z'));
+      const b = (await svc.get())!.payload.data as Record<string, unknown>;
+      expect(b.pm25Avg24h).toBe(a.pm25Avg24h);
+    });
+  });
+
   test('failure is not retried more often than every 60 seconds (quota protection)', async () => {
     const fetchFn = vi.fn(async () => jsonResponse({ status: 'error', data: 'Over quota' }, { status: 429 }));
     const svc = createAirService({ url, now, fetchFn: fetchFn as unknown as typeof fetch, apiKey: async () => 'tokentoken12' });
