@@ -37,6 +37,9 @@ export function setupModals(on: On): ModalController {
     if (openedModal) close();
     openedModal = modal;
     openedBy = trigger;
+    // กล่องเป็น position: fixed แต่ถ้าอยู่ในการ์ดที่มี backdrop-filter (กระจกฝ้า) Safari/iOS จะใช้การ์ดนั้นเป็นกรอบแทนจอ
+    // popup เลยโผล่ติดอยู่ในการ์ด จึงย้ายไปไว้ใต้ <body> ก่อนเปิดเสมอ
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
     modal.hidden = false;
     document.documentElement.classList.add('modal-open');
     trigger.setAttribute('aria-expanded', 'true');
