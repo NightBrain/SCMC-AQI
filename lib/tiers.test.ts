@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { AQI_LEVELS } from './aqi-levels';
 import { isWhite } from './color';
-import { LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier, pm10Slot, allZeroSeries } from './tiers';
+import { humStatus, tempStatus, LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier, pm10Slot, allZeroSeries } from './tiers';
 
 describe('getTier', () => {
   test('boundaries follow the official AQI levels', () => {
@@ -41,14 +41,27 @@ describe('getPollutantStatus', () => {
     expect(getPollutantStatus('pm25', 75).text).toBe('เริ่มมีผล');
     expect(getPollutantStatus('pm25', 76)).toMatchObject({ text: 'อันตราย', pct: 90 });
   });
-  test('other pollutants', () => {
-    expect(getPollutantStatus('co', 4.4).text).toBe('ปลอดภัย');
-    expect(getPollutantStatus('co', 4.5).text).toBe('ปกติ');
-    expect(getPollutantStatus('co', 9.1).text).toBe('ควรระวัง');
-    expect(getPollutantStatus('o3', 50).text).toBe('ปลอดภัย');
-    expect(getPollutantStatus('o3', 71).text).toBe('ระคายเคือง');
-    expect(getPollutantStatus('no2', 100).text).toBe('ปานกลาง');
-    expect(getPollutantStatus('so2', 76).text).toBe('เริ่มมีผล');
+  test('gases follow the 5 PCD bands (Air4Thai table 2)', () => {
+    expect(getPollutantStatus('co', 4.4)).toMatchObject({ text: 'ดีมาก', level: 0 });
+    expect(getPollutantStatus('co', 4.5)).toMatchObject({ text: 'ดี', level: 1 });
+    expect(getPollutantStatus('co', 9)).toMatchObject({ text: 'ปานกลาง', color: '#FFFF00', level: 2 });
+    expect(getPollutantStatus('co', 9.1).text).toBe('เริ่มมีผล');
+    expect(getPollutantStatus('co', 30.1)).toMatchObject({ text: 'อันตราย', level: 4 });
+    expect(getPollutantStatus('o3', 35).level).toBe(0);
+    expect(getPollutantStatus('o3', 50).level).toBe(1);
+    expect(getPollutantStatus('o3', 70).level).toBe(2);
+    expect(getPollutantStatus('o3', 71).level).toBe(3);
+    expect(getPollutantStatus('o3', 121).level).toBe(4);
+    expect(getPollutantStatus('no2', 60).level).toBe(0);
+    expect(getPollutantStatus('no2', 106).level).toBe(1);
+    expect(getPollutantStatus('no2', 170).level).toBe(2);
+    expect(getPollutantStatus('no2', 340).level).toBe(3);
+    expect(getPollutantStatus('no2', 341).level).toBe(4);
+    expect(getPollutantStatus('so2', 100).level).toBe(0);
+    expect(getPollutantStatus('so2', 200).level).toBe(1);
+    expect(getPollutantStatus('so2', 300).level).toBe(2);
+    expect(getPollutantStatus('so2', 400).level).toBe(3);
+    expect(getPollutantStatus('so2', 401).level).toBe(4);
   });
   test('pm10 bands (PCD 24h)', () => {
     expect(getPollutantStatus('pm10', 50).text).toBe('ดีมาก');
@@ -60,7 +73,7 @@ describe('getPollutantStatus', () => {
   });
   test('missing values ("-", null, NaN) do not crash', () => {
     for (const v of ['-', null, undefined, NaN]) {
-      expect(getPollutantStatus('pm25', v)).toEqual({ text: '-', color: '#64748b', pct: 0 });
+      expect(getPollutantStatus('pm25', v)).toEqual({ text: '-', color: '#64748b', pct: 0, level: -1 });
     }
   });
 });
@@ -119,4 +132,27 @@ describe('allZeroSeries (hide a weather card whose whole 24h series is 0)', () =
     test('constant non-zero pressure stays visible', () => {
         expect(allZeroSeries({ press: 729, history: [{ press: 728 }] }, ['press'])).toBe(false);
     });
+});
+
+describe('weather card levels', () => {
+  test('temperature bands match the card hint (22 / 33 °C)', () => {
+    expect(tempStatus(21.9)).toMatchObject({ text: 'เย็นสบาย', color: '#0284c7' });
+    expect(tempStatus(23)).toMatchObject({ text: 'สบายกำลังดี', color: '#16a34a' });
+    expect(tempStatus(33)).toMatchObject({ text: 'อุ่น', color: '#ca8a04' });
+    expect(tempStatus(33.1)).toMatchObject({ text: 'ร้อน', color: '#ea580c' });
+    expect(tempStatus(38)).toMatchObject({ text: 'ร้อนจัด', color: '#dc2626' });
+  });
+  test('humidity bands match the card hint (40 / 75 %)', () => {
+    expect(humStatus(25)!.text).toBe('แห้งมาก');
+    expect(humStatus(39)!.text).toBe('แห้ง');
+    expect(humStatus(66)).toMatchObject({ text: 'กำลังดี', color: '#16a34a' });
+    expect(humStatus(76)!.text).toBe('ชุ่มชื้น');
+    expect(humStatus(95)!.text).toBe('ชื้นมาก');
+  });
+  test('no value -> null', () => {
+    for (const v of ['-', null, undefined, NaN, '']) {
+      expect(tempStatus(v)).toBeNull();
+      expect(humStatus(v)).toBeNull();
+    }
+  });
 });

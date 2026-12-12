@@ -16,7 +16,8 @@ export type Tier = {
 };
 
 export type PollutantType = 'pm25' | 'pm10' | 'o3' | 'co' | 'no2' | 'so2';
-export type PollutantStatus = { text: string; color: string; pct: number };
+/** level = ลำดับระดับ 0-4 ตามเกณฑ์ AQI ของกรมควบคุมมลพิษ (0 = ดีมาก ... 4 = แย่สุด), -1 = ไม่มีค่า */
+export type PollutantStatus = { text: string; color: string; pct: number; level: number };
 
 // tier ของหน้า /detail สร้างจากระดับ AQI + คำแนะนำ (ค่าเริ่มต้น = เกณฑ์ทางการ หรือค่าที่ตั้งในหลังบ้าน)
 // color = สีของระดับ, light = สีเข้มของระดับ (ink) ใช้กับตัวหนังสือบนพื้นขาว, onColor = สีตัวหนังสือบนพื้นสีของระดับ
@@ -77,44 +78,69 @@ export function getTier(val: number | null, tiers?: Tier[]): Tier {
     return list[list.length - 1];
 }
 
+// ค่าความเข้มข้นสูงสุดของแต่ละระดับ (ดีมาก / ดี / ปานกลาง / เริ่มมีผล) ส่วนระดับที่ 5 คือมากกว่าค่าสุดท้าย
+// ตาราง 2 ของกรมควบคุมมลพิษ (air4thai.pcd.go.th/webV3/#/AQIInfo): PM2.5/PM10 เฉลี่ย 24 ชม., O3/CO เฉลี่ย 8 ชม., NO2/SO2 เฉลี่ย 1 ชม.
+export var POLLUTANT_BANDS: Record<PollutantType, number[]> = {
+    pm25: [15, 25, 37.5, 75],
+    pm10: [50, 80, 120, 180],
+    o3: [35, 50, 70, 120],
+    co: [4.4, 6.4, 9, 30],
+    no2: [60, 106, 170, 340],
+    so2: [100, 200, 300, 400]
+};
+var BAND_TEXT = ['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผล', 'อันตราย'];
+// สีเดียวกับระดับ AQI (lib/aqi-levels.ts)
+var BAND_COLOR = ['#00CCFF', '#92D050', '#FFFF00', '#FFA200', '#F04646'];
+
 export function getPollutantStatus(type: PollutantType, raw: unknown): PollutantStatus {
-    if (raw === null || raw === '-' || isNaN(Number(raw))) return { text: "-", color: "#64748b", pct: 0 };
+    if (raw === null || raw === undefined || raw === '-' || raw === '' || isNaN(Number(raw))) return { text: "-", color: "#64748b", pct: 0, level: -1 };
     var val = Number(raw);
-    if (type === 'pm25') {
-        if (val <= 15) return { text: "ดีมาก", color: "#00CCFF", pct: (val / 15) * 20 };
-        if (val <= 25) return { text: "ดี", color: "#92D050", pct: 20 + ((val - 15) / 10) * 20 };
-        if (val <= 37.5) return { text: "ปานกลาง", color: "#FFFF00", pct: 40 + ((val - 25) / 12.5) * 20 };
-        if (val <= 75) return { text: "เริ่มมีผล", color: "#FFA200", pct: 60 + ((val - 37.5) / 37.5) * 20 };
-        return { text: "อันตราย", color: "#F04646", pct: 90 };
+    var bands = POLLUTANT_BANDS[type];
+    if (!bands) return { text: "ปกติ", color: BAND_COLOR[0], pct: 20, level: 0 };
+    for (var i = 0; i < bands.length; i++) {
+        if (val <= bands[i]) {
+            var lo = i === 0 ? 0 : bands[i - 1];
+            var frac = Math.max(0, Math.min(1, (val - lo) / (bands[i] - lo)));
+            return { text: BAND_TEXT[i], color: BAND_COLOR[i], pct: i * 20 + frac * 20, level: i };
+        }
     }
-    if (type === 'pm10') {
-        if (val <= 50) return { text: "ดีมาก", color: "#00CCFF", pct: (val / 50) * 20 };
-        if (val <= 80) return { text: "ดี", color: "#92D050", pct: 20 + ((val - 50) / 30) * 20 };
-        if (val <= 120) return { text: "ปานกลาง", color: "#FFFF00", pct: 40 + ((val - 80) / 40) * 20 };
-        if (val <= 180) return { text: "เริ่มมีผล", color: "#FFA200", pct: 60 + ((val - 120) / 60) * 20 };
-        return { text: "อันตราย", color: "#F04646", pct: 90 };
-    }
-    if (type === 'o3') {
-        if (val <= 50) return { text: "ปลอดภัย", color: "#00CCFF", pct: (val / 50) * 35 };
-        if (val <= 70) return { text: "ปานกลาง", color: "#FFFF00", pct: 55 };
-        return { text: "ระคายเคือง", color: "#FFA200", pct: 85 };
-    }
-    if (type === 'co') {
-        if (val <= 4.4) return { text: "ปลอดภัย", color: "#00CCFF", pct: (val / 4.4) * 35 };
-        if (val <= 9.0) return { text: "ปกติ", color: "#92D050", pct: 55 };
-        return { text: "ควรระวัง", color: "#FFA200", pct: 85 };
-    }
-    if (type === 'no2') {
-        if (val <= 53) return { text: "ปลอดภัย", color: "#00CCFF", pct: (val / 53) * 35 };
-        if (val <= 100) return { text: "ปานกลาง", color: "#FFFF00", pct: 60 };
-        return { text: "เริ่มมีผล", color: "#FFA200", pct: 85 };
-    }
-    if (type === 'so2') {
-        if (val <= 35) return { text: "ปลอดภัย", color: "#00CCFF", pct: (val / 35) * 40 };
-        if (val <= 75) return { text: "ปานกลาง", color: "#FFFF00", pct: 65 };
-        return { text: "เริ่มมีผล", color: "#FFA200", pct: 85 };
-    }
-    return { text: "ปกติ", color: "#00CCFF", pct: 20 };
+    return { text: BAND_TEXT[4], color: BAND_COLOR[4], pct: 90, level: 4 };
+}
+
+// ระดับของการ์ดสภาพอากาศ (ไม่มีเกณฑ์ทางการ ใช้ช่วงความสบายของแอปเอง) ใช้ทั้งสีการ์ด ข้อความใต้ตัวเลข และตารางใน popup
+// อุณหภูมิ น้ำเงิน → เขียว → เหลือง → ส้ม → แดง, ความชื้น ส้ม(แห้ง) → เขียว(กำลังดี) → ฟ้า(ชื้น)
+export type WeatherLevel = { text: string; color: string; range: string };
+
+export var TEMP_LEVELS: WeatherLevel[] = [
+    { text: 'เย็นสบาย', color: '#0284c7', range: 'ต่ำกว่า 22' },
+    { text: 'สบายกำลังดี', color: '#16a34a', range: '22 – 27.9' },
+    { text: 'อุ่น', color: '#ca8a04', range: '28 – 33' },
+    { text: 'ร้อน', color: '#ea580c', range: '33.1 – 37.9' },
+    { text: 'ร้อนจัด', color: '#dc2626', range: '38 ขึ้นไป' }
+];
+
+export var HUM_LEVELS: WeatherLevel[] = [
+    { text: 'แห้งมาก', color: '#ea580c', range: 'ต่ำกว่า 30' },
+    { text: 'แห้ง', color: '#d97706', range: '30 – 39' },
+    { text: 'กำลังดี', color: '#16a34a', range: '40 – 75' },
+    { text: 'ชุ่มชื้น', color: '#0891b2', range: '76 – 90' },
+    { text: 'ชื้นมาก', color: '#0369a1', range: 'มากกว่า 90' }
+];
+
+function noNumber(raw: unknown): boolean {
+    return raw === null || raw === undefined || raw === '' || raw === '-' || isNaN(Number(raw));
+}
+
+export function tempStatus(raw: unknown): WeatherLevel | null {
+    if (noNumber(raw)) return null;
+    var v = Number(raw);
+    return TEMP_LEVELS[v < 22 ? 0 : v < 28 ? 1 : v <= 33 ? 2 : v < 38 ? 3 : 4];
+}
+
+export function humStatus(raw: unknown): WeatherLevel | null {
+    if (noNumber(raw)) return null;
+    var v = Number(raw);
+    return HUM_LEVELS[v < 30 ? 0 : v < 40 ? 1 : v <= 75 ? 2 : v <= 90 ? 3 : 4];
 }
 
 function hasValue(v: unknown): boolean {

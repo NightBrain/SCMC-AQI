@@ -21,10 +21,40 @@ export function setupModals(on: On): ModalController {
   var openedModal: HTMLElement | null = null;
   var openedBy: HTMLElement | null = null;
 
+  // ปิดแบบมีเอฟเฟกต์: ใส่ .is-closing ให้เล่นอนิเมชันออก (CSS) แล้วค่อยซ่อนจริงหลังจบ
+  // (ใช้ตัวจับเวลาแทน animationend เพราะเบราว์เซอร์เก่า/คนปิดอนิเมชันจะไม่ยิง event นี้)
+  var CLOSE_MS = 200;
+  var closingModal: HTMLElement | null = null;
+  var closeTimer: number | null = null;
+
+  function finishClose() {
+    if (closeTimer !== null) {
+      window.clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    if (closingModal) {
+      closingModal.hidden = true;
+      closingModal.classList.remove('is-closing');
+      closingModal = null;
+    }
+  }
+
+  function reducedMotion(): boolean {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
   function close() {
     if (!openedModal) return;
-    openedModal.hidden = true;
+    finishClose();
+    var m = openedModal;
     openedModal = null;
+    if (reducedMotion()) {
+      m.hidden = true;
+    } else {
+      closingModal = m;
+      m.classList.add('is-closing');
+      closeTimer = window.setTimeout(finishClose, CLOSE_MS);
+    }
     document.documentElement.classList.remove('modal-open');
     if (openedBy) {
       openedBy.setAttribute('aria-expanded', 'false');
@@ -35,6 +65,7 @@ export function setupModals(on: On): ModalController {
 
   function open(modal: HTMLElement, trigger: HTMLElement) {
     if (openedModal) close();
+    finishClose(); // อนิเมชันปิดของกล่องก่อนหน้ายังค้างอยู่: จบทันทีก่อนเปิดกล่องใหม่
     openedModal = modal;
     openedBy = trigger;
     // กล่องเป็น position: fixed แต่ถ้าอยู่ในการ์ดที่มี backdrop-filter (กระจกฝ้า) Safari/iOS จะใช้การ์ดนั้นเป็นกรอบแทนจอ

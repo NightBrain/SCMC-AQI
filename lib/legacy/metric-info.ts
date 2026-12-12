@@ -1,5 +1,7 @@
 // คำอธิบายที่แสดงในกล่อง popup เมื่อกดปุ่ม i บนการ์ดแต่ละค่าในหน้า /detail
-// ช่วงค่าใน levels ต้องตรงกับ getPollutantStatus (lib/tiers.ts) และ hint ใน dashboard.ts
+// ช่วงค่าใน levels ต้องตรงกับ POLLUTANT_BANDS (lib/tiers.ts) และ hint ใน dashboard.ts
+
+import { HUM_LEVELS, TEMP_LEVELS } from '../tiers';
 
 export interface InfoLevel {
     range: string;
@@ -34,7 +36,7 @@ var W_HOT = '#f97316';
 
 export var METRIC_INFO: Record<string, MetricInfo> = {
     pm25: {
-        title: 'PM2.5', sub: 'ฝุ่นละอองขนาดเล็ก', icon: 'fa-cloud-showers-heavy', color: '#0ea5e9',
+        title: 'PM2.5', sub: 'ฝุ่นละอองขนาดเล็ก', icon: 'fa-braille', color: '#0ea5e9',
         valId: 'val-pm25', unit: 'µg/m³',
         sections: [
             { icon: 'fa-circle-question', title: 'คืออะไร', text: 'ฝุ่นขนาดไม่เกิน 2.5 ไมครอน เล็กกว่าเส้นผมราว 25 เท่า ขนจมูกกรองไม่ได้ จึงเข้าลึกถึงถุงลมปอดและกระแสเลือด' },
@@ -79,10 +81,13 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         ],
         levelsTitle: 'เกณฑ์ (ppb)',
         levels: [
-            { range: '0 – 50', text: 'ปลอดภัย', color: SAFE },
+            { range: '0 – 35', text: 'ดีมาก', color: SAFE },
+            { range: '36 – 50', text: 'ดี', color: GOOD },
             { range: '51 – 70', text: 'ปานกลาง', color: MID },
-            { range: 'มากกว่า 70', text: 'ระคายเคือง', color: WARN },
+            { range: '71 – 120', text: 'เริ่มมีผล', color: WARN },
+            { range: 'มากกว่า 120', text: 'อันตราย', color: BAD },
         ],
+        note: 'ช่วงค่าอ้างอิงเกณฑ์ O₃ ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 8 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
     co: {
         title: 'CO', sub: 'คาร์บอนมอนอกไซด์', icon: 'fa-car-side', color: '#e11d74',
@@ -94,10 +99,13 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         ],
         levelsTitle: 'เกณฑ์ (ppm)',
         levels: [
-            { range: '0 – 4.4', text: 'ปลอดภัย', color: SAFE },
-            { range: '4.5 – 9.0', text: 'ปกติ', color: GOOD },
-            { range: 'มากกว่า 9.0', text: 'ควรระวัง', color: WARN },
+            { range: '0 – 4.4', text: 'ดีมาก', color: SAFE },
+            { range: '4.5 – 6.4', text: 'ดี', color: GOOD },
+            { range: '6.5 – 9.0', text: 'ปานกลาง', color: MID },
+            { range: '9.1 – 30', text: 'เริ่มมีผล', color: WARN },
+            { range: 'มากกว่า 30', text: 'อันตราย', color: BAD },
         ],
+        note: 'ช่วงค่าอ้างอิงเกณฑ์ CO ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 8 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
     no2: {
         title: 'NO₂', sub: 'ไนโตรเจนไดออกไซด์', icon: 'fa-truck-moving', color: '#9333ea',
@@ -109,10 +117,13 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         ],
         levelsTitle: 'เกณฑ์ (ppb)',
         levels: [
-            { range: '0 – 53', text: 'ปลอดภัย', color: SAFE },
-            { range: '54 – 100', text: 'ปานกลาง', color: MID },
-            { range: 'มากกว่า 100', text: 'เริ่มมีผล', color: WARN },
+            { range: '0 – 60', text: 'ดีมาก', color: SAFE },
+            { range: '61 – 106', text: 'ดี', color: GOOD },
+            { range: '107 – 170', text: 'ปานกลาง', color: MID },
+            { range: '171 – 340', text: 'เริ่มมีผล', color: WARN },
+            { range: 'มากกว่า 340', text: 'อันตราย', color: BAD },
         ],
+        note: 'ช่วงค่าอ้างอิงเกณฑ์ NO₂ ของกรมควบคุมมลพิษ (ค่าเฉลี่ย 1 ชม.)',
     },
     so2: {
         title: 'SO₂', sub: 'ซัลเฟอร์ไดออกไซด์', icon: 'fa-industry', color: '#65a30d',
@@ -124,10 +135,13 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         ],
         levelsTitle: 'เกณฑ์ (ppb)',
         levels: [
-            { range: '0 – 35', text: 'ปลอดภัย', color: SAFE },
-            { range: '36 – 75', text: 'ปานกลาง', color: MID },
-            { range: 'มากกว่า 75', text: 'เริ่มมีผล', color: WARN },
+            { range: '0 – 100', text: 'ดีมาก', color: SAFE },
+            { range: '101 – 200', text: 'ดี', color: GOOD },
+            { range: '201 – 300', text: 'ปานกลาง', color: MID },
+            { range: '301 – 400', text: 'เริ่มมีผล', color: WARN },
+            { range: 'มากกว่า 400', text: 'อันตราย', color: BAD },
         ],
+        note: 'ช่วงค่าอ้างอิงเกณฑ์ SO₂ ของกรมควบคุมมลพิษ (ค่าเฉลี่ย 1 ชม.)',
     },
     temp: {
         title: 'อุณหภูมิ', sub: 'Temperature', icon: 'fa-temperature-half', color: '#ea580c',
@@ -136,12 +150,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { icon: 'fa-circle-question', title: 'คืออะไร', text: 'อุณหภูมิอากาศที่วัดได้ที่สถานี หน่วยองศาเซลเซียส' },
             { icon: 'fa-smog', title: 'เกี่ยวกับฝุ่น', text: 'เช้าที่อากาศเย็นและนิ่ง อากาศเย็นจะถูกกดอยู่ใกล้พื้น (ภาวะอุณหภูมิผกผัน) ฝุ่นจึงสะสมได้มาก' },
         ],
-        levelsTitle: 'คำบนการ์ด',
-        levels: [
-            { range: 'ต่ำกว่า 22', text: 'เย็นสบาย', color: '#38bdf8' },
-            { range: '22 – 33', text: 'สบายกำลังดี', color: W_OK },
-            { range: 'มากกว่า 33', text: 'ค่อนข้างร้อน', color: W_HOT },
-        ],
+        levelsTitle: 'ระดับ',
+        levels: TEMP_LEVELS,
     },
     hum: {
         title: 'ความชื้น', sub: 'Relative Humidity', icon: 'fa-droplet', color: '#0aa0c8',
@@ -150,12 +160,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { icon: 'fa-circle-question', title: 'คืออะไร', text: 'ความชื้นสัมพัทธ์ คือไอน้ำในอากาศเทียบกับปริมาณสูงสุดที่อากาศรับได้ที่อุณหภูมินั้น' },
             { icon: 'fa-person', title: 'ผลต่อร่างกาย', text: 'อากาศแห้งทำให้ผิวและคอแห้ง ระคายเคืองง่าย ส่วนความชื้นสูงทำให้รู้สึกร้อนอบอ้าวกว่าอุณหภูมิจริง' },
         ],
-        levelsTitle: 'คำบนการ์ด',
-        levels: [
-            { range: 'ต่ำกว่า 40', text: 'แห้ง', color: W_DRY },
-            { range: '40 – 75', text: 'กำลังดี', color: W_OK },
-            { range: 'มากกว่า 75', text: 'ชุ่มชื้น', color: '#38bdf8' },
-        ],
+        levelsTitle: 'ระดับ',
+        levels: HUM_LEVELS,
     },
     wind_speed: {
         title: 'แรงลม & ทิศ', sub: 'Wind', icon: 'fa-compass', color: '#0aa874',

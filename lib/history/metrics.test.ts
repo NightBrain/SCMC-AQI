@@ -48,7 +48,7 @@ describe('paintFor', () => {
   it('มลพิษ: สีตามเกณฑ์ของตัวนั้น (PM10 80 = ดี, 200 = อันตราย ตัวหนังสือขาว)', () => {
     expect(paintFor(metricOf('pm10'), 80, ctx)).toMatchObject({ background: '#92D050', label: 'ดี' });
     expect(paintFor(metricOf('pm10'), 200, ctx)).toMatchObject({ background: '#F04646', color: '#ffffff' });
-    expect(paintFor(metricOf('o3'), 10, ctx)).toMatchObject({ background: '#00CCFF', label: 'ปลอดภัย' });
+    expect(paintFor(metricOf('o3'), 10, ctx)).toMatchObject({ background: '#00CCFF', label: 'ดีมาก' });
   });
   it('สภาพอากาศ: สีเดียวเข้มขึ้นตามค่า (ต่ำสุดจางกว่าสูงสุด)', () => {
     const lo = paintFor(metricOf('temp'), 20, ctx)!;

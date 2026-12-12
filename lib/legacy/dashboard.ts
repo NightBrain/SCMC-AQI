@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
-import { allZeroSeries, buildTiers, getCompass, getPollutantStatus, getTier, pm10Slot, type PollutantType, type Tier } from '../tiers';
+import { TIERS, allZeroSeries, buildTiers, getCompass, getPollutantStatus, getTier, humStatus, pm10Slot, tempStatus, type PollutantType, type Tier } from '../tiers';
 import { applyTextZoomCompensation } from './text-zoom';
 import { METRIC_INFO } from './metric-info';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
@@ -127,11 +127,15 @@ export function startDashboard(): () => void {
       // Weather
       var temp = Number(data.temp);
       $('val-temp').innerText = isNaN(temp) ? '--' : temp.toFixed(1);
-      $('hint-temp').innerText = temp < 22 ? 'เย็นสบาย' : (temp > 33 ? 'ค่อนข้างร้อน' : 'สบายกำลังดี');
+      var ts = tempStatus(data.temp);
+      setCardColor('temp', ts ? ts.color : null);
+      $('hint-temp').innerText = ts ? ts.text : '--';
 
       var hum = Number(data.hum);
       $('val-hum').innerText = isNaN(hum) ? '--' : String(Math.round(hum));
-      $('hint-hum').innerText = hum > 75 ? 'ชุ่มชื้น' : (hum < 40 ? 'แห้ง' : 'กำลังดี');
+      var hs = humStatus(data.hum);
+      setCardColor('hum', hs ? hs.color : null);
+      $('hint-hum').innerText = hs ? hs.text : '--';
 
       var ws = (data.wind_speed !== undefined && data.wind_speed !== '-') ? data.wind_speed : data.ws;
       var wd = (data.wind_dir !== undefined && data.wind_dir !== '-') ? data.wind_dir : data.wd;
@@ -181,6 +185,8 @@ export function startDashboard(): () => void {
           $qa('.section-note').forEach(function (n) { n.innerText = 'ค่ารายวัน'; });
       }
 
+      // สีกราฟตามสีการ์ดที่เลือก (สีการ์ดเปลี่ยนตามระดับค่า)
+      $q('.trend-panel').style.setProperty('--trend-c', metricColor());
       renderChart();
   }
 
@@ -239,12 +245,33 @@ export function startDashboard(): () => void {
   var syncRaf = 0;
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStatValues);
 
+  // การ์ดสภาพอากาศที่เปลี่ยนสีตามค่า: ไม่มีค่า (null) = กลับไปใช้สีประจำการ์ดใน CSS
+  function setCardColor(metric: string, color: string | null) {
+      var card = $q('.weather-grid [data-metric="' + metric + '"]');
+      if (!card) return;
+      if (color) card.style.setProperty('--cx', color);
+      else card.style.removeProperty('--cx');
+  }
+
+  // สีเข้มของระดับเริ่มต้น (กรณียังไม่ได้ตั้งค่าจากหลังบ้าน)
+  function levelInk(i: number): string {
+      return TIERS[Math.min(Math.max(i, 0), TIERS.length - 1)].light;
+  }
+
   function updateCard(key: PollutantType, val: unknown) {
       var valEl = $('val-' + key);
       if (!valEl) return;
 
       var num = (val === '-' || val === null || val === undefined) ? '--' : Number(val).toFixed(key === 'co' ? 2 : 1);
       valEl.innerText = num;
+      // สีตัวเลข + ไอคอนของการ์ด (--cx) เปลี่ยนตามระดับของค่านั้นตามเกณฑ์กรมควบคุมมลพิษ ใช้สีเข้มของระดับให้อ่านง่ายบนพื้นการ์ด
+      var card = $q('.pollutants-grid [data-metric="' + key + '"]');
+      if (card) {
+          var st = getPollutantStatus(key, val);
+          var lv = tiers && tiers.length ? tiers : undefined;
+          var ink = st.level < 0 ? '#64748b' : (lv ? lv[Math.min(st.level, lv.length - 1)].light : levelInk(st.level));
+          card.style.setProperty('--cx', ink);
+      }
       fitStatValues();
 
   }
@@ -513,7 +540,10 @@ export function startDashboard(): () => void {
   function openMetricInfo(key: string, trigger: HTMLElement) {
       var info = METRIC_INFO[key];
       if (!info) return;
-      metricModal.style.setProperty('--mc', info.color);
+      // สี popup = สีการ์ดตอนนี้ (เปลี่ยนตามระดับของค่า) ไม่มีการ์ด/ไม่มีค่าใช้สีประจำค่านั้น
+      var infoCard = $q('[data-metric="' + key + '"]');
+      var infoColor = infoCard ? getComputedStyle(infoCard).getPropertyValue('--cx').trim() : '';
+      metricModal.style.setProperty('--mc', infoColor || info.color);
       $('metric-modal-icon').innerHTML = '<i class="fa-solid ' + info.icon + '"></i>';
       $('metric-modal-title').innerText = info.title;
       $('metric-modal-sub').innerText = info.sub;

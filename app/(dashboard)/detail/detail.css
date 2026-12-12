@@ -529,6 +529,7 @@
 
         .info-modal .aqi-modal-head {
             align-items: center;
+            flex-wrap: wrap;
             gap: 0.85rem;
             padding: 1.3rem 1.3rem 1.2rem 1.4rem;
             background: linear-gradient(135deg, color-mix(in srgb, var(--mc) 13%, #fff), #fff 70%);
@@ -545,22 +546,25 @@
         }
 
         .info-modal .aqi-modal-title h2 { font-size: calc((1.45rem) / var(--tz, 1)); }
-        .info-modal .aqi-modal-close { align-self: flex-start; background: rgba(255, 255, 255, 0.8); }
+        .info-modal .aqi-modal-close { background: rgba(255, 255, 255, 0.8); }
 
+        /* ค่าล่าสุดอยู่แถวของตัวเองใต้ชื่อ (ไม่ยัดไว้ข้างปุ่มปิด): ป้าย | ตัวเลข+หน่วย | สถานะชิดขวา */
         .info-hero-now {
             display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            flex-shrink: 0;
+            order: 3; /* ลงแถวล่าง (ใน markup อยู่ก่อนปุ่มปิด) */
+            flex: 0 0 100%;
+            align-items: center;
+            gap: 0.4rem 0.8rem;
+            padding-top: 0.85rem;
+            border-top: 1px solid color-mix(in srgb, var(--mc) 22%, transparent);
             line-height: 1.1;
-            text-align: right;
         }
 
         .info-hero-now:empty { display: none; }
         .info-hero-label { font-size: calc((0.75rem) / var(--tz, 1)); font-weight: 600; color: var(--text-3); }
 
         .info-hero-val {
-            font-size: calc((1.9rem) / var(--tz, 1));
+            font-size: calc((1.7rem) / var(--tz, 1));
             font-weight: 800;
             color: var(--mc);
             white-space: nowrap;
@@ -574,7 +578,7 @@
         }
 
         .info-hero-status {
-            margin-top: 0.25rem;
+            margin-left: auto;
             padding: 0.15rem 0.65rem;
             border-radius: 999px;
             background: color-mix(in srgb, var(--mc) 15%, #fff);

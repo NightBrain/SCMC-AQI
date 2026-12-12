@@ -52,6 +52,19 @@
 
 @keyframes aqiFade { from { opacity: 0; } }
 @keyframes aqiPop { from { opacity: 0; transform: translateY(1rem) scale(0.97); } }
+@keyframes aqiFadeOut { to { opacity: 0; } }
+@keyframes aqiPopOut { to { opacity: 0; transform: translateY(0.8rem) scale(0.97); } }
+@keyframes aqiSheetIn { from { opacity: 0; transform: translateY(2.5rem); } }
+@keyframes aqiSheetOut { to { opacity: 0; transform: translateY(2.5rem); } }
+
+/* ปิด popup: เล่นอนิเมชันออกก่อนซ่อน (JS ใส่ .is-closing แล้วซ่อนหลัง 200ms) */
+.aqi-modal.is-closing { pointer-events: none; }
+.aqi-modal.is-closing .aqi-modal-backdrop { animation: aqiFadeOut 0.2s ease-in forwards; }
+.aqi-modal.is-closing .aqi-modal-box { animation: aqiPopOut 0.2s ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+    .aqi-modal-backdrop, .aqi-modal-box { animation: none !important; }
+}
 
 .aqi-modal-head {
     display: flex;
@@ -274,6 +287,8 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 @media (max-width: 950px), (orientation: portrait) {
     .aqi-modal { padding: 0.6rem; align-items: flex-end; }
     .aqi-modal-box { border-radius: 1.3rem; max-height: 90dvh; }
+    .aqi-modal-box { animation-name: aqiSheetIn; animation-duration: 0.3s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    .aqi-modal.is-closing .aqi-modal-box { animation-name: aqiSheetOut; animation-duration: 0.2s; animation-timing-function: ease-in; }
     .aqi-modal-head { padding: 0.95rem 1rem; gap: 0.7rem; }
     .aqi-modal-icon { width: 2.4rem; height: 2.4rem; }
     .aqi-modal-body { padding: 0.8rem 0.8rem 1rem; }

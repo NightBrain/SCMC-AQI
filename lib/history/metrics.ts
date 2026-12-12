@@ -79,10 +79,10 @@ export function paintFor(m: Metric, v: number, ctx: PaintCtx): Paint | null {
 const SAMPLES: Partial<Record<MetricKey, number[]>> = {
   pm25: [1, 20, 30, 50, 100],
   pm10: [1, 60, 100, 150, 200],
-  o3: [10, 60, 80],
-  co: [1, 5, 10],
-  no2: [10, 60, 120],
-  so2: [10, 50, 80],
+  o3: [10, 40, 60, 100, 150],
+  co: [1, 5, 8, 15, 40],
+  no2: [10, 80, 150, 250, 400],
+  so2: [10, 150, 250, 350, 500],
 };
 
 export function legendFor(m: Metric, ctx: PaintCtx): Array<{ color: string; label: string }> {
