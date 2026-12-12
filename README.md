@@ -61,7 +61,7 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 ผู้ใช้มี 2 แบบ (เลือกเป็นแท็บตอนเพิ่มผู้ใช้):
 - **CMU Account**: ใส่อีเมล @cmu.ac.th ผู้ใช้กดปุ่ม "เข้าสู่ระบบด้วย CMU Account" แล้วล็อกอินที่หน้าของ มช. (ไม่มีรหัสผ่านเก็บในระบบนี้)
   ต้องขอ client จาก มช. (CMU EntraID) ลงทะเบียน redirect URI `https://<โดเมน>/admin/auth/cmu/callback`
-  แล้วตั้ง `CMU_OAUTH_CLIENT_ID` / `CMU_OAUTH_CLIENT_SECRET` (และ `CMU_OAUTH_REDIRECT_URI` ถ้าอยู่หลัง reverse proxy) ดู `.env.example`
+  แล้วตั้ง `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` / `MICROSOFT_TENANT_ID` (และ `MICROSOFT_REDIRECT_URI` ถ้าอยู่หลัง reverse proxy) ดู `.env.example`
   บัญชี มช. ที่ไม่ได้ถูกเพิ่มในเมนูผู้ใช้ เข้าไม่ได้
 - **ทั่วไป**: ชื่อผู้ใช้ + รหัสผ่านที่ตั้งในหน้าผู้ใช้ (เก็บแบบ hash)
 

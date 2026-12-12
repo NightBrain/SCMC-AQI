@@ -1,10 +1,12 @@
 // เข้าสู่ระบบด้วย CMU Account (OpenID Connect: authorization code + PKCE)
-// ค่าเริ่มต้นใช้ CMU EntraID (Microsoft Entra ID ของ มช.) ตั้ง issuer อื่นได้ทาง CMU_OAUTH_ISSUER
-// ตั้ง CMU_OAUTH_CLIENT_ID + CMU_OAUTH_CLIENT_SECRET = เปิดปุ่ม "เข้าสู่ระบบด้วย CMU Account"
+// ใช้ Microsoft Entra ID (CMU EntraID) ตั้งค่าด้วย env 4 ตัว: MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET,
+// MICROSOFT_REDIRECT_URI, MICROSOFT_TENANT_ID (ไม่ตั้ง tenant = ใช้โดเมน cmu.ac.th)
+// ตั้ง MICROSOFT_CLIENT_ID + MICROSOFT_CLIENT_SECRET = เปิดปุ่ม "เข้าสู่ระบบด้วย CMU Account"
 import { createHash, randomBytes } from 'node:crypto';
 import { CMU_DOMAIN } from './user-rules';
 
 export const DEFAULT_ISSUER = 'https://login.microsoftonline.com/cmu.ac.th/v2.0';
+const ISSUER_BASE = 'https://login.microsoftonline.com/';
 export const OAUTH_COOKIE = 'scmc_oauth';
 export const CALLBACK_PATH = '/admin/auth/cmu/callback';
 
@@ -22,19 +24,18 @@ export type CmuConfig = {
 };
 
 export function cmuConfig(env: NodeJS.ProcessEnv = process.env): CmuConfig | null {
-  const clientId = env.CMU_OAUTH_CLIENT_ID?.trim();
-  const clientSecret = env.CMU_OAUTH_CLIENT_SECRET?.trim();
+  const clientId = env.MICROSOFT_CLIENT_ID?.trim();
+  const clientSecret = env.MICROSOFT_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
-  const issuer = (env.CMU_OAUTH_ISSUER?.trim() || DEFAULT_ISSUER).replace(/\/+$/, '');
-  // รูปโปรไฟล์: ตั้ง CMU_OAUTH_PHOTO_URL เอง ("off" = ไม่ดึง) หรือใช้ Microsoft Graph เมื่อเป็น EntraID
-  const photoEnv = env.CMU_OAUTH_PHOTO_URL?.trim();
-  const photoUrl = photoEnv === 'off' ? null : photoEnv || (/^https:\/\/login\.microsoftonline\.com\//.test(issuer) ? GRAPH_PHOTO_URL : null);
+  const tenant = env.MICROSOFT_TENANT_ID?.trim();
+  const issuer = tenant ? ISSUER_BASE + encodeURIComponent(tenant) + '/v2.0' : DEFAULT_ISSUER;
   return {
     issuer,
     clientId,
     clientSecret,
-    redirectUri: env.CMU_OAUTH_REDIRECT_URI?.trim() || null,
-    photoUrl,
+    redirectUri: env.MICROSOFT_REDIRECT_URI?.trim() || null,
+    // รูปโปรไฟล์ดึงจาก Microsoft Graph (ใช้ access token ที่ได้ตอนล็อกอิน)
+    photoUrl: GRAPH_PHOTO_URL,
   };
 }
 

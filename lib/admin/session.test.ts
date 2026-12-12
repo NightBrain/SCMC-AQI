@@ -71,10 +71,23 @@ describe('CMU Account (OIDC)', async () => {
   const ok = { iss: 'https://idp/t/v2.0', aud: 'cid', exp: 2_000, nonce: 'n1', preferred_username: 'Somchai.K@CMU.AC.TH', name: 'สมชาย' };
   const expect1 = { issuer: 'https://idp/t/v2.0', clientId: 'cid', nonce: 'n1', now: 1_000_000 };
 
-  test('config needs client id + secret; issuer defaults to CMU EntraID', () => {
+  test('config reads the MICROSOFT_* variables; issuer defaults to the cmu.ac.th tenant', () => {
     expect(cmuConfig({} as NodeJS.ProcessEnv)).toBeNull();
-    const c = cmuConfig({ CMU_OAUTH_CLIENT_ID: 'a', CMU_OAUTH_CLIENT_SECRET: 'b' } as unknown as NodeJS.ProcessEnv)!;
+    expect(cmuConfig({ MICROSOFT_CLIENT_ID: 'a' } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    const c = cmuConfig({ MICROSOFT_CLIENT_ID: 'a', MICROSOFT_CLIENT_SECRET: 'b' } as unknown as NodeJS.ProcessEnv)!;
     expect(c.issuer).toBe('https://login.microsoftonline.com/cmu.ac.th/v2.0');
+    expect(c.redirectUri).toBeNull();
+  });
+
+  test('tenant id and redirect URI come from MICROSOFT_TENANT_ID / MICROSOFT_REDIRECT_URI', () => {
+    const c = cmuConfig({
+      MICROSOFT_CLIENT_ID: 'a',
+      MICROSOFT_CLIENT_SECRET: 'b',
+      MICROSOFT_TENANT_ID: '11111111-2222-3333-4444-555555555555',
+      MICROSOFT_REDIRECT_URI: 'https://c-air.scmc.cmu.ac.th/admin/auth/cmu/callback',
+    } as unknown as NodeJS.ProcessEnv)!;
+    expect(c.issuer).toBe('https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0');
+    expect(c.redirectUri).toBe('https://c-air.scmc.cmu.ac.th/admin/auth/cmu/callback');
   });
 
   test('authorize URL carries state, nonce and S256 PKCE', () => {

@@ -158,7 +158,7 @@ export default function UsersTable({ users, meId, dbReady, cmu }: { users: Admin
             <ActionForm action={createCmuUser} submit="เพิ่มผู้ใช้ CMU" className="stack-form" onDone={close} onCancel={close}>
               {!cmu.enabled ? (
                 <p className="banner banner-warn">
-                  ยังไม่ได้ตั้งค่า CMU OAuth (<code>CMU_OAUTH_CLIENT_ID</code> / <code>CMU_OAUTH_CLIENT_SECRET</code>) เพิ่มรายชื่อไว้ก่อนได้
+                  ยังไม่ได้ตั้งค่า Microsoft OAuth (<code>MICROSOFT_CLIENT_ID</code> / <code>MICROSOFT_CLIENT_SECRET</code>) เพิ่มรายชื่อไว้ก่อนได้
                   แต่ปุ่มเข้าสู่ระบบด้วย CMU Account จะขึ้นเมื่อตั้งค่าแล้ว
                 </p>
               ) : null}

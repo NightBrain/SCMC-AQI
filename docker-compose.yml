@@ -18,12 +18,12 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgres://scmc:${DB_PASSWORD}@db:5432/scmc_aqi}
       # กุญแจเซ็น cookie ของหลังบ้าน (สุ่มยาว ๆ เช่น openssl rand -hex 32) ไม่ตั้ง = ต้องล็อกอินใหม่ทุกครั้งที่ restart
       SESSION_SECRET: ${SESSION_SECRET:-}
-      # เข้าสู่ระบบด้วย CMU Account (CMU EntraID / OpenID Connect) ตั้ง CLIENT_ID + SECRET = เปิดปุ่มในหน้าเข้าสู่ระบบ
+      # เข้าสู่ระบบด้วย CMU Account (Microsoft Entra ID / OpenID Connect) ตั้ง CLIENT_ID + SECRET = เปิดปุ่มในหน้าเข้าสู่ระบบ
       # redirect URI ที่ต้องลงทะเบียนกับ มช.: https://<โดเมน>/admin/auth/cmu/callback
-      CMU_OAUTH_CLIENT_ID: ${CMU_OAUTH_CLIENT_ID:-}
-      CMU_OAUTH_CLIENT_SECRET: ${CMU_OAUTH_CLIENT_SECRET:-}
-      CMU_OAUTH_REDIRECT_URI: ${CMU_OAUTH_REDIRECT_URI:-}
-      CMU_OAUTH_ISSUER: ${CMU_OAUTH_ISSUER:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_REDIRECT_URI: ${MICROSOFT_REDIRECT_URI:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
       CMU_ALLOWED_DOMAIN: ${CMU_ALLOWED_DOMAIN:-}
       # token ของ WAQI / API key ของ OpenAQ สำหรับสถานีที่เลือกแหล่งข้อมูลนั้น ไม่ตั้ง = ตั้งในหลังบ้านแทน (ปุ่ม WAQI key / OpenAQ key หน้ารายการสถานี)
       WAQI_API_TOKEN: ${WAQI_API_TOKEN:-}
