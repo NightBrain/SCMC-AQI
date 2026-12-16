@@ -9,7 +9,8 @@ pipeline {
         nodejs 'node-24'
     }
     triggers {
-        pollSCM('H/5 * * * *')
+        // เช็กโค้ดใหม่ทุกนาที (GitHub แจ้งมาที่ Jenkins เองไม่ได้ เพราะ Jenkins อยู่ในเครือข่ายภายใน)
+        pollSCM('* * * * *')
     }
     options {
         disableConcurrentBuilds()

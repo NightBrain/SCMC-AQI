@@ -48,7 +48,7 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 
 ## Deploy ด้วย Jenkins
 
-push เข้า `main` → Jenkins (เช็กทุก ~5 นาที) ติดตั้ง build ตรวจชนิดข้อมูล และรันเทสต์ → ผ่านแล้วจึงส่งเว็บที่ build เสร็จทาง SSH ให้ `scripts/deploy.sh` เปิดบน server
+push เข้า `main` → Jenkins (เช็กทุก 1 นาที) ติดตั้ง build ตรวจชนิดข้อมูล และรันเทสต์ → ผ่านแล้วจึงส่งเว็บที่ build เสร็จทาง SSH ให้ `scripts/deploy.sh` เปิดบน server
 server ไม่ได้ build เอง เพราะ build ใช้ RAM ราว 1 GB ถ้าทำบน server เล็กที่มีเว็บอื่นอยู่ด้วยจะทำให้ทุกเว็บช้า **อย่ารัน `docker compose up --build` บน server นั้น**
 ถ้า build หรือเทสต์ไม่ผ่านจะไม่แตะ server ถ้าเวอร์ชันใหม่เปิดไม่ขึ้นจะกลับไปใช้ image เดิมให้เอง `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
 หลัง deploy สำเร็จจะลบ image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน ไม่แตะ container, image และ volume ของเว็บอื่น
