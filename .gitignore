@@ -6,6 +6,7 @@ node_modules
 next-env.d.ts
 public/js
 release.tar.gz
+backups/
 .env
 .env.*
 !.env.example

@@ -20,7 +20,7 @@ cp .env.example .env   # แล้วใส่ DB_PASSWORD / SESSION_SECRET (ค
 docker compose up -d --build
 ```
 
-compose มี 2 container: `scmc-aqi` (เว็บ) และ `scmc-aqi-db` (PostgreSQL 17 ของหลังบ้าน เก็บข้อมูลใน volume `pgdata` ไม่เปิด port ออกนอก)
+compose มี 3 container: `scmc-aqi` (เว็บ), `scmc-aqi-db` (PostgreSQL 17 ของหลังบ้าน เก็บข้อมูลใน volume `pgdata` ไม่เปิด port ออกนอก) และ `scmc-aqi-db-backup` (สำรองฐานข้อมูล)
 
 เปิด `http://<server>:6500/` (หมายเหตุ: Docker เปิด port ผ่าน iptables โดยตรง กฎของ `ufw` อาจไม่มีผล
 ถ้าไม่อยากเปิดออกอินเทอร์เน็ต ให้ผูกกับ `127.0.0.1` แล้วให้ reverse proxy รับหน้าด่านแทน)
@@ -51,6 +51,7 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 push เข้า `main` → Jenkins (เช็กทุก ~5 นาที) ติดตั้ง build ตรวจชนิดข้อมูล และรันเทสต์ → ผ่านแล้วจึงส่งเว็บที่ build เสร็จทาง SSH ให้ `scripts/deploy.sh` เปิดบน server
 server ไม่ได้ build เอง เพราะ build ใช้ RAM ราว 1 GB ถ้าทำบน server เล็กที่มีเว็บอื่นอยู่ด้วยจะทำให้ทุกเว็บช้า **อย่ารัน `docker compose up --build` บน server นั้น**
 ถ้า build หรือเทสต์ไม่ผ่านจะไม่แตะ server ถ้าเวอร์ชันใหม่เปิดไม่ขึ้นจะกลับไปใช้ image เดิมให้เอง `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
+หลัง deploy สำเร็จจะลบ image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน ไม่แตะ container, image และ volume ของเว็บอื่น
 
 ห้ามแก้ไฟล์ของโปรเจกต์บน server โดยตรง (deploy จะหยุดและแจ้งเตือน) ให้แก้ในเครื่องแล้ว push
 
@@ -101,7 +102,30 @@ DB_PASSWORD=ค่าจาก openssl rand -hex 24
 SESSION_SECRET=ค่าจาก openssl rand -hex 32
 ```
 
-สำรองข้อมูล: `docker exec scmc-aqi-db pg_dump -U scmc scmc_aqi > scmc_aqi.sql`
+### สำรองและกู้คืนฐานข้อมูล
+
+container `scmc-aqi-db-backup` สำรองลงโฟลเดอร์ `backups/` บน server ให้เอง แต่ละแบบเก็บ 4 ไฟล์ล่าสุด
+
+| ไฟล์ | เมื่อไร |
+|---|---|
+| `weekly-*.sql.gz` | ทุกวันอาทิตย์ 03:00 |
+| `before-deploy-*.sql.gz` | ก่อนเปิดเวอร์ชันใหม่ทุกครั้ง ถ้าสำรองไม่สำเร็จจะไม่ deploy |
+
+ไฟล์อยู่บน server เครื่องเดียวกับฐานข้อมูล ถ้าดิสก์เสียจะหายไปด้วย ควรคัดลอกไปเก็บที่อื่นเป็นระยะ
+
+```bash
+docker exec scmc-aqi-db-backup ls -lh /backups                               # ดูไฟล์ที่มี
+docker exec scmc-aqi-db-backup sh /scripts/backup-db.sh weekly               # สำรองเดี๋ยวนี้
+docker cp scmc-aqi-db-backup:/backups/<ชื่อไฟล์> .                            # คัดลอกออกมา
+```
+
+กู้คืน (**ข้อมูลปัจจุบันจะถูกแทนด้วยข้อมูลในไฟล์**) หยุดเว็บก่อน แล้วค่อยเปิดกลับ:
+
+```bash
+docker stop scmc-aqi
+docker exec scmc-aqi-db-backup sh -c 'gunzip -c /backups/<ชื่อไฟล์> | psql "$DATABASE_URL" -q -1 -v ON_ERROR_STOP=1'
+docker start scmc-aqi
+```
 
 **ใช้ PostgreSQL ที่มีอยู่แล้วแทน**: สร้าง database กับ user ให้แอป แล้วตั้ง `DATABASE_URL` ใน `.env`
 (service `db` ยังถูกสร้างอยู่ ถ้าไม่ใช้ให้ลบออกจาก `docker-compose.yml` พร้อม `depends_on`)

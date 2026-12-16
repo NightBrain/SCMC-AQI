@@ -106,5 +106,43 @@ services:
       retries: 5
       start_period: 20s
 
+  # สำรองฐานข้อมูลลงโฟลเดอร์ backups/ ทุกวันอาทิตย์ 03:00 เก็บ 4 ไฟล์ล่าสุด (ดู scripts/backup-db.sh)
+  # เปิดครั้งแรกที่ยังไม่มีไฟล์ จะสำรองให้ทันที 1 ไฟล์
+  db-backup:
+    image: postgres:17-alpine
+    container_name: scmc-aqi-db-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Bangkok
+      # ต้องเป็นฐานเดียวกับ service app
+      DATABASE_URL: ${DATABASE_URL:-postgres://scmc:${DB_PASSWORD}@db:5432/scmc_aqi}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backups:/backups
+      - ./scripts:/scripts:ro
+    command:
+      - sh
+      - -c
+      - |
+        echo '0 3 * * 0 sh /scripts/backup-db.sh weekly >/proc/1/fd/1 2>&1' | crontab -
+        ls /backups/weekly-*.sql.gz >/dev/null 2>&1 || sh /scripts/backup-db.sh weekly
+        exec crond -f
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    cpu_shares: 256
+    pids_limit: 50
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   pgdata:

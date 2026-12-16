@@ -31,23 +31,35 @@ main() {
   git merge --quiet --ff-only "$commit"
   [ "$(git rev-parse HEAD)" = "$commit" ] || fail "server ใช้โค้ดที่ใหม่กว่า commit นี้อยู่แล้ว"
 
-  # จำ image ที่รันอยู่ไว้ เผื่อตัวใหม่เปิดไม่ขึ้น
-  local container name="" old=""
+  # ตั้งชื่อสำรองให้ image ที่รันอยู่ เผื่อตัวใหม่เปิดไม่ขึ้น (ถ้าไม่มีชื่อ Docker บางแบบจะลบทิ้งทันทีที่มีตัวใหม่มาแทน)
+  local container name="scmc-aqi:latest" previous=""
   container="$(docker compose ps -q app)"
   if [ -n "$container" ]; then
     name="$(docker inspect -f '{{.Config.Image}}' "$container")"
-    old="$(docker inspect -f '{{.Image}}' "$container")"
+    previous="${name%:*}:previous"
+    docker tag "$(docker inspect -f '{{.Image}}' "$container")" "$previous"
   fi
 
   # ใช้ขั้น runner ใน Dockerfile แต่เอาไฟล์จาก Jenkins แทนขั้น build (แค่คัดลอกไฟล์ ไม่รัน npm)
-  docker buildx build --load --target runner --build-context build="$release" -t "${name:-scmc-aqi:latest}" .
+  docker buildx build --load --target runner --build-context build="$release" -t "$name" .
+
+  # สำรองฐานข้อมูลก่อน เพราะเวอร์ชันใหม่อาจแก้ตาราง ซึ่งย้อนเวอร์ชันเว็บแล้วข้อมูลไม่กลับมา
+  if [ -n "$(docker compose ps -q db-backup)" ]; then
+    docker compose exec -T db-backup sh /scripts/backup-db.sh before-deploy </dev/null || fail "สำรองฐานข้อมูลไม่สำเร็จ จึงยังไม่เปิดเวอร์ชันใหม่ เว็บเดิมยังรันอยู่"
+  fi
+
   if ! docker compose up -d --no-build --wait --wait-timeout 180; then
     docker compose logs --tail 30 app >&2 || true
-    [ -n "$old" ] || fail "เว็บเปิดไม่ขึ้น และไม่มีเวอร์ชันเดิมให้กลับไปใช้"
-    docker tag "$old" "$name"
+    [ -n "$previous" ] || fail "เว็บเปิดไม่ขึ้น และไม่มีเวอร์ชันเดิมให้กลับไปใช้"
+    docker tag "$previous" "$name"
     docker compose up -d --no-build --wait --wait-timeout 180 || fail "เว็บเปิดไม่ขึ้น และกลับไปเวอร์ชันเดิมไม่สำเร็จ"
     fail "เวอร์ชันใหม่เปิดไม่ขึ้น กลับไปใช้เวอร์ชันเดิมแล้ว"
   fi
+
+  # คืนพื้นที่: image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน (ลบไม่ได้ก็ไม่ถือว่า deploy พัง)
+  # ห้ามใช้ docker system prune / volume prune: server นี้มีเว็บอื่น ของเว็บอื่นที่ปิดไว้จะหายไปด้วย
+  if [ -n "$previous" ]; then docker image rm "$previous" >/dev/null || true; fi
+  docker builder prune -f --filter until=168h | tail -1 || true
   echo "deploy: สำเร็จ ($commit)"
 }
 
