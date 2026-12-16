@@ -46,6 +46,28 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 
 > เว็บนี้เคยอยู่บน GitHub Pages ซึ่งรัน Next.js ไม่ได้ จอ signage ที่ชี้ URL เดิมต้องเปลี่ยนไปชี้ URL ของ server ใหม่
 
+## Deploy ด้วย Jenkins
+
+push เข้า `main` → Jenkins (เช็กทุก ~5 นาที) ติดตั้ง ตรวจชนิดข้อมูล และรันเทสต์ → ผ่านแล้วจึง SSH ไปสั่ง `scripts/deploy.sh` บน server
+ถ้าเทสต์ไม่ผ่านจะไม่แตะ server ถ้าเวอร์ชันใหม่เปิดไม่ขึ้นจะกลับไปใช้ image เดิมให้เอง `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
+
+ห้ามแก้ไฟล์ของโปรเจกต์บน server โดยตรง (deploy จะหยุดและแจ้งเตือน) ให้แก้ในเครื่องแล้ว push
+
+ตั้งครั้งแรก:
+
+1. Jenkins: plugin **NodeJS** และ Tools → NodeJS ชื่อ `node-24`
+2. server: clone โปรเจกต์ไว้ที่ branch `main` โดยต้อง `git fetch` ได้โดยไม่ถามรหัส แล้วรันในโฟลเดอร์โปรเจกต์
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+ssh-keygen -q -t ed25519 -N '' -C jenkins-c-air-scmc -f ~/jenkins-key
+printf '\ncommand="%s/scripts/deploy.sh",restrict %s\n' "$PWD" "$(cat ~/jenkins-key.pub)" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+3. Jenkins → Credentials: `c-air-scmc-ssh` (SSH Username with private key: user ของ server และเนื้อไฟล์ `~/jenkins-key`) กับ `c-air-scmc-host` (Secret text: IP ของ server) แล้วลบไฟล์ `~/jenkins-key*` บน server
+4. งานใน Jenkins: Pipeline → **Pipeline script from SCM** → Git, branch `*/main`, Script Path `Jenkinsfile` แล้วกด Build Now หนึ่งครั้งเพื่อเริ่มเช็กอัตโนมัติ
+
 ## หลังบ้าน (`/admin`)
 
 ผู้ดูแลแก้ได้โดยไม่ต้อง redeploy:

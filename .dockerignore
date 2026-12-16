@@ -13,4 +13,5 @@ public/js
 *.md
 Dockerfile
 docker-compose.yml
+Jenkinsfile
 .dockerignore
