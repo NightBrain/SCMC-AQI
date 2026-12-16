@@ -1,10 +1,11 @@
-// มีโค้ดใหม่ใน main → ทดสอบบน Jenkins → ผ่านแล้วจึงสั่ง server ให้ดึงโค้ดและ deploy
-// ถ้าทดสอบไม่ผ่าน จะหยุดก่อนถึงขั้น Deploy และไม่แตะ server เลย
+// มีโค้ดใหม่ใน main → build และทดสอบบน Jenkins → ผ่านแล้วจึงส่งเว็บที่ build เสร็จไปเปิดบน server
+// ถ้าขั้นไหนไม่ผ่าน จะหยุดก่อนถึงขั้น Deploy และไม่แตะ server เลย
+// ห้ามย้ายขั้น build ไปทำบน server: server มี RAM น้อยและรันเว็บอื่นอยู่ด้วย
 // สิ่งที่ต้องตั้งใน Jenkins และบน server ครั้งแรก: README หัวข้อ "Deploy ด้วย Jenkins"
 pipeline {
     agent any
     tools {
-        // ใช้รันเทสต์เท่านั้น (Node 26 ต้องใช้ libatomic ซึ่งไม่มีใน image ของ Jenkins) ตัวเว็บยังใช้ Node ตาม Dockerfile
+        // ใช้ build และรันเทสต์ (Node 26 ต้องใช้ libatomic ซึ่งไม่มีใน image ของ Jenkins) ตอนเปิดเว็บยังใช้ Node ตาม Dockerfile
         nodejs 'node-24'
     }
     triggers {
@@ -21,8 +22,18 @@ pipeline {
                 sh 'npm ci --no-audit --no-fund'
             }
         }
+        stage('Build') {
+            environment {
+                SKIP_BUILD_TYPECHECK = '1'
+                NEXT_TELEMETRY_DISABLED = '1'
+            }
+            steps {
+                sh 'npm run build'
+            }
+        }
         stage('ทดสอบ') {
             steps {
+                // ตรวจหลัง build เพราะ Next สร้างชนิดข้อมูลของแต่ละหน้าไว้ใน .next
                 sh 'npx tsc --noEmit'
                 sh 'npm test'
             }
@@ -33,11 +44,12 @@ pipeline {
                     sshUserPrivateKey(credentialsId: 'c-air-scmc-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
                     string(credentialsId: 'c-air-scmc-host', variable: 'SSH_HOST')
                 ]) {
-                    // ส่งไปแค่เลข commit ที่ทดสอบผ่าน ฝั่ง server รันได้เฉพาะ scripts/deploy.sh
+                    // ส่งไฟล์ที่ build แล้วกับเลข commit ไปให้ scripts/deploy.sh บน server (กุญแจนี้สั่งอย่างอื่นไม่ได้)
                     sh '''
+                        tar -czf release.tar.gz .next/standalone .next/static public
                         ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
                             -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=30 \
-                            "$SSH_USER@$SSH_HOST" "$GIT_COMMIT"
+                            "$SSH_USER@$SSH_HOST" "release $GIT_COMMIT" < release.tar.gz
                     '''
                 }
             }

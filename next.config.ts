@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   agentRules: false,
+  // Jenkins ตรวจ TypeScript แยกในขั้นทดสอบแล้ว จึงไม่ตรวจซ้ำตอน build (ใช้ RAM มากจนเครื่องเล็กค้าง) build แบบอื่นยังตรวจตามปกติ
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === '1' },
   // ไลบรารี PostgreSQL โหลดจาก node_modules ตรง ๆ (ไม่ bundle) เพราะมี optional dependency ที่ bundler หาไม่เจอ
   serverExternalPackages: ['pg'],
   // ลิงก์/บุ๊กมาร์กเดิมที่ชี้ /v2 ยังใช้ได้
