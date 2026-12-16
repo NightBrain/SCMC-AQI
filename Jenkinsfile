@@ -56,4 +56,14 @@ pipeline {
             }
         }
     }
+    post {
+        always {
+            // ส่งผลเข้า Discord ด้วยสคริปต์ที่อยู่ใน Jenkins ใช้ร่วมกันทุกเว็บ ถ้าส่งไม่ได้ ผลของ build ไม่เปลี่ยน
+            catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS') {
+                withCredentials([string(credentialsId: 'discord-webhook', variable: 'DISCORD_WEBHOOK')]) {
+                    sh "php \"\$JENKINS_HOME/discord/notify.php\" aqi ${currentBuild.currentResult} ${currentBuild.duration}"
+                }
+            }
+        }
+    }
 }
