@@ -1,13 +1,9 @@
-// มีโค้ดใหม่ใน main → build และทดสอบบน Jenkins → ผ่านแล้วจึงส่งเว็บที่ build เสร็จไปเปิดบน server
+// มีโค้ดใหม่ใน main → build และทดสอบใน Docker บน Jenkins → ผ่านแล้วส่ง image เข้า Registry ให้ server ดึงไปเปิด
 // ถ้าขั้นไหนไม่ผ่าน จะหยุดก่อนถึงขั้น Deploy และไม่แตะ server เลย
 // ห้ามย้ายขั้น build ไปทำบน server: server มี RAM น้อยและรันเว็บอื่นอยู่ด้วย
 // สิ่งที่ต้องตั้งใน Jenkins และบน server ครั้งแรก: README หัวข้อ "Deploy ด้วย Jenkins"
 pipeline {
     agent any
-    tools {
-        // ใช้ build และรันเทสต์ (Node 26 ต้องใช้ libatomic ซึ่งไม่มีใน image ของ Jenkins) ตอนเปิดเว็บยังใช้ Node ตาม Dockerfile
-        nodejs 'node-24'
-    }
     triggers {
         // เช็กโค้ดใหม่ทุกนาที (GitHub แจ้งมาที่ Jenkins เองไม่ได้ เพราะ Jenkins อยู่ในเครือข่ายภายใน)
         pollSCM('* * * * *')
@@ -18,39 +14,25 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
     stages {
-        stage('ติดตั้ง') {
+        stage('Build และทดสอบ') {
             steps {
-                sh 'npm ci --no-audit --no-fund'
-            }
-        }
-        stage('Build') {
-            environment {
-                SKIP_BUILD_TYPECHECK = '1'
-                NEXT_TELEMETRY_DISABLED = '1'
-            }
-            steps {
-                sh 'npm run build'
-            }
-        }
-        stage('ทดสอบ') {
-            steps {
-                // ตรวจหลัง build เพราะ Next สร้างชนิดข้อมูลของแต่ละหน้าไว้ใน .next
-                sh 'npx tsc --noEmit'
-                sh 'npm test'
+                // ใช้ Node รุ่นที่เขียนใน Dockerfile ไม่ใช่ของ Jenkins (build-image อยู่ใน image ของ Jenkins)
+                sh 'build-image --check --target test .'
             }
         }
         stage('Deploy') {
             steps {
                 withCredentials([
+                    usernamePassword(credentialsId: 'registry-push', usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_PASSWORD'),
                     sshUserPrivateKey(credentialsId: 'c-air-scmc-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
                     string(credentialsId: 'c-air-scmc-host', variable: 'SSH_HOST')
                 ]) {
-                    // ส่งไฟล์ที่ build แล้วกับเลข commit ไปให้ scripts/deploy.sh บน server (กุญแจนี้สั่งอย่างอื่นไม่ได้)
+                    // ส่ง image เข้า Registry แล้วบอก scripts/deploy.sh บน server ให้ดึงตัวนี้ไปเปิด (กุญแจนี้สั่งอย่างอื่นไม่ได้)
                     sh '''
-                        tar -czf release.tar.gz .next/standalone .next/static public
+                        image=$(build-image scmc-aqi --target runner .)
                         ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
                             -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=30 \
-                            "$SSH_USER@$SSH_HOST" "release $GIT_COMMIT" < release.tar.gz
+                            "$SSH_USER@$SSH_HOST" "image $GIT_COMMIT ${image##*@}" < /dev/null
                     '''
                 }
             }

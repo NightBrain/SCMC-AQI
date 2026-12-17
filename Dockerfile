@@ -13,6 +13,12 @@ COPY . .
 # next/font/google ดาวน์โหลดฟอนต์ตอน build แล้วฝังไว้ในอิมเมจ (ตอนรันไม่ต้องออกเน็ตไป Google)
 RUN npm run build
 
+# Jenkins รันขั้นนี้ก่อน deploy ทุกครั้ง ไม่อยู่ใน image ที่ใช้เปิดเว็บ
+FROM build AS test
+# ตรวจหลัง build เพราะ Next สร้างชนิดข้อมูลของแต่ละหน้าไว้ใน .next
+RUN npx tsc --noEmit
+RUN npm test
+
 FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \

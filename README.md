@@ -48,7 +48,8 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 
 ## Deploy ด้วย Jenkins
 
-push เข้า `main` → Jenkins (เช็กทุก 1 นาที) ติดตั้ง build ตรวจชนิดข้อมูล และรันเทสต์ → ผ่านแล้วจึงส่งเว็บที่ build เสร็จทาง SSH ให้ `scripts/deploy.sh` เปิดบน server
+push เข้า `main` → Jenkins (เช็กทุก 1 นาที) build ตรวจชนิดข้อมูล และรันเทสต์ตาม `Dockerfile` → ผ่านแล้วส่ง image เข้า Registry (`10.155.55.16:5000`) แล้วสั่งทาง SSH ให้ `scripts/deploy.sh` บน server ดึง image นั้นไปเปิด
+เปลี่ยนรุ่น Node: แก้ใน `Dockerfile` ที่เดียว ไม่ต้องแก้ Jenkins
 server ไม่ได้ build เอง เพราะ build ใช้ RAM ราว 1 GB ถ้าทำบน server เล็กที่มีเว็บอื่นอยู่ด้วยจะทำให้ทุกเว็บช้า **อย่ารัน `docker compose up --build` บน server นั้น**
 ถ้า build หรือเทสต์ไม่ผ่านจะไม่แตะ server ถ้าเวอร์ชันใหม่เปิดไม่ขึ้นจะกลับไปใช้ image เดิมให้เอง `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
 หลัง deploy สำเร็จจะลบ image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน ไม่แตะ container, image และ volume ของเว็บอื่น
@@ -58,7 +59,7 @@ Jenkins ส่งผลทุก build เป็น card เข้า Discord �
 
 ตั้งครั้งแรก:
 
-1. Jenkins: plugin **NodeJS** และ Tools → NodeJS ชื่อ `node-24`
+1. Jenkins: credential `registry-push` (Username with password ของ Registry) และ server ต้อง `docker login 10.155.55.16:5000` ไว้แล้ว
 2. server: clone โปรเจกต์ไว้ที่ branch `main` โดยต้อง `git fetch` ได้โดยไม่ถามรหัส แล้วรันในโฟลเดอร์โปรเจกต์
 
 ```bash
