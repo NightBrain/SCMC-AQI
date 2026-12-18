@@ -27,13 +27,13 @@ export interface MapEngine {
   destroy(): void;
 }
 
-// จุดศูนย์กลางใหม่ (หน่วยพิกเซลที่ระดับซูมเป้าหมาย): จอกว้าง = เลื่อนไปทางขวาของแผงซ้าย, จอแคบ = เลื่อนขึ้นเหนือแผงล่าง
+// จุดศูนย์กลางใหม่ (หน่วยพิกเซลที่ระดับซูมเป้าหมาย): จอกว้าง = เลื่อนไปทางขวาของแผงซ้าย, จอแคบ = เลื่อนขึ้นเหนือ bottom sheet
 export function panelOffset(w: number, h: number): [number, number] {
-  return w >= WIDE ? [-(Math.min(w * 0.4, 360) / 2 + 8), 0] : [0, h * 0.28];
+  return w >= WIDE ? [-(Math.min(w * 0.4, 360) / 2 + 8), 0] : [0, h * 0.24];
 }
 
-// ขอบที่ถูกหัวเว็บ/รายการ/คำอธิบายสีลอยบังอยู่ ไม่ให้หมุดไปซ่อนใต้ของพวกนั้นตอนเปิดหน้า
+// ขอบที่ถูกหัวเว็บ/แถบด้านล่างลอยบังอยู่ ไม่ให้หมุดไปซ่อนใต้ของพวกนั้นตอนเปิดหน้า
 export function startPadding(w: number) {
   const wide = w >= WIDE;
-  return wide ? { top: 96, left: 60, right: 60, bottom: 72 } : { top: 140, left: 40, right: 40, bottom: 120 };
+  return wide ? { top: 96, left: 60, right: 60, bottom: 72 } : { top: 112, left: 36, right: 36, bottom: 130 };
 }

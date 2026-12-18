@@ -151,43 +151,6 @@
   .map-glass .map-panel { background: rgba(255, 255, 255, 0.95); }
 }
 
-/* มือถือ: รายการสถานีเป็นการ์ดเลื่อนแนวนอนที่ขอบล่าง (ของเดิมไม่มีกล่องหุ้ม) คงไว้แบบนั้น */
-@media (max-width: 700px) {
-  /* แถบคำอธิบายสีเดิมวางที่ 4.6rem ซึ่งถูกกล่องหัวเว็บ (ชื่อเว็บตัด 2 บรรทัด) บังอยู่: เลื่อนลงมาใต้หัวเว็บ */
-  .map-glass .map-legend { top: 6.8rem; }
-  .map-glass .map-head { right: 0.5rem; gap: 0.5rem; }
-  /* จอแคบ: แบรนด์หดได้ (ชื่อเว็บตัด 2 บรรทัด) ให้เมนูอยู่ในจอเสมอ */
-  .map-glass .map-head .cal-brand { flex: 0 1 auto; min-width: 0; padding-right: 1rem; }
-  .map-glass .map-head .cal-actions { flex: none; padding: 0 1rem; }
-  .map-glass .map-list {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .map-glass .map-list { top: auto; max-height: none; }
-  /* มือถือไม่มีกล่องหุ้มรายการ: ช่องค้นหา / ข้อความไม่พบ เป็นกระจกของตัวเอง เหนือแถวการ์ดสถานี */
-  .map-glass .map-search,
-  .map-glass .map-none {
-    margin: 0 0.1rem 0.5rem;
-    background: rgba(255, 255, 255, 0.7);
-    -webkit-backdrop-filter: blur(1rem) saturate(160%);
-    backdrop-filter: blur(1rem) saturate(160%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 6px 20px rgba(15, 23, 42, 0.16);
-  }
-  .map-glass .map-none { padding: 0.5rem 0.9rem; border-radius: 1rem; }
-}
-
-/* จอเล็ก: กล่องหัวเว็บกว้างเต็มจอและมีแถบคำอธิบายสีอยู่ใต้ จึงไม่ให้เมนูลงบรรทัดใหม่
-   ใช้ไอคอนเปล่า (ไม่มีปุ่มแคปซูล) แทนตัวหนังสือ แบบปุ่มรีเฟรชของหน้ารายละเอียด */
-@media (max-width: 480px) {
-  .map-glass .cal-actions { gap: 0.9rem; }
-  .map-glass .map-head .cal-btn { width: auto; padding: 0.3rem 0.1rem; font-size: 1.15rem; color: var(--text-2); }
-  .map-glass .map-head .cal-btn i { display: inline; color: inherit; }
-  .map-glass .map-head .cal-btn:hover { color: var(--theme-text); border-bottom-color: transparent; }
-}
-
 /* ---------- แผงสถานี: หัวข้อใหญ่ขึ้น + ปุ่มไปหน้าอื่นเป็นปุ่มแก้วเต็มแถว ---------- */
 .map-glass .map-panel-head {
   font-size: 1.15rem;
@@ -237,3 +200,348 @@
 }
 .map-glass .map-panel-links a:active { transform: scale(0.97); }
 .map-glass .map-panel-links a:focus-visible { outline: 2px solid var(--theme-text); outline-offset: 2px; }
+
+/* ชิ้นส่วนเฉพาะมือถือ: ซ่อนบนเดสก์ท็อป (≥701px) ไม่ให้กระทบเลย์เอาต์เดิมแม้แต่พิกเซลเดียว */
+.map-search-hint,
+.map-list-x,
+.map-sheet-handle,
+.map-backdrop,
+.map-fab-locate {
+  display: none;
+}
+.map-list-head { display: contents; }
+
+/* ==========================================================
+   รีดีไซน์หน้าแผนที่เฉพาะมือถือ (≤700px) แบบแอปแผนที่สมัยใหม่:
+   - บน: แถบค้นหากระจกฝ้าแถวเดียว + แถบคำอธิบายสี 1 บรรทัดกะทัดรัด (ซ่อนเมื่อเปิดชีต)
+   - ล่าง: แถบเมนูนำทางลอย (อยู่ในระยะนิ้วโป้ง) + ปุ่มตำแหน่งของฉัน (FAB) มุมขวาล่าง
+   - รายการสถานี & การ์ดสถานี: Bottom Sheet ลื่นตา ไม่ชนแถบสีและเปิดพื้นที่แผนที่ด้านบนไว้ดูหมุดได้
+   ========================================================== */
+@media (max-width: 700px) {
+  /* หัวเว็บด้านบน: แถบค้นหากระจกฝ้าแถวเดียว */
+  .map-glass .map-head {
+    top: max(0.55rem, env(safe-area-inset-top));
+    left: 0.65rem;
+    right: 0.65rem;
+    gap: 0;
+  }
+  .map-glass .map-head .cal-brand {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    padding: 0.3rem 0.4rem 0.3rem 0.35rem;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    -webkit-backdrop-filter: blur(1.2rem) saturate(170%);
+    backdrop-filter: blur(1.2rem) saturate(170%);
+  }
+  .map-glass .map-head .cal-badge {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+  .map-glass .map-head .cal-brand-text {
+    display: none;
+  }
+
+  /* แถบคำอธิบายสี: 1 บรรทัดกะทัดรัด (เลื่อนซ้ายขวาได้บนจอเล็ก) และซ่อนอัตโนมัติเมื่อเปิดชีต */
+  .map-glass .map-legend {
+    top: calc(max(0.55rem, env(safe-area-inset-top)) + 3.45rem);
+    left: 0.65rem;
+    right: 0.65rem;
+    bottom: auto;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 0.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0.26rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.78);
+    -webkit-backdrop-filter: blur(1rem) saturate(160%);
+    backdrop-filter: blur(1rem) saturate(160%);
+    transition: opacity 0.2s ease;
+  }
+  .map-glass .map-legend::-webkit-scrollbar { display: none; }
+  .map-glass .map-legend li { flex: none; gap: 0.2rem; }
+  .map-glass .map-legend .cal-dot { width: 0.48rem; height: 0.48rem; }
+  .map-glass:has(.has-sel) .map-legend,
+  .map-glass:has(.list-open) .map-legend {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* แถบเมนูนำทางล่าง (Floating Bottom Dock): เหนือแถบ Google copyright พอดี อยู่ในระยะนิ้วโป้ง */
+  .map-glass .map-head .cal-actions {
+    position: fixed;
+    left: 0.65rem;
+    right: 0.65rem;
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+    z-index: 1200;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.28rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.82);
+    -webkit-backdrop-filter: blur(1.2rem) saturate(170%);
+    backdrop-filter: blur(1.2rem) saturate(170%);
+    transition: opacity 0.2s ease;
+  }
+  .map-glass .map-head .cal-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.36rem;
+    width: auto;
+    height: 2.55rem;
+    padding: 0 0.35rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+  }
+  .map-glass .map-head .cal-btn i {
+    display: inline;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .map-glass .map-head .cal-btn-text {
+    display: inline;
+  }
+  .map-glass .map-head .cal-btn:hover,
+  .map-glass .map-head .cal-btn:active {
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--theme-text);
+    border-bottom-color: transparent;
+  }
+  .map-glass .map-head .cal-btn:hover i,
+  .map-glass .map-head .cal-btn:active i {
+    color: var(--theme-text);
+  }
+  .map-glass:has(.has-sel) .map-head .cal-actions,
+  .map-glass:has(.list-open) .map-head .cal-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ปุ่มตำแหน่งของฉันแบบ FAB มุมขวาล่าง เหนือแถบเมนู */
+  .map-glass .map-fab-locate {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(5.45rem + env(safe-area-inset-bottom));
+    z-index: 1200;
+    width: 2.9rem;
+    height: 2.9rem;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--glass-edge);
+    background: rgba(255, 255, 255, 0.84);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(1rem) saturate(160%);
+    backdrop-filter: blur(1rem) saturate(160%);
+    color: var(--text-1);
+    font-size: 1.05rem;
+    cursor: pointer;
+    transition: transform 0.15s, color 0.2s, background 0.2s;
+  }
+  .map-glass .map-fab-locate:active { transform: scale(0.92); }
+  .map-glass .map-fab-locate.is-on { color: #fff; background: var(--theme-text); border-color: transparent; }
+  .map-glass .map-fab-locate.is-busy i { animation: me-spin 1s linear infinite; }
+  .map-glass .has-sel .map-fab-locate,
+  .map-glass .list-open .map-fab-locate {
+    display: none;
+  }
+
+  /* พื้นหลังจางหลังชีตรายการสถานี (แตะปิดได้) */
+  .map-glass .map-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1290;
+    background: rgba(15, 23, 42, 0.22);
+  }
+
+  /* ขีดจับด้านบนของ Bottom Sheet */
+  .map-glass .map-sheet-handle {
+    display: block;
+    width: 2.4rem;
+    height: 0.26rem;
+    margin: 0 auto 0.65rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.2);
+    flex: none;
+  }
+
+  /* ชีตรายการสถานี + ค้นหา (Bottom Sheet แนวตั้ง อ่านชื่อสถานีเต็ม ๆ ไม่ถูกตัด) */
+  .map-glass .map-list {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    z-index: 1350;
+    width: 100%;
+    max-height: 76dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0.55rem 0.95rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 1.5rem 1.5rem 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-bottom: 0;
+    background: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+    backdrop-filter: blur(1.4rem) saturate(170%);
+    box-shadow: 0 -0.8rem 2.4rem -0.6rem rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+  }
+  .map-glass .map-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+    flex: none;
+  }
+  .map-glass .map-title {
+    display: block;
+    margin: 0;
+    font-size: 1.08rem;
+  }
+  .map-glass .map-list-x {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.08);
+    color: var(--text-1);
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .map-glass .map-search {
+    flex: none;
+    margin: 0 0 0.65rem;
+    padding: 0.55rem 0.9rem;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+  }
+  .map-glass .map-search input {
+    font-size: 1rem; /* 16px: กัน iOS Safari ซูมหน้าจออัตโนมัติตอนแตะพิมพ์ */
+  }
+  .map-glass .map-none {
+    margin: 0 0 0.5rem;
+    padding: 0.5rem 0.2rem;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .map-glass .map-stations {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.05rem 0 0.2rem;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .map-glass .map-stations li { flex: initial; min-width: 0; }
+  .map-glass .map-st {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .map-glass .map-st-aqi { width: 2.55rem; height: 2.55rem; font-size: 0.98rem; }
+  .map-glass .map-st-text b { font-size: 0.92rem; }
+  .map-glass .map-st-logo { height: 1rem; max-width: 3.2rem; }
+
+  /* ชีตการ์ดรายละเอียดสถานีที่เลือก (Bottom Sheet กะทัดรัด ไม่ชนแถบสี เปิดแผนที่ด้านบนให้เห็นหมุด) */
+  .map-glass .map-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    z-index: 1350;
+    width: 100%;
+    max-height: 62dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.55rem 1rem calc(0.95rem + env(safe-area-inset-bottom));
+    border-radius: 1.5rem 1.5rem 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-bottom: 0;
+    background: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+    backdrop-filter: blur(1.4rem) saturate(170%);
+    box-shadow: 0 -0.8rem 2.4rem -0.6rem rgba(15, 23, 42, 0.28);
+  }
+  .map-glass .map-panel-x {
+    top: 0.9rem;
+    right: 0.9rem;
+    width: 2.15rem;
+    height: 2.15rem;
+    background: rgba(15, 23, 42, 0.08);
+    border: 0;
+    box-shadow: none;
+  }
+  .map-glass .map-panel-head {
+    display: none;
+  }
+  .map-glass .map-panel-name {
+    margin: 0 2.5rem 0.65rem 0;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .map-glass .map-hero {
+    padding: 0.7rem 0.6rem;
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  }
+  .map-glass .map-face { width: 3.35rem; }
+  .map-glass .map-num b { font-size: 1.75rem; }
+  .map-glass .map-pill { padding: 0.35rem 0.45rem; border-radius: 0.85rem; font-size: 0.78rem; }
+  .map-glass .map-avg-note { margin: 0.5rem 0; font-size: 0.72rem; }
+  .map-glass .map-advice {
+    border-radius: 0.95rem;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  }
+  .map-glass .map-advice li {
+    padding: 0.5rem 0.85rem;
+    border-top-color: rgba(15, 23, 42, 0.07);
+  }
+  .map-glass .map-panel-links {
+    margin-top: 0.75rem;
+    gap: 0.55rem;
+  }
+  .map-glass .map-panel-links a {
+    min-height: 2.7rem;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 700px) {
+  .map-glass .map-panel { max-height: 78dvh; }
+}

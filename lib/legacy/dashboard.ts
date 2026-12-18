@@ -347,12 +347,16 @@ export function startDashboard(): () => void {
           if (!c) return;
           var off = allZeroSeries(data, WEATHER_KEYS[k]);
           c.classList.toggle('is-off', off);
-          c.classList.remove('is-wide');
+          c.classList.remove('is-wide', 'is-col2', 'is-row2');
           if (!off) shown.push(c);
       });
       grid.style.setProperty('--wn', String(Math.max(1, shown.length)));
-      // มือถือ 2 คอลัมน์: การ์ดที่เหลือเป็นเลขคี่ ใบสุดท้ายกินเต็มแถว
+      // มือถือ 2 คอลัมน์: การ์ดที่เหลือเป็นเลขคี่ ใบสุดท้ายกินเต็มแถว และติดคลาสตำแหน่งสำหรับเส้นคั่น
       if (shown.length > 1 && shown.length % 2 === 1) shown[shown.length - 1].classList.add('is-wide');
+      shown.forEach(function (c, idx) {
+          if (idx % 2 === 1 && !c.classList.contains('is-wide')) c.classList.add('is-col2');
+          if (idx >= 2) c.classList.add('is-row2');
+      });
       var sel = $q('[data-metric="' + currentMetric + '"]');
       if (sel && sel.classList.contains('is-off')) {
           var base = $q('[data-metric="pm25"]');
@@ -406,7 +410,9 @@ export function startDashboard(): () => void {
       // กราฟเตี้ย (จอกว้างแต่เตี้ย): ย่อตัวอักษรตามความสูงกล่อง ไม่ให้ขอบล่าง/ชื่อแกนกินจนเส้นกราฟแบนและตัวเลขแกนซ้อนกัน
       var fs = Math.max(9, Math.min(rem * 0.95, hgt / 7.2));
       // เว้นที่ซ้าย/ล่างให้ชื่อแกน (แกนตั้ง = ชื่อค่า (หน่วย), แกนนอน = เวลา)
-      var padL = fs * 4.6, padR = fs * 1.6, padT = fs * 1.1, padB = fs * 3.1;
+      // กราฟแคบ (โทรศัพท์): ไม่วาดชื่อแกน (หัวกราฟบอกชื่อค่า/หน่วย/ช่วงเวลาอยู่แล้ว) ให้เส้นกราฟได้พื้นที่เต็ม
+      var compact = w < 480;
+      var padL = fs * (compact ? 2.9 : 4.6), padR = fs * (compact ? 1.2 : 1.6), padT = fs * 1.1, padB = fs * (compact ? 2 : 3.1);
 
       var vals: number[] = [], times: string[] = [];
       var daily = false;
@@ -484,7 +490,7 @@ export function startDashboard(): () => void {
       // ชื่อแกน (ข้อความคงที่ของแอป ไม่ได้มาจากต้นทาง)
       var info = METRICS[currentMetric];
       var axisFs = fs * 0.92;
-      svgHtml += '<text class="axis-title" x="' + (padL + (w - padL - padR) / 2) + '" y="' + (hgt - fs * 0.3) + '" fill="' + cText + '" font-size="' + axisFs + '" font-weight="600" text-anchor="middle">' + (daily ? 'วันที่' : 'เวลา (น.)') + '</text>';
+      if (!compact) svgHtml += '<text class="axis-title" x="' + (padL + (w - padL - padR) / 2) + '" y="' + (hgt - fs * 0.3) + '" fill="' + cText + '" font-size="' + axisFs + '" font-weight="600" text-anchor="middle">' + (daily ? 'วันที่' : 'เวลา (น.)') + '</text>';
       // ชื่อแกนตั้ง: กราฟเตี้ย (จอเตี้ย) ชื่อเต็มอาจยาวกว่าความสูงกราฟ → เหลือแค่หน่วย และย่อตัวอักษรถ้ายังไม่พอ
       var yMid = hgt / 2;
       var yAvail = hgt - fs * 0.6;
@@ -492,7 +498,7 @@ export function startDashboard(): () => void {
       var yFs = axisFs;
       if (yTitle.length * yFs * 0.56 > yAvail) yTitle = info.unit;
       if (yTitle.length * yFs * 0.56 > yAvail) yFs = Math.max(fs * 0.7, yAvail / (yTitle.length * 0.56));
-      svgHtml += '<text class="axis-title" x="' + (fs * 1.05) + '" y="' + yMid + '" transform="rotate(-90 ' + (fs * 1.05) + ' ' + yMid + ')" fill="' + cText + '" font-size="' + yFs + '" font-weight="600" text-anchor="middle">' + yTitle + '</text>';
+      if (!compact) svgHtml += '<text class="axis-title" x="' + (fs * 1.05) + '" y="' + yMid + '" transform="rotate(-90 ' + (fs * 1.05) + ' ' + yMid + ')" fill="' + cText + '" font-size="' + yFs + '" font-weight="600" text-anchor="middle">' + yTitle + '</text>';
 
       svg.innerHTML = svgHtml;
       attachTooltips();

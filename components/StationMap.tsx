@@ -52,9 +52,9 @@ export default function StationMap({
   const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null); // ช่องปุ่มท้ายกล่องแบรนด์ (MapView)
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => setToolsEl(document.getElementById('map-tools')), []);
-  // เปิดรายการแล้วโฟกัสช่องค้นหาทันที
+  // เปิดรายการแล้วโฟกัสช่องค้นหาทันทีเฉพาะจอกว้าง (มือถือไม่เด้งคีย์บอร์ดทับรายการทันที)
   useEffect(() => {
-    if (listOpen) searchRef.current?.focus();
+    if (listOpen && window.innerWidth >= 701) searchRef.current?.focus();
   }, [listOpen]);
   // Esc ปิดรายการสถานี
   useEffect(() => {
@@ -203,7 +203,7 @@ export default function StationMap({
             <>
               <button
                 type="button"
-                className={'map-tool' + (listOpen ? ' is-on' : '')}
+                className={'map-tool map-tool-search' + (listOpen ? ' is-on' : '')}
                 onClick={() => {
                   if (!listOpen) setSel(null); // เปิดรายการ: ปิดแผงสถานีที่ทับที่เดียวกันอยู่
                   setListOpen((v) => !v);
@@ -214,10 +214,11 @@ export default function StationMap({
                 title="ค้นหาสถานี"
               >
                 <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <span className="map-search-hint">ค้นหาสถานีตรวจวัด…</span>
               </button>
               <button
                 type="button"
-                className={'map-tool' + (locating ? ' is-busy' : '') + (located ? ' is-on' : '')}
+                className={'map-tool map-tool-locate' + (locating ? ' is-busy' : '') + (located ? ' is-on' : '')}
                 onClick={locate}
                 disabled={locating}
                 aria-label="ตำแหน่งของฉัน"
@@ -229,10 +230,27 @@ export default function StationMap({
             toolsEl,
           )
         : null}
+      {listOpen ? <div className="map-backdrop" onClick={() => setListOpen(false)} aria-hidden="true" /> : null}
+      <button
+        type="button"
+        className={'map-fab-locate' + (locating ? ' is-busy' : '') + (located ? ' is-on' : '')}
+        onClick={locate}
+        disabled={locating}
+        aria-label="ตำแหน่งของฉัน"
+        title="ตำแหน่งของฉัน"
+      >
+        <i className={'fa-solid ' + (locating ? 'fa-spinner' : 'fa-location-crosshairs')} aria-hidden="true"></i>
+      </button>
       <section className="cal-card map-list" id="map-list" aria-label="รายการสถานี">
-        <h2 className="map-title">
-          <i className="fa-solid fa-location-dot" aria-hidden="true"></i> สถานีตรวจวัด
-        </h2>
+        <div className="map-sheet-handle" aria-hidden="true" />
+        <div className="map-list-head">
+          <h2 className="map-title">
+            <i className="fa-solid fa-location-dot" aria-hidden="true"></i> สถานีตรวจวัด
+          </h2>
+          <button type="button" className="map-list-x" onClick={() => setListOpen(false)} aria-label="ปิดรายการสถานี" title="ปิด">
+            <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
         {/* ช่องค้นหาสถานี: กรองรายการตามชื่อ / แหล่งข้อมูล, Enter = ไปที่สถานีแรกที่ตรง */}
         <label className="map-search">
           <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -326,6 +344,7 @@ function StationPanel({ m, onClose }: { m: MapMarker; onClose: () => void }) {
   const ink = safe(c?.ink, '#475569');
   return (
     <aside className="map-panel" role="dialog" aria-label={'ดัชนีคุณภาพอากาศ ' + m.name} style={{ ['--lv' as string]: color, ['--ink' as string]: ink }}>
+      <div className="map-sheet-handle" aria-hidden="true" />
       <button type="button" className="map-panel-x" onClick={onClose} aria-label="ปิด" title="ปิด">
         <i className="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
