@@ -1632,3 +1632,11 @@ html:not(.theme-ready) *::before,
 html:not(.theme-ready) *::after {
     transition: none !important;
 }
+
+/* เส้นขอบตัวเลข (มีเฉพาะตัวเลขสีเหลือง ดู needsOutline): สีน้ำตาล หนา 2px นอกตัวอักษร
+   (stroke 4px + paint-order: ครึ่งในถูกตัวอักษรทับ เหลือขอบนอก 2px) */
+.hero-nums.num-outline .hero-aqi-num,
+.stat-card.num-outline .stat-val {
+    -webkit-text-stroke: 4px #8a5a1c;
+    paint-order: stroke fill;
+}

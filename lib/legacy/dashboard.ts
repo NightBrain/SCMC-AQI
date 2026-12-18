@@ -116,7 +116,16 @@ export function startDashboard(): () => void {
       // เลข AQI กับ PM2.5 เฉลี่ยวางคู่กันขนาดเท่ากัน ช่องละครึ่งเท่ากัน: ประมาณความกว้างรวม (หน่วย em) จากเลขที่ยาวกว่า ให้ CSS ย่อขยายพอดีการ์ด
       var numEm = function (s: string) { return s.replace(/[^.]/g, '').length * 0.3 + s.replace(/\./g, '').length * 0.57; };
       $q('.hero-center').style.setProperty('--num-em', (2 * Math.max(numEm($('val-aqi').innerText), numEm($('val-pm25avg').innerText)) + 0.4).toFixed(2));
+      // ความกว้างจริงของเลขที่ยาวกว่า (หน่วย em) วัดจากฟอนต์ตัวเลข: 1 แคบ 0 กว้าง จุดแคบมาก (+ระยะห่างตัวอักษร 0.01em)
+      // CSS ของหน้า v3 ใช้ค่านี้ขยายตัวเลขให้เต็มช่องครึ่งการ์ดพอดี
+      var digitEm = function (s: string) {
+          var w = 0;
+          for (var ci = 0; ci < s.length; ci++) { var ch = s.charAt(ci); w += (ch === '1' ? 0.4 : ch === '.' ? 0.19 : ch === '0' ? 0.71 : 0.64) + 0.01; }
+          return w;
+      };
+      $q('.hero-center').style.setProperty('--num-w', Math.max(1.3, digitEm($('val-aqi').innerText), digitEm($('val-pm25avg').innerText)).toFixed(3));
       $('hero-status-pill').innerText = tier.text;
+      fitStatus();
       // สีข้อความสถานะใช้ --theme-text (ปรับให้อ่านง่ายตามธีม)
       $('hero-mascot').innerHTML = tier.face;
 
@@ -229,6 +238,18 @@ export function startDashboard(): () => void {
 
   // ตัวเลขการ์ดมลพิษและสภาพอากาศขนาดเท่ากันทุกใบ: ให้ CSS คำนวณขนาดที่พอดีของแต่ละการ์ดก่อน
   // แล้วใช้ขนาดที่เล็กที่สุด (ใบที่ที่แคบสุด) กับทุกการ์ด จึงไม่มีใบไหนล้น
+  // ข้อความสถานะอยู่บรรทัดเดียว: ถ้ายาวเกินช่อง ย่อตัวอักษรลงให้พอดี (ไม่เล็กกว่า 70% ของขนาดปกติ)
+  function fitStatus() {
+      var el = $('hero-status-pill');
+      if (!el) return;
+      el.style.fontSize = '';
+      var base = parseFloat(getComputedStyle(el).fontSize);
+      for (var i = 0; i < 3 && el.scrollWidth > el.clientWidth + 0.5; i++) {
+          var cur = parseFloat(getComputedStyle(el).fontSize);
+          el.style.fontSize = Math.max(base * 0.7, cur * (el.clientWidth / el.scrollWidth) - 0.2).toFixed(2) + 'px';
+      }
+  }
+
   function syncValueSizes() {
       var root = $q('.right-layout');
       if (!root) return;
@@ -661,8 +682,9 @@ export function startDashboard(): () => void {
   on(window, 'resize', onResize);
   on(window, 'resize', function () {
       cancelAnimationFrame(syncRaf);
-      syncRaf = requestAnimationFrame(syncValueSizes);
+      syncRaf = requestAnimationFrame(function () { syncValueSizes(); fitStatus(); });
   });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!stopped) fitStatus(); });
 
   return function cleanup() {
       stopped = true;

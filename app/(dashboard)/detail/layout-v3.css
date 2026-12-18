@@ -212,7 +212,9 @@
     font-size: calc((1.15rem) / var(--tz, 1));
     font-weight: 700;
     line-height: 1.25;
-    white-space: normal;
+    white-space: nowrap; /* บรรทัดเดียวเสมอ: ข้อความยาวถูกย่อตัวอักษรให้พอดี (fitStatus ใน dashboard.ts) */
+    overflow: hidden;
+    text-overflow: ellipsis;
     min-width: 0;
 }
 
@@ -235,7 +237,8 @@
 }
 .v3 .hero-num-sep { align-self: stretch; width: 1px; margin: 0.4rem 0; border-radius: 0; background: var(--hair); }
 .v3 .hero-aqi-num {
-    font-size: calc((min(5.6rem, calc(88cqw / var(--num-em, 4.6)))) / var(--tz, 1));
+    /* ขนาดตัวเลข: ใหญ่สุดที่เลขที่ยาวกว่ายังพอดีครึ่งการ์ด (ครึ่งความกว้าง − ช่องคั่น) เผื่อขอบ 4% / --num-w ตั้งจากสคริปต์ */
+    font-size: calc((min(7rem, calc((50cqw - 1.25rem) * 0.96 / var(--num-w, 2.1)))) / var(--tz, 1));
     font-weight: 700;
     line-height: 0.95;
     letter-spacing: 0.01em;
@@ -526,7 +529,7 @@
     .v3 .hero-status-pill { font-size: calc((1rem) / var(--tz, 1)); }
     .v3 .v3-mood { margin-top: 1rem; }
     .v3 .hero-note { white-space: normal; }
-    .v3 .hero-aqi-num { font-size: calc((min(4.6rem, calc(88cqw / var(--num-em, 4.6)))) / var(--tz, 1)); }
+    .v3 .hero-aqi-num { font-size: calc((min(6rem, calc((50cqw - 1.25rem) * 0.96 / var(--num-w, 2.1)))) / var(--tz, 1)); }
     .v3 .hero-num-cap { font-size: calc((0.92rem) / var(--tz, 1)); }
     .v3 .hero-actions { margin-top: 0.8rem; padding-top: 0; gap: 0.7rem; }
     .v3 .act-left > span, .v3 .act-icon-wrap { font-size: calc((0.95rem) / var(--tz, 1)); }
