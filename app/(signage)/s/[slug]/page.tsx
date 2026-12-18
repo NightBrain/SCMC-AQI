@@ -9,7 +9,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return buildPageMetadata('/s/' + slug, 'คุณภาพอากาศวันนี้ (AQI) | SCMC Air Quality', slug);
+  return buildPageMetadata('/s/' + slug, 'คุณภาพอากาศวันนี้ (AQI) | Air Quality Check by SCMC', slug);
 }
 
 // จอ signage ของสถานี /s/<slug> (ไม่มีหรือปิดอยู่ = 404)

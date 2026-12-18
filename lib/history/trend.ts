@@ -80,8 +80,8 @@ export function trendFor(metric: Metric, month: string, days: DayStat[]): TrendC
 }
 
 /** กราฟของทุกค่าที่เดือนนั้นมี ตามลำดับมาตรฐาน */
-export function trendCharts(month: string, days: DayStat[]): TrendChart[] {
-  return METRICS.map((m) => trendFor(m, month, days)).filter((c): c is TrendChart => c !== null);
+export function trendCharts(month: string, days: DayStat[], list: Metric[] = METRICS): TrendChart[] {
+  return list.map((m) => trendFor(m, month, days)).filter((c): c is TrendChart => c !== null);
 }
 
 export type Box = { width: number; height: number; left: number; right: number; top: number; bottom: number };

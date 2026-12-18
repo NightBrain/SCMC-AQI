@@ -5,7 +5,7 @@
            ========================================================== */
         :root {
             --font-main: var(--font-prompt), 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
-            --theme-color: #00CCFF;
+            --theme-color: #3BCCFF;
             --theme-on: #1a1a1a;
             color-scheme: light;
             --bg-page: #eaf0f6;
@@ -524,7 +524,7 @@
         .trend-tools .info-btn { margin: 0; font-size: calc((0.85rem) / var(--tz, 1)); }
 
         /* popup คำอธิบายการ์ด: หัวสีของค่านั้น + ค่าล่าสุด / รายการคำอธิบาย / แถบเกณฑ์ */
-        .info-modal .aqi-modal-box { width: min(38rem, 100%); }
+        .info-modal .aqi-modal-box { width: min(48rem, 100%); } /* กว้างพอให้ชื่อระดับยาวในแถบเกณฑ์ไม่ต้องตัดหลายบรรทัด */
         .info-modal .aqi-modal-head::after { background: var(--mc); }
 
         .info-modal .aqi-modal-head {
@@ -689,6 +689,25 @@
             white-space: nowrap;
         }
 
+        /* จัดแถบเกณฑ์เป็น 3 แถวร่วมกัน (แถบสี / ชื่อระดับ / ช่วงค่า) ด้วย subgrid:
+           ชื่อยาวที่ตัด 2 บรรทัดไม่ดันช่วงค่าให้ต่ำกว่าช่องอื่น ช่วงค่าทุกช่องอยู่แนวเดียวกัน
+           ชื่อสั้นอยู่กึ่งกลางแนวตั้งของแถวชื่อ (จุดตัดบรรทัดของชื่อยาวกำหนดจากสคริปต์: span.nb) */
+        @supports (grid-template-rows: subgrid) {
+            /* คอลัมน์กว้างเท่ากัน แต่ช่องที่ชื่อยาวกว่าส่วนแบ่งขยายได้พอให้ชื่ออยู่บรรทัดเดียว */
+            .info-scale-bar { grid-template-columns: repeat(var(--n), minmax(max-content, 1fr)); grid-template-rows: auto auto auto; row-gap: 0; column-gap: 0.25rem; }
+            .info-scale-bar li {
+                display: grid;
+                grid-row: span 3;
+                grid-template-rows: subgrid;
+                justify-items: center;
+            }
+            .info-scale-seg { grid-row: 1; justify-self: stretch; }
+            .info-scale-bar b { grid-row: 2; align-self: center; }
+            .info-scale-bar small { grid-row: 3; align-self: start; margin-top: 0.2rem; }
+        }
+        .info-scale-bar b { padding: 0 0.1rem; }
+        .info-scale-bar b .nb { white-space: nowrap; }
+
         /* ป้าย "ตอนนี้" ลอยเหนือช่องที่ตรงกับค่าปัจจุบัน */
         .info-scale-now {
             position: absolute;
@@ -712,6 +731,39 @@
             margin-left: -0.25rem;
             border: 0.25rem solid transparent;
             border-top-color: var(--text-1);
+        }
+
+        /* จอแคบ (มือถือ): 5 คอลัมน์แคบเกินชื่อระดับ เปลี่ยนแถบเกณฑ์เป็นรายการแนวตั้ง
+           จุดสี | ชื่อระดับ | ช่วงค่า แต่ละระดับหนึ่งบรรทัด ป้าย "ตอนนี้" อยู่ท้ายบรรทัดของระดับปัจจุบัน */
+        @media (max-width: 640px) {
+            .info-scale-title { margin-bottom: 0.6rem; }
+            .info-scale-bar,
+            .info-scale-bar li { all: unset; }
+            .info-scale-bar { display: flex; flex-direction: column; gap: 0.15rem; }
+            .info-scale-bar li {
+                display: flex;
+                align-items: center;
+                gap: 0.6rem;
+                padding: 0.3rem 0.5rem;
+                border-radius: 0.6rem;
+                opacity: 0.75;
+            }
+            .info-scale-bar li.is-now { opacity: 1; background: #fff; box-shadow: 0 0 0 1px var(--border-card); }
+            .info-scale-bar .info-scale-seg,
+            .info-scale-bar li:first-child .info-scale-seg,
+            .info-scale-bar li:last-child .info-scale-seg,
+            .info-scale-bar li.is-now .info-scale-seg {
+                flex: none;
+                width: 0.75rem;
+                height: 0.75rem;
+                margin: 0;
+                border-radius: 50%;
+            }
+            .info-scale-bar b { order: 1; flex: 1 1 auto; text-align: left; padding: 0; }
+            .info-scale-bar b .nb { white-space: normal; }
+            .info-scale-bar small { order: 2; margin: 0; }
+            .info-scale-now { order: 3; position: static; transform: none; }
+            .info-scale-now::after { content: none; }
         }
 
         .info-note {
@@ -1461,3 +1513,122 @@
 .station-note.is-block { flex-basis: 100%; white-space: normal; }
 .station-note:empty { display: none; }
 .brand-h1 { margin: 0; font: inherit; letter-spacing: inherit; line-height: inherit; }
+
+/* ชื่อระบบ 3 บรรทัด: Air Quality Check / by SCMC / ชื่อสถานี */
+.brand-by { display: block; font-size: 0.6em; font-weight: 600; letter-spacing: 0.01em; color: var(--text-2); line-height: 1.2; }
+
+/* คำใต้ตัวเลขคู่ในการ์ดใหญ่ (ชื่อเต็มภาษาไทย): ตัดบรรทัดได้ในช่องของตัวเอง บรรทัดรอง = มาตรฐาน / หน่วย */
+.hero-num { min-width: 0; max-width: 100%; }
+.hero-num-cap { white-space: normal; text-align: center; letter-spacing: 0; line-height: 1.25; }
+.hero-num-cap small { display: block; margin-top: 0.15em; font-size: 0.72em; line-height: 1.3; }
+
+/* ไอคอนฝุ่น PM2.5 (SVG สีตามการ์ด) ขนาดเท่าไอคอน Font Awesome ของการ์ดอื่น */
+/* ไอคอน PM2.5 (มีตัวอักษร "PM 2.5" ในรูป) ใหญ่กว่าไอคอนอื่นจึงมองเห็นรายละเอียด viewBox ตัดขอบว่างออกแล้ว ขอบลบบน/ล่างไม่ให้หัวการ์ดสูงขึ้น */
+.pm25-icon { display: block; width: 2.3em; height: 1.95em; margin: -0.5em 0; }
+
+/* ชื่อไทยอยู่ใต้ชื่อค่า (เหนือตัวเลข) */
+.stat-card .stat-name-th { padding-top: 0.1rem; }
+
+/* ตัวเลขสีตามระดับของ Air4Thai (ค่าเฉลี่ยในการ์ดใหญ่ และค่ารายชั่วโมงในการ์ดมลพิษใช้ชุดสีเดียวกัน)
+   สีที่กลืนกับพื้นขาว (ฟ้า/เขียว/เหลือง/ส้ม) มีเส้นขอบตัวหนังสือสีเข้มของระดับ: paint-order วาดเส้นขอบไว้ใต้สีตัวอักษร
+   จึงเห็นแค่ขอบด้านนอก (เบราว์เซอร์เก่าที่ไม่รองรับยังเห็นขอบทับตัวอักษรบางส่วน ยังอ่านได้) */
+.hero-aqi-num { color: var(--num, var(--theme-text)); }
+.stat-val { color: var(--num, var(--cx)); }
+.hero-nums.num-outline .hero-aqi-num { -webkit-text-stroke: 0.12em var(--num-line); paint-order: stroke fill; }
+.stat-card.num-outline .stat-val { -webkit-text-stroke: 0.14em var(--num-line); paint-order: stroke fill; }
+
+/* การ์ดสภาพอากาศ: ไม่มีคำอธิบายใต้ตัวเลข ปุ่ม i ต่อท้ายหัวข้อการ์ด */
+.weather-label .card-info {
+    position: static;
+    display: inline-flex;
+    vertical-align: middle;
+    margin: -0.15em 0 0 0.35em;
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: calc((0.7rem) / var(--tz, 1));
+}
+/* ไม่มีแถวคำบรรยายใต้ตัวเลขแล้ว: ตัวเลขอยู่กึ่งกลางพื้นที่ที่เหลือ */
+.weather-card { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: ". icon label ." "val val val val"; }
+
+/* โลโก้แหล่งข้อมูลหน้าชื่อสถานี */
+.station-logo { height: 1.05em; width: auto; max-width: 3.4em; object-fit: contain; vertical-align: -0.15em; margin-right: 0.3em; flex-shrink: 0; }
+/* หัวข้อ + ปุ่ม i ไม่ถูกตัดเป็น "..." (ตัดบรรทัดตามคำแทนเมื่อการ์ดแคบ) */
+.weather-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+.weather-label .card-info { white-space: nowrap; }
+
+/* ---- หัวเว็บ 3 บรรทัด: Air Quality Check / by SCMC / [โลโก้แหล่ง | ชื่อสถานี ⌄] ---- */
+.brand { gap: 0.9rem; }
+.brand-badge { width: 3.4rem; height: 3.4rem; }
+.brand-title { gap: 0; line-height: 1.1; }
+.brand-by { font-size: 0.5em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-top: 0.15rem; }
+.brand-sub { margin-top: 0.4rem; }
+.brand-sub .station-picker {
+    margin: 0; gap: 0.45rem; padding: 0.2rem 0.65rem 0.2rem 0.25rem; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); color: var(--text-2); font-weight: 600;
+}
+.brand-sub .station-picker:hover { background: rgba(255, 255, 255, 0.95); }
+.brand-sub .station-picker:focus-within { background: #fff; }
+/* โลโก้อยู่ในแคปซูลขาวของตัวเอง กั้นจากชื่อสถานีด้วยเส้นบาง */
+.brand-sub .station-logo {
+    height: 1.5em; max-width: 5em; margin: 0; padding: 0.22em 0.5em; box-sizing: border-box;
+    background: #fff; border-radius: 999px; vertical-align: middle;
+}
+.brand-sub .station-logo + #station-name { padding-left: 0.5rem; border-left: 1px solid rgba(15, 23, 42, 0.12); }
+.brand-sub .station-caret { margin-left: 0.1rem; }
+@media (max-width: 640px) {
+    .brand-badge { width: 2.9rem; height: 2.9rem; }
+}
+
+/* ---- หัวเว็บกะทัดรัด: 3 บรรทัดสูงพอ ๆ กับหัวเดิม 2 บรรทัด ไม่กินพื้นที่ของแดชบอร์ด ---- */
+.brand { gap: 0.7rem; }
+.brand-badge { width: 2.9rem; height: 2.9rem; }
+.brand-title { font-size: calc((1.3rem) / var(--tz, 1)); line-height: 1; }
+.brand-by { font-size: 0.48em; line-height: 1; margin-top: 0.2rem; }
+.brand-sub { margin-top: 0.25rem; font-size: calc((0.78rem) / var(--tz, 1)); }
+.brand-sub .station-picker { padding: 0.05rem 0.55rem 0.05rem 0.1rem; gap: 0.35rem; }
+.brand-sub .station-logo { height: 1.45em; padding: 0.2em 0.45em; }
+.brand-sub .station-logo + #station-name { padding-left: 0.4rem; }
+
+/* การ์ดสภาพอากาศ: ขอบซ้ายขวาแคบลงให้ "ความกดอากาศ i" อยู่บรรทัดเดียวในการ์ดแคบ */
+.weather-card { padding-left: 0.8rem; padding-right: 0.8rem; }
+
+/* ตัวเลขที่มีเส้นขอบหนา: เว้นระยะตัวอักษรให้ขอบของแต่ละตัวไม่ชนกัน */
+.stat-val { letter-spacing: 0.07em; margin-right: -0.07em; }
+.hero-nums.num-outline .hero-aqi-num { letter-spacing: 0.11em; margin-right: -0.11em; }
+
+/* "by SCMC" ต่อท้ายชื่อระบบในบรรทัดเดียวกัน (เล็กกว่า สีจาง ชิดเส้นฐานเดียวกัน) */
+.brand-by { display: inline; font-size: 0.55em; letter-spacing: 0.01em; text-transform: none; margin: 0 0 0 0.25em; white-space: nowrap; }
+
+/* แคปซูลชื่อสถานีใช้สีธีมตามระดับคุณภาพอากาศ (พื้นจาง ขอบ ตัวอักษร) แทนสีขาว/เทา โลโก้วางบนพื้นแคปซูลตรง ๆ */
+.brand-sub .station-picker {
+    background: color-mix(in srgb, var(--theme-color) 14%, rgba(255, 255, 255, 0.55));
+    border-color: color-mix(in srgb, var(--theme-text) 28%, transparent);
+    box-shadow: none; color: var(--theme-text);
+    padding: 0.12rem 0.6rem 0.12rem 0.45rem;
+}
+.brand-sub .station-picker:hover, .brand-sub .station-picker:focus-within { background: color-mix(in srgb, var(--theme-color) 24%, rgba(255, 255, 255, 0.6)); }
+.brand-sub .station-logo { background: none; padding: 0; height: 1.05em; border-radius: 0; }
+.brand-sub .station-logo + #station-name { border-left-color: color-mix(in srgb, var(--theme-text) 35%, transparent); }
+.brand-sub .station-caret { color: var(--theme-text); opacity: 0.75; }
+/* ไอคอน PM2.5 ในกล่องคำอธิบาย: พอดีกรอบสี่เหลี่ยมของไอคอน */
+#metric-modal-icon .pm25-icon { width: 78%; height: auto; margin: 0 auto; }
+
+/* ---- ตัวเลขเป็นระบบเดียวกันทั้งหน้า: ขอบบางลง (ไม่ดูเป็นก้อน) การ์ดสภาพอากาศจัดเหมือนการ์ดมลพิษ (ตัวเลข / หน่วยบรรทัดล่าง) ---- */
+.hero-nums.num-outline .hero-aqi-num { -webkit-text-stroke-width: 0.075em; letter-spacing: 0.07em; margin-right: -0.07em; }
+.stat-card.num-outline .stat-val { -webkit-text-stroke-width: 0.1em; }
+.stat-val { letter-spacing: 0.05em; margin-right: -0.05em; }
+.weather-val-box { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.weather-val-box > span + span {
+    font-size: calc((min(1.15rem, 13cqw)) / var(--tz, 1)) !important;
+    color: var(--text-2) !important; font-weight: 400; line-height: 1.3;
+}
+.weather-label { color: var(--text-1, #0f172a); font-weight: 700; }
+
+/* โหลดหน้าแรก: ยังไม่มีข้อมูลระดับ ปิด transition ไว้ ไม่ให้ตัวเลข AQI / พื้นหลังค่อย ๆ เปลี่ยนจากสีฟ้าเริ่มต้น
+   (dashboard.ts ใส่ .theme-ready หลังทาสีชุดแรก จากนั้นเปลี่ยนสถานี/อัปเดตค่ายังเปลี่ยนสีแบบนุ่มนวลเหมือนเดิม) */
+html:not(.theme-ready) *,
+html:not(.theme-ready) *::before,
+html:not(.theme-ready) *::after {
+    transition: none !important;
+}

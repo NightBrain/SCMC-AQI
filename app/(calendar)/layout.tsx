@@ -2,6 +2,12 @@ import type { Viewport } from 'next';
 import { Prompt } from 'next/font/google';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import './calendar.css';
+// ธีม glass morphism ของหน้าปฏิทิน (เหมือนหน้ารายละเอียด) — ลบบรรทัดนี้เพื่อย้อนกลับ
+import './calendar-glass.css';
+// ธีมหน้าแผนที่ให้เหมือนหน้ารายละเอียด/ปฏิทิน — ลบบรรทัดนี้เพื่อย้อนกลับ
+import './map-glass.css';
+// ปุ่มตำแหน่งของฉัน + ตัวการ์ตูนบนหน้าแผนที่
+import './map-me.css';
 
 const prompt = Prompt({
   weight: ['400', '500', '600', '700'],

@@ -3,7 +3,7 @@ import { AQI_LEVELS } from '../aqi-levels';
 import type { LevelConfig } from '../config/types';
 import { OFFICIAL_LEVELS } from '../config/defaults';
 import type { DayStat } from './daily';
-import { availableMetrics, formatValue, legendFor, METRICS, metricOf, paintFor, parseMetric } from './metrics';
+import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, METRICS, metricOf, paintFor, parseMetric } from './metrics';
 
 const levels: LevelConfig[] = OFFICIAL_LEVELS;
 const day = (over: Partial<DayStat>): DayStat => ({ day: '2026-12-01', aqi: null, pm25: null, pm10: null, o3: null, co: null, no2: null, so2: null, temp: null, hum: null, wind: null, press: null, n: 24, ...over });
@@ -15,6 +15,15 @@ describe('parseMetric', () => {
     expect(parseMetric('nope')).toBe('aqi');
     expect(parseMetric(null)).toBe('aqi');
     expect(parseMetric(undefined)).toBe('aqi');
+  });
+});
+
+describe('CALENDAR_METRICS', () => {
+  it('ปฏิทินมีแค่ AQI กับ PM2.5 ค่าอื่นจาก query กลับไปที่ AQI', () => {
+    expect(CALENDAR_METRICS.map((m) => m.key)).toEqual(['aqi', 'pm25']);
+    expect(parseMetric('pm25', CALENDAR_METRICS)).toBe('pm25');
+    expect(parseMetric('temp', CALENDAR_METRICS)).toBe('aqi');
+    expect(availableMetrics([day({ pm25: 10, temp: 30 })], CALENDAR_METRICS)).toEqual(['aqi', 'pm25']);
   });
 });
 
@@ -45,10 +54,11 @@ describe('paintFor', () => {
     expect(p.color).toBe(levels[1].onColor);
     expect(p.label).toBe(levels[1].text);
   });
-  it('มลพิษ: สีตามเกณฑ์ของตัวนั้น (PM10 80 = ดี, 200 = อันตราย ตัวหนังสือขาว)', () => {
-    expect(paintFor(metricOf('pm10'), 80, ctx)).toMatchObject({ background: '#92D050', label: 'ดี' });
-    expect(paintFor(metricOf('pm10'), 200, ctx)).toMatchObject({ background: '#F04646', color: '#ffffff' });
-    expect(paintFor(metricOf('o3'), 10, ctx)).toMatchObject({ background: '#00CCFF', label: 'ดีมาก' });
+  it('มลพิษ: ระดับตามเกณฑ์ของตัวนั้น แต่สี/ชื่อใช้ชุดเดียวกับ AQI (PM10 80 = ดี, 200 = ระดับสุดท้าย ตัวหนังสือขาว)', () => {
+    expect(paintFor(metricOf('pm10'), 80, ctx)).toMatchObject({ background: levels[1].color, label: levels[1].text });
+    expect(paintFor(metricOf('pm10'), 200, ctx)).toMatchObject({ background: levels[4].color, color: levels[4].onColor });
+    expect(paintFor(metricOf('o3'), 10, ctx)).toMatchObject({ background: '#3BCCFF', label: levels[0].text });
+    expect(paintFor(metricOf('pm25'), 30, ctx)).toEqual(paintFor(metricOf('aqi'), 75, ctx));
   });
   it('สภาพอากาศ: สีเดียวเข้มขึ้นตามค่า (ต่ำสุดจางกว่าสูงสุด)', () => {
     const lo = paintFor(metricOf('temp'), 20, ctx)!;
@@ -67,9 +77,10 @@ describe('legendFor', () => {
     expect(legendFor(metricOf('aqi'), { levels, min: 0, max: 0 }).map((l) => l.label)).toEqual(levels.map((l) => l.label));
     expect(AQI_LEVELS.length).toBe(levels.length);
   });
-  it('มลพิษ: ชื่อระดับไม่ซ้ำ เรียงจากดีไปแย่', () => {
-    const l = legendFor(metricOf('pm10'), { levels, min: 0, max: 0 }).map((x) => x.label);
-    expect(l).toEqual(['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผล', 'อันตราย']);
+  it('มลพิษ: ชื่อและสีเดียวกับคำอธิบายสีของ AQI เรียงจากดีไปแย่', () => {
+    const ctx0 = { levels, min: 0, max: 0 };
+    expect(legendFor(metricOf('pm25'), ctx0)).toEqual(legendFor(metricOf('aqi'), ctx0));
+    expect(legendFor(metricOf('pm10'), ctx0).map((x) => x.label)).toEqual(['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลกระทบต่อสุขภาพ', 'มีผลกระทบต่อสุขภาพ']);
   });
   it('สภาพอากาศ: ต่ำสุด/สูงสุดของเดือน พร้อมหน่วย', () => {
     const l = legendFor(metricOf('temp'), { levels, min: 20.04, max: 38.5 });

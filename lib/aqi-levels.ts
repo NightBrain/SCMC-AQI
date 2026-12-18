@@ -14,13 +14,13 @@ export type AqiLevel = {
   face: number;
 };
 
-// เกณฑ์ AQI ของประเทศไทย (กรมควบคุมมลพิษ) 5 ระดับ
+// เกณฑ์ AQI ของประเทศไทย (กรมควบคุมมลพิษ) 5 ระดับ สีตามเว็บ Air4Thai (air4thai.pcd.go.th)
 export var AQI_LEVELS: AqiLevel[] = [
-  { max: 25, color: '#00CCFF', ink: '#0099CC', text: 'อากาศดีมาก', label: 'ดีมาก', range: '0 - 25', type: 'happy', textOnColor: '#1a1a1a', face: 0 },
-  { max: 50, color: '#92D050', ink: '#5A9A1E', text: 'อากาศดี', label: 'ดี', range: '26 - 50', type: 'happy', textOnColor: '#1a1a1a', face: 1 },
-  { max: 100, color: '#FFFF00', ink: '#B8A200', text: 'อากาศปานกลาง', label: 'ปานกลาง', range: '51 - 100', type: 'happy', textOnColor: '#1a1a1a', face: 2 },
-  { max: 200, color: '#FFA200', ink: '#E08A00', text: 'เริ่มมีผลกระทบต่อสุขภาพ', label: 'เริ่มมีผลกระทบต่อสุขภาพ', range: '101 - 200', type: 'sad', textOnColor: '#1a1a1a', face: 3 },
-  { max: 300, color: '#F04646', ink: '#E03030', text: 'มีผลกระทบต่อสุขภาพ', label: 'มีผลกระทบต่อสุขภาพ', range: '201 ขึ้นไป', type: 'sad', textOnColor: 'white', face: 4 },
+  { max: 25, color: '#3BCCFF', ink: '#0099CC', text: 'คุณภาพอากาศดีมาก', label: 'ดีมาก', range: '0 - 25', type: 'happy', textOnColor: '#1a1a1a', face: 0 },
+  { max: 50, color: '#92D050', ink: '#5A9A1E', text: 'คุณภาพอากาศดี', label: 'ดี', range: '26 - 50', type: 'happy', textOnColor: '#1a1a1a', face: 1 },
+  { max: 100, color: '#FFFF00', ink: '#B8A200', text: 'คุณภาพอากาศปานกลาง', label: 'ปานกลาง', range: '51 - 100', type: 'happy', textOnColor: '#1a1a1a', face: 2 },
+  { max: 200, color: '#FFA200', ink: '#E08A00', text: 'คุณภาพอากาศเริ่มมีผลกระทบต่อสุขภาพ', label: 'เริ่มมีผลกระทบต่อสุขภาพ', range: '101 - 200', type: 'sad', textOnColor: '#1a1a1a', face: 3 },
+  { max: 300, color: '#F04646', ink: '#E03030', text: 'คุณภาพอากาศมีผลกระทบต่อสุขภาพ', label: 'มีผลกระทบต่อสุขภาพ', range: '201 ขึ้นไป', type: 'sad', textOnColor: 'white', face: 4 },
 ];
 
 export function getAqiLevelIndex(aqi: number, levels?: Array<{ max: number }>): number {

@@ -3,7 +3,7 @@ import { OFFICIAL_LEVELS } from '../config/defaults';
 import type { Station } from '../config/types';
 import { DEFAULT_TOPICS } from '../advice-topics';
 import { DEFAULT_ADVICE } from '../tiers';
-import { avgNoteFor, buildMarkers, stationBase, validCoords } from './markers';
+import { avgNoteFor, buildMarkers, matchesStationQuery, stationBase, validCoords } from './markers';
 
 const cfg = { levels: OFFICIAL_LEVELS, advice: DEFAULT_ADVICE, topics: DEFAULT_TOPICS };
 
@@ -91,5 +91,25 @@ describe('avgNoteFor', () => {
     expect(avgNoteFor(undefined, undefined)).toBe('ค่าเฉลี่ยย้อนหลัง 24 ชม.');
     expect(avgNoteFor('09/12/2026 15:00:00', '10:00', true)).toBe('ค่า ณ เวลา 10:00 น. คงไว้ทั้งวัน (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)');
     expect(avgNoteFor('09/12/2026 10:00:00', undefined, true)).toBe('ค่าปัจจุบัน ณ เวลา 10:00 น. (แหล่งนี้ไม่มีค่าเฉลี่ย 24 ชม.)');
+  });
+});
+
+describe('station search on the map', () => {
+  const one = { name: 'SKSC Station', slug: 'sksc', logo: { src: '/x.png', alt: 'Air4Thai' } };
+  it('empty or blank query matches every station', () => {
+    expect(matchesStationQuery(one, '')).toBe(true);
+    expect(matchesStationQuery(one, '   ')).toBe(true);
+  });
+  it('matches part of the name, ignoring case and extra spaces', () => {
+    expect(matchesStationQuery(one, 'sksc')).toBe(true);
+    expect(matchesStationQuery(one, '  SkSc   station ')).toBe(true);
+    expect(matchesStationQuery({ ...one, name: 'สถานีลำพูน' }, 'ลำพูน')).toBe(true);
+  });
+  it('matches the slug and the data source name', () => {
+    expect(matchesStationQuery({ ...one, name: 'X' }, 'sks')).toBe(true);
+    expect(matchesStationQuery(one, 'air4thai')).toBe(true);
+  });
+  it('no match', () => {
+    expect(matchesStationQuery(one, 'lamphun')).toBe(false);
   });
 });

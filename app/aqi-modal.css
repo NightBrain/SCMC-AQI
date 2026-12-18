@@ -83,7 +83,7 @@
     right: 0;
     top: 0;
     height: 0.3rem;
-    background: linear-gradient(90deg, #00CCFF 0 20%, #92D050 20% 40%, #FFFF00 40% 60%, #FFA200 60% 80%, #F04646 80%);
+    background: linear-gradient(90deg, #3BCCFF 0 20%, #92D050 20% 40%, #FFFF00 40% 60%, #FFA200 60% 80%, #F04646 80%);
 }
 
 .aqi-modal-icon {

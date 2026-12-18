@@ -8,6 +8,21 @@ import type { Advice, AdviceTopic, LevelConfig, LevelHealth, SiteConfig, Station
 
 export const OFFICIAL_LEVELS: LevelConfig[] = levelsToConfig(AQI_LEVELS);
 
+// ชื่อเต็มชุดเก่า (ก่อนเปลี่ยนเป็น "คุณภาพอากาศ…") → ชื่อใหม่
+// ระดับที่บันทึกลงฐานข้อมูลไว้ก่อนเปลี่ยนชื่อยังเก็บชื่อเก่าอยู่ ตอนอ่านจึงเปลี่ยนให้ เฉพาะชื่อที่ตรงกับชื่อเก่าทุกตัวอักษร
+// ชื่อที่ผู้ดูแลตั้งเองไม่ถูกแตะ
+const LEGACY_LEVEL_TEXT: Record<string, string> = {
+  'อากาศดีมาก': 'คุณภาพอากาศดีมาก',
+  'อากาศดี': 'คุณภาพอากาศดี',
+  'อากาศปานกลาง': 'คุณภาพอากาศปานกลาง',
+  'เริ่มมีผลกระทบต่อสุขภาพ': 'คุณภาพอากาศเริ่มมีผลกระทบต่อสุขภาพ',
+  'มีผลกระทบต่อสุขภาพ': 'คุณภาพอากาศมีผลกระทบต่อสุขภาพ',
+};
+
+export function upgradeLegacyLevelText(levels: LevelConfig[]): LevelConfig[] {
+  return levels.map((l) => (Object.prototype.hasOwnProperty.call(LEGACY_LEVEL_TEXT, l.text) ? { ...l, text: LEGACY_LEVEL_TEXT[l.text] } : l));
+}
+
 export function officialHealth(): LevelHealth[] {
   return OFFICIAL_HEALTH.map((h) => ({ en: h.en, all: h.all.slice(), gen: h.gen.slice(), risk: h.risk.slice() }));
 }

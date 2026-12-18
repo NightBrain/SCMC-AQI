@@ -85,10 +85,25 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 type Row = Record<string, unknown>;
 
+const WINDOW_RE = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/;
+
+/**
+ * วันที่ที่ค่ารายชั่วโมงนี้ถูกนับเข้าค่าเฉลี่ย ณ 07:00 (เหมือนหน้าแรก): ช่วงของวัน D = หลัง 07:00 ของวันก่อนหน้า ถึง 07:00 ของวัน D
+ * เช่น 07/12 08:00 ถึง 08/12 07:00 นับเป็นวันที่ 8 (ไม่มีเวลา = null)
+ */
+export function windowDay(ts: string): string | null {
+  const m = WINDOW_RE.exec(ts);
+  if (!m) return null;
+  const t = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]);
+  if (!Number.isFinite(t)) return null;
+  return new Date(t - (7 * 60 + 1) * 60000 + 86400000).toISOString().slice(0, 10);
+}
+
 /**
  * รวมแถวข้อมูลที่ต้นทางส่งมา (รายชั่วโมง หรือรายวัน) เป็นค่ารายวัน เรียงวันเก่า -> ใหม่
- * - ค่าเฉลี่ยของแต่ละตัวชี้วัดข้ามค่าที่ไม่มี (ไม่นับเป็นศูนย์)
- * - AQI: ข้อมูลรายวันจากต้นทาง (ไม่มีเวลา) ใช้ AQI ทางการของต้นทาง ถ้าไม่มีหรือเป็นรายชั่วโมง คิดจาก PM2.5 เฉลี่ย
+ * - PM2.5 และ AQI ของวัน = ค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชม. ณ 07:00 ของวันนั้น (ค่าเดียวกับที่หน้าแรกแสดงทั้งวัน) n = จำนวนชั่วโมงในช่วงนั้น
+ * - ค่าอื่น (PM10, O3, สภาพอากาศ ฯลฯ) เฉลี่ยตามวันปฏิทิน ข้ามค่าที่ไม่มี (ไม่นับเป็นศูนย์)
+ * - ข้อมูลรายวันจากต้นทาง (ไม่มีเวลา) ใช้ AQI ทางการของต้นทาง และนับ n = 1 ให้เป็นแค่ค่าเติมวันที่ยังไม่มีข้อมูล
  * - เวลาซ้ำกัน นับครั้งเดียว (ตัวหลังชนะ)
  */
 export function dailyFromReadings(rows: Row[]): DayStat[] {
@@ -104,18 +119,35 @@ export function dailyFromReadings(rows: Row[]): DayStat[] {
     if (g) g.push({ ts, r });
     else groups.set(day, [{ ts, r }]);
   }
+  // PM2.5 รายชั่วโมงแยกตามช่วง 07:00 ของแต่ละวัน
+  const windows = new Map<string, number[]>();
+  for (const [ts, r] of byTime) {
+    const wd = windowDay(ts);
+    const pm = readField(r, 'pm25');
+    if (!wd || pm === null) continue;
+    const w = windows.get(wd);
+    if (w) w.push(pm);
+    else windows.set(wd, [pm]);
+  }
   const out: DayStat[] = [];
-  for (const day of [...groups.keys()].sort()) {
-    const g = groups.get(day)!;
+  for (const day of [...new Set([...groups.keys(), ...windows.keys()])].sort()) {
+    const g = groups.get(day) ?? [];
     const stat: DayStat = { day, aqi: null, pm25: null, pm10: null, o3: null, co: null, no2: null, so2: null, temp: null, hum: null, wind: null, press: null, n: 0 };
     for (const f of FIELDS) {
       const vs = g.map((x) => readField(x.r, f)).filter((v): v is number => v !== null);
       stat[f as Field] = vs.length ? round2(vs.reduce((a, b) => a + b, 0) / vs.length) : null;
     }
     const dailyOnly = g.length === 1 && !/\d\d:\d\d/.test(g[0].ts);
-    stat.n = dailyOnly ? 24 : g.filter((x) => readField(x.r, 'pm25') !== null).length;
-    const official = dailyOnly ? val(g[0].r.aqi) : null;
-    stat.aqi = official !== null ? Math.round(official) : stat.pm25 !== null ? aqiFromPm25(stat.pm25) : null;
+    if (dailyOnly) {
+      stat.n = 1;
+      const official = val(g[0].r.aqi);
+      stat.aqi = official !== null ? Math.round(official) : stat.pm25 !== null ? aqiFromPm25(stat.pm25) : null;
+    } else {
+      const w = windows.get(day) ?? [];
+      stat.pm25 = w.length ? round2(w.reduce((a, b) => a + b, 0) / w.length) : null;
+      stat.n = w.length;
+      stat.aqi = stat.pm25 !== null ? aqiFromPm25(stat.pm25) : null;
+    }
     if (FIELDS.every((f) => stat[f as Field] === null) && stat.aqi === null) continue;
     out.push(stat);
   }

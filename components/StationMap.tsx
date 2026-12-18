@@ -2,22 +2,69 @@
 
 import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Map as LeafletMap, Marker } from 'leaflet';
-import type { MapMarker } from '@/lib/map/markers';
+import { createPortal } from 'react-dom';
+import { matchesStationQuery, type MapMarker } from '@/lib/map/markers';
+import { ME_ANCHOR, ME_SIZE, ME_SVG } from './map-me';
+import type { MapEngine, PinSpec } from './map-engine/types';
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const safe = (c: string | undefined, fallback: string) => (c && HEX.test(c) ? c : fallback);
-const ZOOM_IN = 13;
-const WIDE = 700; // กล่องแผนที่กว้างเท่านี้ขึ้นไป: แผงอยู่ซ้ายของแผนที่ ไม่งั้นอยู่ล่าง
 
-// แผนที่สถานี (Leaflet + พื้นแผนที่ OpenStreetMap) + รายการสถานี
+// แผนที่สถานี + รายการสถานี: ตั้ง GOOGLE_MAPS_API_KEY = Google Maps, ไม่ตั้ง = Leaflet + OpenStreetMap
 // กดหมุด/รายการ: เลื่อน/ซูมกล้องไปที่สถานีและแสดงการ์ด AQI, กด X (หรือ Esc): ปิดการ์ด (ไม่ซูมออก)
-export default function StationMap({ markers, noCoords, focus }: { markers: MapMarker[]; noCoords: MapMarker[]; focus?: string }) {
+export default function StationMap({
+  markers,
+  noCoords,
+  focus,
+  googleKey,
+}: {
+  markers: MapMarker[];
+  noCoords: MapMarker[];
+  focus?: string;
+  googleKey?: string;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<LeafletMap | null>(null);
-  const pins = useRef<Record<string, { marker: Marker; el: HTMLElement }>>({});
+  const mapRef = useRef<MapEngine | null>(null);
+  const pins = useRef<Record<string, HTMLElement>>({});
   const selectRef = useRef<(slug: string, animate?: boolean) => void>(() => {});
   const [sel, setSel] = useState<string | null>(null);
+  const [q, setQ] = useState(''); // คำค้นในช่องค้นหาสถานี
+  const meEl = useRef<HTMLElement | null>(null); // ตัวการ์ตูนที่ตำแหน่งผู้ใช้
+  const [mapErr, setMapErr] = useState<string | null>(null);
+  // Google ปฏิเสธ key (ผิด / ยังไม่เปิด API / ไม่ได้ผูกบัญชีจ่ายเงิน / โดเมนไม่ตรง) = สลับไปใช้ OpenStreetMap เอง หน้าไม่พัง
+  const [googleFailed, setGoogleFailed] = useState(false);
+  const useGoogle = !!googleKey && !googleFailed;
+  useEffect(() => {
+    if (!googleKey) return;
+    const w = window as unknown as { gm_authFailure?: () => void };
+    w.gm_authFailure = () => {
+      console.warn('Google Maps ปฏิเสธ API key: สลับไปใช้แผนที่ OpenStreetMap');
+      setGoogleFailed(true);
+    };
+    return () => {
+      delete w.gm_authFailure;
+    };
+  }, [googleKey]);
+  const [locating, setLocating] = useState(false);
+  const [located, setLocated] = useState(false);
+  const [locMsg, setLocMsg] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false); // รายการสถานี: ซ่อนไว้ กดปุ่มค้นหาจึงเปิด
+  const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null); // ช่องปุ่มท้ายกล่องแบรนด์ (MapView)
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setToolsEl(document.getElementById('map-tools')), []);
+  // เปิดรายการแล้วโฟกัสช่องค้นหาทันที
+  useEffect(() => {
+    if (listOpen) searchRef.current?.focus();
+  }, [listOpen]);
+  // Esc ปิดรายการสถานี
+  useEffect(() => {
+    if (!listOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setListOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [listOpen]);
 
   // เลือกสถานี: ถ้ายังอยู่มุมกว้างจะซูมเข้าไปที่สถานี แต่ถ้าซูมเข้าอยู่แล้วจะเลื่อนมุมกล้องไปหาสถานีใหม่เฉย ๆ
   // (ไม่ซูมออกแล้วซูมเข้า เพราะเวียนหัว) โดยเลื่อนศูนย์กลางให้หมุดอยู่กลางพื้นที่ที่ไม่ถูกแผงบัง
@@ -26,20 +73,57 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
       const m = markers.find((x) => x.slug === slug);
       const map = mapRef.current;
       if (!m || !map) return;
-      const size = map.getSize();
-      const zoomedIn = map.getZoom() >= ZOOM_IN - 1;
-      const z = zoomedIn ? map.getZoom() : ZOOM_IN;
-      const p = map.project([m.lat, m.lng], z);
-      const shifted = size.x >= WIDE ? p.subtract([Math.min(size.x * 0.4, 360) / 2 + 8, 0]) : p.add([0, size.y * 0.28]);
-      const center = map.unproject(shifted, z);
-      if (!animate) map.setView(center, z, { animate: false });
-      else if (zoomedIn) map.panTo(center, { animate: true, duration: 0.8, easeLinearity: 0.35 });
-      else map.flyTo(center, z, { duration: 0.8 });
+      map.focus(m.lat, m.lng, animate);
       setSel(slug);
+      setListOpen(false); // แผงสถานีกับรายการอยู่ที่เดียวกัน: เลือกสถานีแล้วปิดรายการ
     },
     [markers],
   );
   selectRef.current = select;
+
+  // ตำแหน่งของฉัน: ขอพิกัดจากเบราว์เซอร์ (ผู้ใช้ต้องกดอนุญาต) แล้ววางตัวการ์ตูนและบินไปที่นั่น
+  // พิกัดอยู่ในเบราว์เซอร์เท่านั้น ไม่ส่งไปเซิร์ฟเวอร์
+  const locate = useCallback(() => {
+    if (!mapRef.current) return;
+    if (!('geolocation' in navigator)) {
+      setLocMsg('เบราว์เซอร์นี้หาตำแหน่งไม่ได้');
+      return;
+    }
+    setLocating(true);
+    setLocMsg('กำลังหาตำแหน่งของคุณ…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!meEl.current) {
+          const el = document.createElement('div');
+          el.className = 'map-me';
+          el.innerHTML = ME_SVG + '<span class="map-me-tag">คุณอยู่ที่นี่</span>';
+          meEl.current = el;
+        }
+        mapRef.current?.showMe(pos.coords.latitude, pos.coords.longitude, meEl.current, ME_SIZE, ME_ANCHOR);
+        setLocating(false);
+        setLocated(true);
+        setLocMsg(null);
+      },
+      (err) => {
+        setLocating(false);
+        setLocMsg(
+          err.code === err.PERMISSION_DENIED
+            ? 'ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง (เปิดได้ที่การตั้งค่าเบราว์เซอร์)'
+            : err.code === err.TIMEOUT
+              ? 'หาตำแหน่งนานเกินไป ลองใหม่อีกครั้ง'
+              : 'หาตำแหน่งไม่ได้ในตอนนี้',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  }, []);
+
+  // ข้อความแจ้งหายเองหลัง 4 วินาที (ยกเว้นตอนกำลังหา)
+  useEffect(() => {
+    if (!locMsg || locating) return;
+    const t = setTimeout(() => setLocMsg(null), 4000);
+    return () => clearTimeout(t);
+  }, [locMsg, locating]);
 
   // ปิดการ์ด: แค่ปิดแผง ไม่ซูมออก (มุมกล้องคงเดิม)
   const close = useCallback(() => {
@@ -48,52 +132,55 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
 
   useEffect(() => {
     let cancelled = false;
-    let map: LeafletMap | null = null;
+    let engine: MapEngine | null = null;
+    // หมุดวงกลมสีตามระดับ AQI + ตัวเลข (HTML ชุดเดียวกันทั้ง Google / Leaflet)
+    const specs: PinSpec[] = markers.map((m) => {
+      const el = document.createElement('span');
+      el.className = 'map-pin' + (m.aqi === null ? ' is-empty' : '');
+      el.style.background = safe(m.level?.color, '#cbd5e1');
+      el.style.color = safe(m.level?.onColor, '#0f172a');
+      el.textContent = m.aqi === null ? '–' : String(Math.round(m.aqi));
+      pins.current[m.slug] = el;
+      return { slug: m.slug, name: m.name, lat: m.lat, lng: m.lng, el };
+    });
+    const opts = { pins: specs, onPin: (slug: string) => selectRef.current(slug) };
     (async () => {
-      const L = (await import('leaflet')).default;
-      if (cancelled || !boxRef.current) return;
-      map = L.map(boxRef.current, { scrollWheelZoom: true, zoomControl: false }).setView([13, 101], 6);
-      L.control.zoom({ position: 'topright', zoomInTitle: 'ซูมเข้า', zoomOutTitle: 'ซูมออก' }).addTo(map);
-      mapRef.current = map;
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-      }).addTo(map);
-
-      for (const m of markers) {
-        const pin = document.createElement('span');
-        pin.className = 'map-pin' + (m.aqi === null ? ' is-empty' : '');
-        pin.style.background = safe(m.level?.color, '#cbd5e1');
-        pin.style.color = safe(m.level?.onColor, '#0f172a');
-        pin.textContent = m.aqi === null ? '–' : String(Math.round(m.aqi));
-        const icon = L.divIcon({ className: 'map-pin-wrap', html: pin, iconSize: [40, 40], iconAnchor: [20, 20] });
-        const marker = L.marker([m.lat, m.lng], { icon, title: m.name, keyboard: true }).addTo(map);
-        marker.on('click', () => selectRef.current(m.slug));
-        pins.current[m.slug] = { marker, el: pin };
+      const box = boxRef.current;
+      if (!box) return;
+      try {
+        if (useGoogle && googleKey) {
+          const { createGoogleMap } = await import('./map-engine/google');
+          engine = await createGoogleMap(box, googleKey, opts);
+        } else {
+          const { createLeafletMap } = await import('./map-engine/leaflet');
+          engine = await createLeafletMap(box, opts);
+        }
+      } catch {
+        // โหลดสคริปต์ Google ไม่ได้ = ใช้ OpenStreetMap แทน
+        if (cancelled) return;
+        if (useGoogle) setGoogleFailed(true);
+        else setMapErr('โหลดแผนที่ไม่ได้ ลองรีเฟรชหน้าอีกครั้ง');
+        return;
       }
-
-      // กันขอบที่ถูกหัวหน้า/รายการ/คำอธิบายสีลอยบังอยู่ ไม่ให้หมุดไปซ่อนใต้ปุ่มพวกนั้น
-      const wide = map.getSize().x >= WIDE;
-      if (markers.length > 1)
-        map.fitBounds(L.latLngBounds(markers.map((m) => [m.lat, m.lng] as [number, number])), {
-          paddingTopLeft: wide ? [350, 96] : [40, 140],
-          paddingBottomRight: wide ? [60, 72] : [40, 120],
-          maxZoom: 11,
-        });
-      else if (markers.length === 1) map.setView([markers[0].lat, markers[0].lng], 11);
+      if (cancelled) {
+        engine.destroy();
+        return;
+      }
+      mapRef.current = engine;
       if (focus && markers.some((m) => m.slug === focus)) selectRef.current(focus, false);
     })();
     return () => {
       cancelled = true;
-      if (map) map.remove();
+      engine?.destroy();
       mapRef.current = null;
+      meEl.current = null;
       pins.current = {};
     };
-  }, [markers, focus]);
+  }, [markers, focus, googleKey, useGoogle]);
 
   // หมุดของสถานีที่เลือกเด่นขึ้น
   useEffect(() => {
-    for (const [slug, p] of Object.entries(pins.current)) p.el.classList.toggle('is-focus', slug === sel);
+    for (const [slug, el] of Object.entries(pins.current)) el.classList.toggle('is-focus', slug === sel);
   }, [sel]);
 
   useEffect(() => {
@@ -106,22 +193,82 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
   }, [sel, close]);
 
   const cur = sel ? markers.find((m) => m.slug === sel) ?? null : null;
+  const shown = markers.filter((m) => matchesStationQuery(m, q));
+  const shownNoCoords = noCoords.filter((m) => matchesStationQuery(m, q));
 
   return (
-    <div className={'map-layout' + (cur ? ' has-sel' : '')}>
-      <section className="cal-card map-list" aria-label="รายการสถานี">
+    <div className={'map-layout' + (cur ? ' has-sel' : '') + (listOpen ? ' list-open' : '')}>
+      {toolsEl
+        ? createPortal(
+            <>
+              <button
+                type="button"
+                className={'map-tool' + (listOpen ? ' is-on' : '')}
+                onClick={() => {
+                  if (!listOpen) setSel(null); // เปิดรายการ: ปิดแผงสถานีที่ทับที่เดียวกันอยู่
+                  setListOpen((v) => !v);
+                }}
+                aria-expanded={listOpen}
+                aria-controls="map-list"
+                aria-label="ค้นหาสถานี"
+                title="ค้นหาสถานี"
+              >
+                <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                className={'map-tool' + (locating ? ' is-busy' : '') + (located ? ' is-on' : '')}
+                onClick={locate}
+                disabled={locating}
+                aria-label="ตำแหน่งของฉัน"
+                title="ตำแหน่งของฉัน"
+              >
+                <i className={'fa-solid ' + (locating ? 'fa-spinner' : 'fa-location-crosshairs')} aria-hidden="true"></i>
+              </button>
+            </>,
+            toolsEl,
+          )
+        : null}
+      <section className="cal-card map-list" id="map-list" aria-label="รายการสถานี">
         <h2 className="map-title">
           <i className="fa-solid fa-location-dot" aria-hidden="true"></i> สถานีตรวจวัด
         </h2>
+        {/* ช่องค้นหาสถานี: กรองรายการตามชื่อ / แหล่งข้อมูล, Enter = ไปที่สถานีแรกที่ตรง */}
+        <label className="map-search">
+          <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            ref={searchRef}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && shown[0] && mapRef.current) {
+                e.preventDefault();
+                setListOpen(false);
+                select(shown[0].slug);
+              }
+            }}
+            placeholder="ค้นหาสถานี"
+            aria-label="ค้นหาสถานี"
+            autoComplete="off"
+          />
+        </label>
+        {shown.length + shownNoCoords.length === 0 ? (
+          <p className="map-none" role="status">
+            ไม่พบสถานีที่ตรงกับ “{q.trim()}”
+          </p>
+        ) : null}
         <ul className="map-stations">
-          {markers.map((m) => (
+          {shown.map((m) => (
             <li key={m.slug}>
               <a
                 className={'map-st' + (m.slug === sel ? ' is-current' : '')}
                 href={m.hrefs.home}
+                title={m.name}
                 onClick={(e) => {
                   if (mapRef.current) {
                     e.preventDefault();
+                    setListOpen(false);
                     select(m.slug);
                   }
                 }}
@@ -133,12 +280,14 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
                   <b>{m.name}</b>
                   <small>{m.level ? m.level.text : 'ยังไม่มีข้อมูลล่าสุด'}</small>
                 </span>
+                {/* โลโก้แหล่งข้อมูลอยู่ท้ายแถว ชื่อสถานีจึงเริ่มตรงกันทุกแถว */}
+                <img className="map-st-logo" src={m.logo.src} alt={m.logo.alt} />
               </a>
             </li>
           ))}
-          {noCoords.map((m) => (
+          {shownNoCoords.map((m) => (
             <li key={m.slug}>
-              <a className="map-st is-nocoords" href={m.hrefs.home}>
+              <a className="map-st is-nocoords" href={m.hrefs.home} title={m.name}>
                 <span className="map-st-aqi" style={{ background: safe(m.level?.color, '#e2e8f0'), color: safe(m.level?.onColor, '#475569') }}>
                   {m.aqi === null ? '–' : Math.round(m.aqi)}
                 </span>
@@ -146,6 +295,7 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
                   <b>{m.name}</b>
                   <small>ยังไม่ระบุพิกัด จึงไม่แสดงบนแผนที่</small>
                 </span>
+                <img className="map-st-logo" src={m.logo.src} alt={m.logo.alt} />
               </a>
             </li>
           ))}
@@ -153,7 +303,17 @@ export default function StationMap({ markers, noCoords, focus }: { markers: MapM
       </section>
       <section className="cal-card map-card" aria-label="แผนที่สถานี">
         <div ref={boxRef} className="map-box" role="application" aria-label="แผนที่สถานีตรวจวัดคุณภาพอากาศ"></div>
+        {mapErr ? (
+          <p className="map-locate-msg" role="alert">
+            {mapErr}
+          </p>
+        ) : null}
         {cur ? <StationPanel m={cur} onClose={close} /> : null}
+        {locMsg ? (
+          <p className="map-locate-msg" role="status">
+            {locMsg}
+          </p>
+        ) : null}
       </section>
     </div>
   );
@@ -172,7 +332,10 @@ function StationPanel({ m, onClose }: { m: MapMarker; onClose: () => void }) {
       <div className="map-panel-head">
         <i className="fa-solid fa-chart-pie" aria-hidden="true"></i> ดัชนีคุณภาพอากาศ
       </div>
-      <h3 className="map-panel-name">{m.name}</h3>
+      <h3 className="map-panel-name">
+        <img className="station-logo" src={m.logo.src} alt={m.logo.alt} />
+        {m.name}
+      </h3>
       {c && m.aqi !== null ? (
         <>
           <div className="map-hero">
@@ -185,7 +348,10 @@ function StationPanel({ m, onClose }: { m: MapMarker; onClose: () => void }) {
               <span className="map-num-sep" aria-hidden="true"></span>
               <div className="map-num">
                 <b>{c.pm25Avg === null ? '--' : c.pm25Avg.toFixed(1)}</b>
-                <small>PM2.5</small>
+                {/* ค่า PM2.5 ต้องมีหน่วยกำกับทุกที่ */}
+                <small>
+                  PM2.5 <span className="map-num-unit">µg/m³</span>
+                </small>
               </div>
             </div>
             <span className="map-pill" style={{ background: color, color: safe(c.onColor, '#1a1a1a') }}>

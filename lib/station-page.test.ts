@@ -31,11 +31,23 @@ describe('source credit', () => {
   });
 });
 
-const HEADER = '<div><h1 class="brand-title">SCMC Air Quality <span class="brand-sub"><i></i> <span id="station-name">x</span></span></h1></div><a href="/detail">d</a>';
+const HEADER = '<div><h1 class="brand-title">Air Quality Check <span class="brand-by">by SCMC</span> <span class="brand-sub"><i></i> <span id="station-name">x</span></span></h1></div><a href="/detail">d</a>';
 const picks = [
   { slug: 'cmu', name: 'CMU', lat: 18.8, lng: 98.95, isDefault: true },
   { slug: 'a-b', name: 'สถานี <A>', lat: null, lng: null, isDefault: false },
 ];
+
+describe('source logo', () => {
+  test('logo goes right before the station name (detail header with picker, and signage footer)', () => {
+    const html = renderStationMarkup(HEADER, { ...base, stations: picks, currentSlug: 'cmu', logo: 'air4thai' });
+    expect(html).toContain('<img class="station-logo logo-air4thai" src="/source-logos/air4thai.png" alt="Air4Thai"><span id="station-name">');
+    expect(html).toMatch(/<span class="station-picker">[^]*station-logo[^]*<\/select><\/span>/);
+    expect(renderStationMarkup(SIGNAGE, { ...base, logo: 'cmu' })).toContain('<img class="station-logo logo-cmu" src="/source-logos/acair.png" alt="ACAIR"><span id="station-name">');
+  });
+  test('no logo option = markup unchanged', () => {
+    expect(renderStationMarkup(SIGNAGE, base)).not.toContain('station-logo');
+  });
+});
 
 describe('station picker', () => {
   test('renders options with urls, coordinates and the current station selected', () => {
@@ -48,7 +60,7 @@ describe('station picker', () => {
   });
   test('h1 keeps only the site title; the station line moves out with balanced markup', () => {
     const html = renderStationMarkup(HEADER, { ...base, stations: picks, currentSlug: 'cmu' });
-    expect(html).toContain('<h1 class="brand-h1">SCMC Air Quality</h1><div class="brand-sub">');
+    expect(html).toContain('<h1 class="brand-h1">Air Quality Check <span class="brand-by">by SCMC</span></h1><div class="brand-sub">');
     expect(/<h1[^>]*>([^]*?)<\/h1>/.exec(html)![1]).not.toContain('select');
     const count = (re: RegExp) => (html.match(re) || []).length;
     expect(count(/<span\b/g)).toBe(count(/<\/span>/g));

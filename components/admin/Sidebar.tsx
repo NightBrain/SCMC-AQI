@@ -77,15 +77,15 @@ export default function Sidebar({ user }: { user: { name: string; username: stri
         <button type="button" className="icon-btn" aria-label="เปิดเมนู" aria-expanded={open} aria-controls="admin-sidebar" onClick={() => setOpen(true)}>
           <Icon name="menu" />
         </button>
-        <span>{current ? current.label : 'SCMC Air Quality'}</span>
+        <span>{current ? current.label : 'Air Quality Check by SCMC'}</span>
       </div>
       {open ? <div className="sidebar-scrim" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
       <aside id="admin-sidebar" className={'sidebar' + (open ? ' is-open' : '')}>
         <div className="sidebar-top">
-          <Link href="/admin" className="sidebar-brand" title="SCMC Air Quality">
+          <Link href="/admin" className="sidebar-brand" title="Air Quality Check by SCMC">
             <img src="/scmc-logo.png" alt="" width={34} height={34} />
             <span className="nav-label">
-              <b>SCMC Air Quality</b>
+              <b>Air Quality Check by SCMC</b>
             </span>
           </Link>
           <button

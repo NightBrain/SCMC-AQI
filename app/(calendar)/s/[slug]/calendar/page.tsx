@@ -8,7 +8,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ month?
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return buildPageMetadata('/s/' + slug + '/calendar', 'ปฏิทินคุณภาพอากาศ PM2.5 AQI รายวัน | SCMC Air Quality', slug);
+  return buildPageMetadata('/s/' + slug + '/calendar', 'ปฏิทินคุณภาพอากาศ PM2.5 AQI รายวัน | Air Quality Check by SCMC', slug);
 }
 
 // ปฏิทินคุณภาพอากาศรายวันของสถานี /s/<slug>/calendar (ไม่มีหรือปิดอยู่ = 404)

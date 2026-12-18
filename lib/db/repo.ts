@@ -344,13 +344,13 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
 
     async isBackfilled(stationId: number) {
       await migrate();
-      const r = await pool.query('SELECT 1 FROM app_settings WHERE key = $1', ['history_backfill:v3:' + stationId]);
+      const r = await pool.query('SELECT 1 FROM app_settings WHERE key = $1', ['history_backfill:v4:' + stationId]);
       return !!r.rowCount;
     },
 
     async markBackfilled(stationId: number) {
       await migrate();
-      await pool.query(UPSERT_SQL, ['history_backfill:v3:' + stationId, JSON.stringify(true)]);
+      await pool.query(UPSERT_SQL, ['history_backfill:v4:' + stationId, JSON.stringify(true)]);
     },
 
     async deleteStation(id: number) {

@@ -1,0 +1,76 @@
+/* ==========================================================
+   ทดลอง: ไอคอนของแต่ละการ์ด (มลพิษ + สภาพอากาศ) เป็นลายน้ำจาง ๆ ใหญ่ ๆ กลางการ์ด
+   ยังขยับช้า ๆ ตามแบบของไอคอนเดิม และเอาไอคอนเล็กหน้าหัวข้อการ์ดออก
+   ย้อนกลับ: ลบบรรทัด import './detail/card-watermark.css' ใน app/(dashboard)/layout.tsx
+   ========================================================== */
+
+/* การ์ดเป็น stacking context ของตัวเอง: ลายน้ำ z-index -1 อยู่เหนือพื้นการ์ด แต่ใต้ตัวหนังสือ */
+.stat-card, .weather-card { isolation: isolate; }
+
+.stat-card::before, .weather-card::before {
+    content: var(--wm-glyph, '');
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    font-style: normal;
+    font-size: var(--wm-size, 5.6rem);
+    line-height: 1;
+    color: var(--cx);
+    opacity: 0.06;
+    pointer-events: none;
+    transform-origin: 50% 50%;
+    animation: var(--wm-anim, none);
+    transition: opacity 0.3s;
+}
+.stat-card:hover::before, .weather-card:hover::before,
+.stat-card.is-selected::before, .weather-card.is-selected::before { opacity: 0.1; }
+
+/* ไอคอนของแต่ละค่า + ท่าขยับ (ช้ากว่าไอคอนเล็ก เพราะลายน้ำใหญ่ ขยับเร็วจะรบกวนสายตา) */
+.stat-card[data-metric="o3"]   { --wm-glyph: '\f185'; --wm-anim: wm-spin 40s linear infinite; }
+.stat-card[data-metric="co"]   { --wm-glyph: '\f5e4'; --wm-anim: wm-drive 5s ease-in-out infinite; }
+.stat-card[data-metric="no2"]  { --wm-glyph: '\f4df'; --wm-anim: wm-drive 5.6s ease-in-out infinite; }
+.stat-card[data-metric="so2"]  { --wm-glyph: '\f275'; --wm-anim: wm-breathe 4.5s ease-in-out infinite; }
+.stat-card[data-metric="pm10"] { --wm-glyph: '\f0c2'; --wm-anim: wm-drift 7s ease-in-out infinite; }
+.weather-card[data-metric="temp"]       { --wm-glyph: '\f2c9'; --wm-anim: wm-temp 4s ease-in-out infinite; }
+.weather-card[data-metric="hum"]        { --wm-glyph: '\f043'; --wm-anim: wm-bob 4s ease-in-out infinite; }
+.weather-card[data-metric="wind_speed"] { --wm-glyph: '\f72e'; --wm-anim: wm-drift 4.5s ease-in-out infinite; }
+.weather-card[data-metric="press"]      { --wm-glyph: '\f625'; --wm-anim: wm-breathe 4.5s ease-in-out infinite; }
+.weather-card { --wm-size: 6.4rem; }
+
+/* PM2.5 เป็นรูป SVG (ไม่ใช่ฟอนต์) จึงใช้ mask ระบายด้วยสีของการ์ด */
+.stat-card[data-metric="pm25"] { --wm-anim: wm-float 6s ease-in-out infinite; }
+.stat-card[data-metric="pm25"]::before {
+    content: '';
+    background: var(--cx);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='66 94 379 324'%3E%3Cg fill='%23000'%3E%3Ccircle cx='159.63' cy='156.29' r='13.86'/%3E%3Ccircle cx='207.72' cy='114.42' r='13.86'/%3E%3Ccircle cx='256.95' cy='156.29' r='13.86'/%3E%3Ccircle cx='302.78' cy='114.42' r='13.86'/%3E%3Ccircle cx='353.7' cy='156.29' r='13.86'/%3E%3Ccircle cx='353.7' cy='355.16' r='13.86'/%3E%3Ccircle cx='305.6' cy='397.03' r='13.86'/%3E%3Ccircle cx='256.38' cy='355.16' r='13.86'/%3E%3Ccircle cx='210.55' cy='397.03' r='13.86'/%3E%3Ccircle cx='159.63' cy='355.16' r='13.86'/%3E%3Cpath d='M139.65,239.71c0,17.23-12.92,27.94-33.57,27.94h-15.58v12.37c0,4.94-4,8.95-8.94,8.95h0c-4.94,0-8.95-4.01-8.95-8.95v-68.36h33.47C126.73,211.66,139.65,222.37,139.65,239.71ZM121.54,239.71c0-8.5-5.52-13.47-16.46-13.47h-14.58v26.83h14.58C116.02,253.07,121.54,248.1,121.54,239.71Z'/%3E%3Cpath d='M222.68,280.6l-.09-38.02-20.68,34.73c-1.28,2.16-3.61,3.48-6.12,3.48h0c-2.49,0-4.8-1.29-6.09-3.42l-20.56-33.8v37.01c0,4.63-3.76,8.39-8.39,8.39h0c-4.64,0-8.4-3.76-8.4-8.39v-59.55c0-5.18,4.2-9.37,9.38-9.37h.12c3.29,0,6.34,1.72,8.03,4.54l26.21,43.5,25.77-43.45c1.69-2.85,4.75-4.59,8.06-4.59h0c5.17,0,9.36,4.18,9.38,9.35l.17,59.54c0,4.65-3.75,8.42-8.4,8.42h0C226.45,288.97,222.69,285.22,222.68,280.6Z'/%3E%3Cpath d='M341.98,281.68H341.98c0,4.02-3.26,7.29-7.29,7.29h-43.03c-4.48,0-8.1-3.63-8.1-8.11h0c0-2.23.92-4.36,2.54-5.89l27.28-25.76c6.84-6.52,8.06-10.49,8.06-14.25,0-6.07-4.2-9.61-12.37-9.61-4.75,0-8.99,1.31-12.4,3.96-2.56,2-6.1,2.17-8.83.41h0c-4.49-2.89-4.76-9.44-.41-12.55,6.01-4.3,13.96-6.84,23.3-6.84,17.23,0,28.71,8.84,28.71,22.86,0,7.51-2.1,14.36-12.92,24.41l-17.78,16.79h25.95C338.72,274.39,341.98,277.65,341.98,281.68Z'/%3E%3Cpath d='M349.93,279.03c0-6.41,4.75-10.61,10.71-10.61s10.72,4.2,10.72,10.61-4.75,10.82-10.72,10.82S349.93,285.32,349.93,279.03Z'/%3E%3Cpath d='M437.84,264.67c0,13.69-10.05,25.62-32.13,25.62-7.86,0-16.02-1.6-22.77-4.55-3.82-1.67-5.45-6.19-3.54-9.89l.41-.81c1.78-3.45,5.95-4.79,9.48-3.18,4.84,2.2,10.41,3.41,15.97,3.41,8.95,0,14.47-3.75,14.47-10.05s-3.97-10.05-18-10.05h-19.77l3.98-43.51h39.98c3.96,0,7.18,3.21,7.18,7.18h0c0,3.96-3.22,7.17-7.18,7.17h-25.07l-1.22,14.69h6.3C428.79,240.7,437.84,250.97,437.84,264.67Z'/%3E%3C/g%3E%3C/svg%3E") center / 1.25em 1.07em no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='66 94 379 324'%3E%3Cg fill='%23000'%3E%3Ccircle cx='159.63' cy='156.29' r='13.86'/%3E%3Ccircle cx='207.72' cy='114.42' r='13.86'/%3E%3Ccircle cx='256.95' cy='156.29' r='13.86'/%3E%3Ccircle cx='302.78' cy='114.42' r='13.86'/%3E%3Ccircle cx='353.7' cy='156.29' r='13.86'/%3E%3Ccircle cx='353.7' cy='355.16' r='13.86'/%3E%3Ccircle cx='305.6' cy='397.03' r='13.86'/%3E%3Ccircle cx='256.38' cy='355.16' r='13.86'/%3E%3Ccircle cx='210.55' cy='397.03' r='13.86'/%3E%3Ccircle cx='159.63' cy='355.16' r='13.86'/%3E%3Cpath d='M139.65,239.71c0,17.23-12.92,27.94-33.57,27.94h-15.58v12.37c0,4.94-4,8.95-8.94,8.95h0c-4.94,0-8.95-4.01-8.95-8.95v-68.36h33.47C126.73,211.66,139.65,222.37,139.65,239.71ZM121.54,239.71c0-8.5-5.52-13.47-16.46-13.47h-14.58v26.83h14.58C116.02,253.07,121.54,248.1,121.54,239.71Z'/%3E%3Cpath d='M222.68,280.6l-.09-38.02-20.68,34.73c-1.28,2.16-3.61,3.48-6.12,3.48h0c-2.49,0-4.8-1.29-6.09-3.42l-20.56-33.8v37.01c0,4.63-3.76,8.39-8.39,8.39h0c-4.64,0-8.4-3.76-8.4-8.39v-59.55c0-5.18,4.2-9.37,9.38-9.37h.12c3.29,0,6.34,1.72,8.03,4.54l26.21,43.5,25.77-43.45c1.69-2.85,4.75-4.59,8.06-4.59h0c5.17,0,9.36,4.18,9.38,9.35l.17,59.54c0,4.65-3.75,8.42-8.4,8.42h0C226.45,288.97,222.69,285.22,222.68,280.6Z'/%3E%3Cpath d='M341.98,281.68H341.98c0,4.02-3.26,7.29-7.29,7.29h-43.03c-4.48,0-8.1-3.63-8.1-8.11h0c0-2.23.92-4.36,2.54-5.89l27.28-25.76c6.84-6.52,8.06-10.49,8.06-14.25,0-6.07-4.2-9.61-12.37-9.61-4.75,0-8.99,1.31-12.4,3.96-2.56,2-6.1,2.17-8.83.41h0c-4.49-2.89-4.76-9.44-.41-12.55,6.01-4.3,13.96-6.84,23.3-6.84,17.23,0,28.71,8.84,28.71,22.86,0,7.51-2.1,14.36-12.92,24.41l-17.78,16.79h25.95C338.72,274.39,341.98,277.65,341.98,281.68Z'/%3E%3Cpath d='M349.93,279.03c0-6.41,4.75-10.61,10.71-10.61s10.72,4.2,10.72,10.61-4.75,10.82-10.72,10.82S349.93,285.32,349.93,279.03Z'/%3E%3Cpath d='M437.84,264.67c0,13.69-10.05,25.62-32.13,25.62-7.86,0-16.02-1.6-22.77-4.55-3.82-1.67-5.45-6.19-3.54-9.89l.41-.81c1.78-3.45,5.95-4.79,9.48-3.18,4.84,2.2,10.41,3.41,15.97,3.41,8.95,0,14.47-3.75,14.47-10.05s-3.97-10.05-18-10.05h-19.77l3.98-43.51h39.98c3.96,0,7.18,3.21,7.18,7.18h0c0,3.96-3.22,7.17-7.18,7.17h-25.07l-1.22,14.69h6.3C428.79,240.7,437.84,250.97,437.84,264.67Z'/%3E%3C/g%3E%3C/svg%3E") center / 1.25em 1.07em no-repeat;
+}
+
+@keyframes wm-spin    { to { transform: rotate(360deg); } }
+@keyframes wm-drive   { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-0.08em); } }
+@keyframes wm-drift   { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-0.07em, -0.03em); } }
+@keyframes wm-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes wm-bob     { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.07em); } }
+@keyframes wm-temp    { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.06); } }
+@keyframes wm-float   { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(-0.04em, -0.05em) rotate(-3deg); } }
+
+
+/* เอาไอคอนเล็กหน้าหัวข้อการ์ดออก (มีลายน้ำกลางการ์ดแทน) */
+.stat-card .stat-chip,
+.weather-card .weather-icon-circle { display: none; }
+
+/* มือถือ / จอแนวตั้ง: การ์ดเล็กกว่า ลายน้ำเล็กลงตาม */
+@media (max-width: 950px), (orientation: portrait) {
+    .stat-card { --wm-size: 4.6rem; }
+    .weather-card { --wm-size: 4.8rem; }
+}
+
+/* ผู้ใช้ที่ตั้งค่าลดการเคลื่อนไหว: ลายน้ำอยู่นิ่ง */
+@media (prefers-reduced-motion: reduce) {
+    .stat-card::before, .weather-card::before { animation: none; }
+}

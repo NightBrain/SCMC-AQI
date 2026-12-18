@@ -3,7 +3,7 @@
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
-import { isVeryLight, isWhite } from '../color';
+import { isVeryLight, isWhite, needsOutline } from '../color';
 import { avgNoteFor } from '../avg-note';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
 import { isPreview, listenPreview } from './preview';
@@ -175,6 +175,14 @@ function updateAqiMarker(aqi: number) {
   setTimeout(place, 300);
 }
 
+// สีตัวเลขตามระดับ + เส้นขอบตัวหนังสือ (CSS .num-outline ใช้ --num-line)
+function paintNum(el: HTMLElement, color: string, ink: string) {
+  el.style.color = color;
+  el.style.setProperty('--num-line', ink);
+  if (needsOutline(color)) el.classList.add('num-outline');
+  else el.classList.remove('num-outline');
+}
+
 function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   if (isNaN(aqi)) return;
   lastAqi = aqi;
@@ -192,10 +200,10 @@ function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   var pmVal = $('pm25-value');
 
   aqiVal.innerText = String(aqi);
-  // สีอ่อน (เหลือง/ฟ้า) ใช้สีเข้มของระดับนั้นเพื่อให้อ่านบนพื้นขาวได้
-  aqiVal.style.color = level.ink;
+  // ตัวเลขใช้สีระดับของ Air4Thai ตรง ๆ (ชุดเดียวกับหน้ารายละเอียด) สีที่กลืนกับพื้นขาวมีเส้นขอบตัวหนังสือสีเข้มของระดับ
+  paintNum(aqiVal, color, level.ink);
   pmVal.innerText = pmText(pm);
-  pmVal.style.color = level.ink;
+  paintNum(pmVal, color, level.ink);
   // บรรทัดท้ายหน้า: ชื่อสถานี | คำอธิบายค่า (เฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 / ค่าปัจจุบัน) แทนเวลาอัปเดตเดิม
   $('current-time').innerText = avgNoteFor(ts, pm && pm.pm25AvgAt, !!pm && pm.avgNone === true);
   tempVal.innerText = isNaN(temp) ? '--°C' : temp.toFixed(1) + '°C';

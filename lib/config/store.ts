@@ -1,7 +1,7 @@
 // อ่านค่าตั้งของเว็บ (ระดับ AQI, คำแนะนำ, สถานี) จากฐานข้อมูล พร้อม cache ในหน่วยความจำ
 // หลักการ: หน้าเว็บต้องไม่ล่มเพราะฐานข้อมูล ถ้าไม่ได้ตั้ง DATABASE_URL หรือ DB ล่ม ให้ใช้ค่าเริ่มต้นจากโค้ด
 import { createPgRepo } from '../db/repo';
-import { defaultSiteConfig, DEFAULT_STATION } from './defaults';
+import { defaultSiteConfig, DEFAULT_STATION, upgradeLegacyLevelText } from './defaults';
 import { parseAdvice, parseHealth, parseLevels, parseTopics, type StationInput } from './schema';
 import { fitLength } from './realign';
 import type { Advice, AdviceTopic, LevelConfig, LevelHealth, PublicConfig, SiteConfig, Station } from './types';
@@ -85,7 +85,7 @@ async function loadFromRepo(repo: ConfigRepo): Promise<SiteConfig> {
   const base = defaultSiteConfig();
   const levels = parseLevels(raw.levels);
   if (!levels.ok) errors.push('ระดับ AQI ในฐานข้อมูลไม่ถูกต้อง ใช้ค่าเริ่มต้นแทน');
-  const lv = levels.ok ? levels.value : base.levels;
+  const lv = levels.ok ? upgradeLegacyLevelText(levels.value) : base.levels;
   const n = lv.length;
   // ข้อมูลที่ผูกกับระดับต้องมีเท่าจำนวนระดับ ไม่ตรง/เสีย = ใช้ค่าเริ่มต้น (ปรับความยาวให้ตรง)
   const health = raw.health === undefined ? null : parseHealth(raw.health, n);

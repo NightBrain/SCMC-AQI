@@ -43,18 +43,31 @@ describe('parseDay', () => {
 describe('dailyFromReadings', () => {
   it('เฉลี่ยรายชั่วโมงเป็นรายวัน แยกวันตามเวลาไทย และคิด AQI จาก PM2.5 เฉลี่ย', () => {
     const out = dailyFromReadings([
-      { timestamp: '07/12/2026 23:00:00', pm25: 10, temp: 30 },
       { timestamp: '08/12/2026 00:00:00', pm25: 16, temp: 20, hum: 40 },
       { timestamp: '08/12/2026 01:00:00', pm25: 17, temp: 22, hum: 50 },
     ]);
-    expect(out.map((d) => d.day)).toEqual(['2026-12-07', '2026-12-08']);
-    const d8 = out[1];
+    expect(out.map((d) => d.day)).toEqual(['2026-12-08']);
+    const d8 = out[0];
     expect(d8.pm25).toBe(16.5);
     expect(d8.temp).toBe(21);
     expect(d8.hum).toBe(45);
     expect(d8.aqi).toBe(29);
     expect(d8.n).toBe(2);
-    expect(out[0].hum).toBeNull();
+  });
+  it('PM2.5 / AQI ของวัน = ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 ของวันนั้น (08:00 เมื่อวาน ถึง 07:00) ค่าอื่นเฉลี่ยตามวันปฏิทิน', () => {
+    const out = dailyFromReadings([
+      { timestamp: '07/12/2026 07:00:00', pm25: 100 },
+      { timestamp: '07/12/2026 08:00:00', pm25: 10, temp: 30 },
+      { timestamp: '07/12/2026 23:00:00', pm25: 10 },
+      { timestamp: '08/12/2026 00:00:00', pm25: 16, temp: 20 },
+      { timestamp: '08/12/2026 07:00:00', pm25: 20 },
+      { timestamp: '08/12/2026 08:00:00', pm25: 50, temp: 22 },
+    ]);
+    expect(out.map((d) => d.day)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09']);
+    const [d7, d8, d9] = out;
+    expect(d7).toMatchObject({ pm25: 100, n: 1, temp: 30 });
+    expect(d8).toMatchObject({ pm25: 14, aqi: aqiFromPm25(14), n: 4, temp: 21 });
+    expect(d9).toMatchObject({ pm25: 50, n: 1, temp: null });
   });
   it('ข้ามค่าที่ไม่มี (- / ว่าง / ติดลบ) ไม่นับเป็นศูนย์', () => {
     const [d] = dailyFromReadings([
@@ -72,11 +85,11 @@ describe('dailyFromReadings', () => {
     expect(d.pm25).toBeNull();
     expect(d.temp).toBe(30);
   });
-  it('ข้อมูลรายวันจาก air4thai ใช้ AQI ทางการของต้นทาง และนับเป็นเต็มวัน', () => {
+  it('ข้อมูลรายวันจาก air4thai ใช้ AQI ทางการของต้นทาง แต่นับเป็นค่าเติมช่องว่าง (ค่าเฉลี่ย ณ 07:00 จากรายชั่วโมงชนะ)', () => {
     const [d] = dailyFromReadings([{ timestamp: '08/12/2026', aqi: 62, pm25: 20, pm10: 40 }]);
     expect(d.aqi).toBe(62);
     expect(d.pm25).toBe(20);
-    expect(d.n).toBe(24);
+    expect(d.n).toBe(1);
   });
   it('รายวันที่ไม่มี AQI ทางการ คิดจาก PM2.5', () => {
     const [d] = dailyFromReadings([{ timestamp: '08/12/2026', aqi: '-', pm25: 16.5 }]);

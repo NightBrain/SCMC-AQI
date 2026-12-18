@@ -11,7 +11,7 @@ const prompt = Prompt({
 
 // หลังบ้านไม่ให้ search engine เก็บ
 export const metadata: Metadata = {
-  title: 'SCMC Air Quality',
+  title: 'Air Quality Check by SCMC',
   robots: { index: false, follow: false },
 };
 

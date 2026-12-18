@@ -25,6 +25,9 @@ export async function loadMonth(slug: string | null | undefined, monthParam: str
   const repo = getHistoryRepo();
   if (!repo) return { cfg, station, month, days: [], firstDay: null, noDb: true };
   const { from, to } = monthRange(month);
-  const [days, firstDay] = await Promise.all([repo.listDays(station.id, from, to), repo.firstDay(station.id)]);
+  const [all, firstDay] = await Promise.all([repo.listDays(station.id, from, to), repo.firstDay(station.id)]);
+  // ค่าเฉลี่ย ณ 07:00 ของพรุ่งนี้เริ่มสะสมตั้งแต่ 08:00 วันนี้ (ยังไม่ครบ) ไม่แสดงวันที่ยังมาไม่ถึง
+  const today = todayThai();
+  const days = all.filter((d) => d.day <= today);
   return { cfg, station, month, days, firstDay, noDb: false };
 }

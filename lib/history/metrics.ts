@@ -31,18 +31,21 @@ export const METRICS: Metric[] = [
   { key: 'press', label: 'ความกดอากาศ', unit: 'hPa', dec: 0, kind: 'weather', hue: '#a78bfa' },
 ];
 
+/** ค่าที่หน้าปฏิทินแสดง: AQI กับ PM2.5 เท่านั้น */
+export const CALENDAR_METRICS: Metric[] = METRICS.filter((m) => m.key === 'aqi' || m.key === 'pm25');
+
 export function metricOf(key: MetricKey): Metric {
   return METRICS.find((m) => m.key === key)!;
 }
 
-export function parseMetric(s: string | null | undefined): MetricKey {
-  const m = METRICS.find((x) => x.key === s);
+export function parseMetric(s: string | null | undefined, list: Metric[] = METRICS): MetricKey {
+  const m = list.find((x) => x.key === s);
   return m ? m.key : 'aqi';
 }
 
 /** ค่าที่เดือนนี้มีข้อมูลอย่างน้อยหนึ่งวัน (AQI แสดงเสมอ) ตามลำดับมาตรฐาน */
-export function availableMetrics(days: DayStat[]): MetricKey[] {
-  return METRICS.filter((m) => m.key === 'aqi' || days.some((d) => d[m.key] !== null)).map((m) => m.key);
+export function availableMetrics(days: DayStat[], list: Metric[] = METRICS): MetricKey[] {
+  return list.filter((m) => m.key === 'aqi' || days.some((d) => d[m.key] !== null)).map((m) => m.key);
 }
 
 export function formatValue(m: Metric, v: number): string {
@@ -68,12 +71,20 @@ export function paintFor(m: Metric, v: number, ctx: PaintCtx): Paint | null {
     return { background: lv.color, color: lv.onColor, label: lv.text };
   }
   if (m.kind === 'pollutant') {
+    // ระดับตามเกณฑ์ของค่านั้น แต่สีและชื่อระดับใช้ชุดเดียวกับ AQI (ความหมายเดียวกัน)
     const st = getPollutantStatus(m.key as PollutantType, v);
-    if (st.text === '-') return null;
+    if (st.level < 0) return null;
+    const lv = levelFor(ctx.levels, st.level);
+    if (lv) return { background: lv.color, color: lv.onColor, label: lv.text };
     return { background: st.color, color: st.color === '#F04646' ? WHITE : DARK, label: st.text };
   }
   const t = ctx.max > ctx.min ? (v - ctx.min) / (ctx.max - ctx.min) : 0.6;
   return { background: rgba(m.hue!, tintAlpha(t)), color: '#0f172a' };
+}
+
+// ระดับ AQI ที่ตรงกับลำดับระดับของค่ามลพิษ (0-4) ระดับที่ตั้งไว้น้อยกว่า 5 ใช้ระดับสุดท้าย
+function levelFor(levels: LevelConfig[], i: number): LevelConfig | null {
+  return levels.length ? levels[Math.min(i, levels.length - 1)] : null;
 }
 
 const SAMPLES: Partial<Record<MetricKey, number[]>> = {
@@ -91,7 +102,9 @@ export function legendFor(m: Metric, ctx: PaintCtx): Array<{ color: string; labe
     const out: Array<{ color: string; label: string }> = [];
     for (const v of SAMPLES[m.key] ?? []) {
       const st = getPollutantStatus(m.key as PollutantType, v);
-      if (!out.some((o) => o.label === st.text)) out.push({ color: st.color, label: st.text });
+      const lv = levelFor(ctx.levels, st.level);
+      const item = lv ? { color: lv.color, label: lv.label } : { color: st.color, label: st.text };
+      if (!out.some((o) => o.label === item.label)) out.push(item);
     }
     return out;
   }

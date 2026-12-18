@@ -1,8 +1,11 @@
 import { notFound } from 'next/navigation';
+import { getAirSnapshot } from '@/lib/air-service';
 import { sourceCredit } from '@/lib/air-sources';
 import { monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
-import { availableMetrics, formatValue, legendFor, METRICS, metricOf, paintFor, parseMetric, type Metric } from '@/lib/history/metrics';
+import type { DayStat } from '@/lib/history/daily';
+import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, metricOf, paintFor, parseMetric, type Metric } from '@/lib/history/metrics';
 import { loadMonth } from '@/lib/history/month';
+import { SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
 import { dayTicks, defaultOn, layoutTrend, trendCharts, trendStats, type Box, type TrendChart } from '@/lib/history/trend';
 
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
@@ -14,24 +17,26 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   if (data === null) notFound();
   if (data === 'error') {
     return (
-      <main className="cal-page">
+      <main className="cal-page cal-glass">
         <p className="cal-empty">ดึงข้อมูลย้อนหลังไม่ได้ในขณะนี้ ลองใหม่อีกครั้งภายหลัง</p>
       </main>
     );
   }
-  const { cfg, station, month, days, firstDay, noDb } = data;
+  const { cfg, station, month, firstDay, noDb } = data;
   const today = todayThai();
   const curMonth = today.slice(0, 7);
+  // ช่องวันนี้ = ค่าที่หน้าแรกแสดงอยู่ตอนนี้ (ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 ที่คงไว้ทั้งวัน) ไม่ใช่ค่าที่ยังสะสมไม่ครบในฐานข้อมูล
+  const days = month === curMonth ? withToday(data.days, today, await getAirSnapshot(station, 1000)) : data.days;
   const levels = cfg.levels;
   const byDay = new Map(days.map((d) => [d.day, d]));
-  const metricKey = parseMetric(metricParam);
+  const metricKey = parseMetric(metricParam, CALENDAR_METRICS);
   const metric = metricOf(metricKey);
-  const chips = availableMetrics(days);
+  const chips = availableMetrics(days, CALENDAR_METRICS);
   if (!chips.includes(metricKey)) chips.push(metricKey); // ค่าที่เลือกอยู่แสดงไว้เสมอ แม้เดือนนี้ไม่มีข้อมูล
   const vals = days.map((d) => d[metricKey]).filter((v): v is number => v !== null);
   const ctx = { levels, min: vals.length ? Math.min(...vals) : 0, max: vals.length ? Math.max(...vals) : 0 };
   const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  const charts = trendCharts(month, days);
+  const charts = trendCharts(month, days, CALENDAR_METRICS);
   const selDay = dayParam && /^\d{4}-\d\d-\d\d$/.test(dayParam) && dayParam.startsWith(month + '-') && byDay.has(dayParam) ? dayParam : null;
 
   const base = slug ? '/s/' + encodeURIComponent(slug) : '';
@@ -53,15 +58,15 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   const credit = sourceCredit(station.sourceUrl);
 
   return (
-    <main className="cal-page">
+    <main className="cal-page cal-glass">
       <header className="cal-head">
         <div className="cal-brand">
           <img className="cal-badge" src="/scmc-logo.png" alt="" width="44" height="44" />
           <div className="cal-brand-text">
-            <h1 className="cal-brand-title">SCMC Air Quality</h1>
+            <h1 className="cal-brand-title">Air Quality Check <span className="cal-brand-by">by SCMC</span></h1>
             <div className="cal-brand-sub">
               <span className="station-picker">
-                <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
+                <img className="station-logo" src={SOURCE_LOGOS[sourceKindForLogo(station.sourceUrl)].src} alt={SOURCE_LOGOS[sourceKindForLogo(station.sourceUrl)].alt} />
                 <span className="station-name">{station.name}</span>
                 <i className="fa-solid fa-chevron-down station-caret" aria-hidden="true"></i>
                 <select id="cal-station" className="station-select" aria-label="เลือกสถานี" defaultValue={stationHref(station)}>
@@ -143,6 +148,10 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
           })}
         </nav>
 
+        <p className="cal-warn">
+          <i className="fa-solid fa-circle-info" aria-hidden="true"></i> ค่าของแต่ละวันคือค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น (ช่องวันนี้แสดงค่าเดียวกับหน้าแรก)
+        </p>
+
         <div className="cal-grid" role="table" aria-label={`${metric.label} รายวัน ${thaiMonthTitle(month)}`}>
           <div className="cal-row cal-weekdays" role="row">
             {WEEKDAYS.map((w) => (
@@ -175,6 +184,8 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
                     >
                       <span className="cal-d">{dn}</span>
                       <b className={'cal-v' + (formatValue(metric, v).length > 4 ? ' is-long' : '')}>{formatValue(metric, v)}</b>
+                      {/* หน่วยกำกับค่าในทุกช่อง (PM2.5 = µg/m³, AQI ไม่มีหน่วย จึงกำกับว่า AQI) */}
+                      {metric.unit || metric.key === 'aqi' ? <small className="cal-u">{metric.unit || 'AQI'}</small> : null}
                     </a>
                   );
                 }
@@ -225,7 +236,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
       </div>
 
       <p className="cal-note">
-        ทุกค่าเป็นค่าเฉลี่ยของวันนั้น (กดที่วันเพื่อดูครบทุกค่า) · AQI คิดจากค่าเฉลี่ย PM2.5 ตามเกณฑ์กรมควบคุมมลพิษ (วันที่ต้นทางส่ง AQI รายวันมาให้ใช้ค่านั้น) · ย้อนดูได้สูงสุด {MAX_MONTHS_BACK} เดือน
+        ค่าของแต่ละวันคือค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น (08:00 ของวันก่อนหน้า ถึง 07:00) · AQI คิดจากค่าเฉลี่ยนั้นตามเกณฑ์กรมควบคุมมลพิษ · ย้อนดูได้สูงสุด {MAX_MONTHS_BACK} เดือน
         {firstDay ? ' · ระบบมีข้อมูลตั้งแต่ ' + firstDay.split('-').reverse().join('/') : ''}
         {credit ? (
           <>
@@ -242,7 +253,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
 }
 
 // รายละเอียดของวันที่เลือก: ทุกค่าที่มีของวันนั้น (ลิงก์ธรรมดา ไม่ต้องใช้ JS)
-function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: import('@/lib/history/daily').DayStat; ctx: import('@/lib/history/metrics').PaintCtx; closeHref: string }) {
+function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: DayStat; ctx: import('@/lib/history/metrics').PaintCtx; closeHref: string }) {
   const [y, m, d] = day.split('-').map(Number);
   return (
     <section className="cal-day" aria-label={`ค่าทั้งหมดของวันที่ ${d} ${THAI_MONTHS[m - 1]} ${y + 543}`}>
@@ -255,7 +266,7 @@ function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: import('@/
         </a>
       </div>
       <ul className="cal-day-grid">
-        {METRICS.map((mt) => {
+        {CALENDAR_METRICS.map((mt) => {
           const v = stat[mt.key];
           if (v === null) return null;
           const paint = mt.kind === 'weather' ? null : paintFor(mt, v, ctx);
@@ -275,9 +286,24 @@ function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: import('@/
           );
         })}
       </ul>
-      {stat.n < 24 ? <p className="cal-day-note">ข้อมูล {stat.n} ชั่วโมงของวัน (ยังไม่ครบวัน)</p> : null}
+      {stat.n < 24 ? <p className="cal-day-note">เฉลี่ยจากข้อมูล {stat.n} จาก 24 ชั่วโมง (ข้อมูลไม่ครบ)</p> : null}
     </section>
   );
+}
+
+// ใส่ค่าที่หน้าแรกแสดงอยู่ (AQI + PM2.5 เฉลี่ย 24 ชม. ณ 07:00) ลงช่องวันนี้ ดึงข้อมูลสดไม่ได้ = ใช้ค่าในฐานข้อมูลตามเดิม
+function withToday(days: DayStat[], today: string, snap: Awaited<ReturnType<typeof getAirSnapshot>>): DayStat[] {
+  if (!snap) return days;
+  const num = (v: unknown) => (v === null || v === undefined || v === '' || v === '-' ? NaN : Number(v));
+  const aqi = num(snap.aqi);
+  // ต้นทางที่ไม่มีค่าเฉลี่ย 24 ชม. หน้าแรกแสดง PM2.5 ปัจจุบันแทน
+  const pmSrc = snap.avgNone === true && (snap.pm25Avg24h === undefined || snap.pm25Avg24h === null) ? snap.pm25 : snap.pm25Avg24h;
+  const pm = num(pmSrc);
+  if (!Number.isFinite(aqi) && !Number.isFinite(pm)) return days;
+  const old = days.find((d) => d.day === today);
+  const base: DayStat = old ?? { day: today, aqi: null, pm25: null, pm10: null, o3: null, co: null, no2: null, so2: null, temp: null, hum: null, wind: null, press: null, n: 24 };
+  const row: DayStat = { ...base, aqi: Number.isFinite(aqi) && aqi >= 0 ? Math.round(aqi) : base.aqi, pm25: Number.isFinite(pm) && pm >= 0 ? Math.round(pm * 100) / 100 : base.pm25, n: 24 };
+  return [...days.filter((d) => d.day !== today), row].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 const MC_BOX: Box = { width: 480, height: 300, left: 8, right: 8, top: 10, bottom: 6 };

@@ -4,6 +4,7 @@ import { DEFAULT_TOPICS, TOPIC_ICONS } from '../advice-topics';
 import type { Advice, AdviceTopic, LevelConfig, Station } from '../config/types';
 import { buildTiers } from '../tiers';
 import { avgNoteFor } from '../avg-note';
+import { SOURCE_LOGOS, sourceKindForLogo } from '../source-logo';
 
 /** ค่าล่าสุดของสถานีหนึ่ง (null = ต้นทางไม่ตอบ) */
 export type StationReading = {
@@ -48,6 +49,8 @@ export type MapMarker = {
   /** ลิงก์ของสถานี (สถานีหลักอยู่ที่ราก ที่เหลืออยู่ที่ /s/<slug>) */
   hrefs: { home: string; detail: string; calendar: string };
   isDefault: boolean;
+  /** โลโก้แหล่งข้อมูลที่แสดงหน้าชื่อสถานี */
+  logo: { src: string; alt: string };
 };
 
 export type MapData = {
@@ -62,6 +65,15 @@ const num = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
+
+// ค้นหาสถานีในรายการบนแผนที่: ตรงกับส่วนใดส่วนหนึ่งของชื่อ / slug / ชื่อแหล่งข้อมูล (เช่น Air4Thai, CMU)
+// ไม่สนตัวพิมพ์เล็กใหญ่และช่องว่างที่เกิน คำค้นว่าง = แสดงทุกสถานี
+const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+export function matchesStationQuery(m: { name: string; slug: string; logo: { alt: string } }, query: string): boolean {
+  const q = norm(query);
+  if (!q) return true;
+  return [m.name, m.slug, m.logo.alt].some((t) => norm(t).includes(q));
+}
 
 export function validCoords(lat: number | null, lng: number | null): lat is number {
   return lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
@@ -113,6 +125,7 @@ export function buildMarkers(stations: Station[], readings: StationReading[], cf
       card,
       hrefs: { home: base || '/', detail: base + '/detail', calendar: base + '/calendar' },
       isDefault: s.isDefault,
+      logo: SOURCE_LOGOS[sourceKindForLogo(s.sourceUrl)],
     };
     (validCoords(s.lat, s.lng) ? onMap : noCoords).push(m);
   });

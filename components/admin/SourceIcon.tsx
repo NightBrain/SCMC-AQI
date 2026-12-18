@@ -1,13 +1,8 @@
+import { SOURCE_LOGOS as LOGOS } from '@/lib/source-logo';
 import type { SourceKind } from '@/lib/station-source';
 
 // โลโก้จริงของแต่ละแหล่งข้อมูล (ไฟล์ใน public/source-logos): CMU = มหาวิทยาลัยเชียงใหม่, air4thai = กรมควบคุมมลพิษ, WAQI, OpenAQ
 // ความสูงกำหนดด้วย size ความกว้างตามสัดส่วนของโลโก้ (ไม่มีพื้นหลังรอบโลโก้)
-const LOGOS: Record<SourceKind, { src: string; alt: string }> = {
-  cmu: { src: '/source-logos/cmu.png', alt: 'CMU' },
-  air4thai: { src: '/source-logos/air4thai.png', alt: 'Air4Thai' },
-  waqi: { src: '/source-logos/waqi.png', alt: 'WAQI' },
-  openaq: { src: '/source-logos/openaq.svg', alt: 'OpenAQ' },
-};
 
 export default function SourceIcon({ kind, size = 18 }: { kind: SourceKind; size?: number }) {
   const l = LOGOS[kind];

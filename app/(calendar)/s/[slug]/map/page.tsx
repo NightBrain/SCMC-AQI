@@ -8,7 +8,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return buildPageMetadata('/s/' + slug + '/map', 'แผนที่สถานีตรวจวัดคุณภาพอากาศ PM2.5 AQI | SCMC Air Quality', slug);
+  return buildPageMetadata('/s/' + slug + '/map', 'แผนที่สถานีตรวจวัดคุณภาพอากาศ PM2.5 AQI | Air Quality Check by SCMC', slug);
 }
 
 // แผนที่ทุกสถานี เปิดมาที่หมุดของสถานีนี้ (ไม่มีหรือปิดอยู่ = 404)

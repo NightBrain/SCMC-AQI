@@ -1,0 +1,559 @@
+/* ==========================================================
+   เลย์เอาต์ใหม่ (v3) ของหน้ารายละเอียด: markup-v3.ts
+   - การ์ดขาว 2 ใบด้านบน: ซ้าย = AQI / PM2.5 เฉลี่ย / คำแนะนำ  |  ขวา = มลพิษรายชั่วโมง 5 ค่า + กราฟ 24 ชม.
+   - แถบขาวด้านล่าง: สภาพอากาศ 4 ค่า คั่นด้วยเส้นบาง
+   - ไม่มีการ์ดย่อยซ้อนการ์ด ไม่มีไอคอนประดับ ใช้เส้นบางแบ่งส่วน
+   ทุกกฎอยู่ใต้ .v3 จึงไม่กระทบ markup เดิม (markup.ts) ที่ยังใช้ detail.css ตามปกติ
+   ย้อนกลับ: เปลี่ยน import ใน detail/page.tsx และ s/[slug]/detail/page.tsx กลับเป็น markup.ts
+   ========================================================== */
+
+.v3 {
+    --hair: rgba(15, 23, 42, 0.09);
+    --panel: rgba(255, 255, 255, 0.94);
+    --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1.2rem 2.6rem -1.4rem rgba(15, 23, 42, 0.18);
+    gap: 1.1rem;
+    padding: 1.3rem 2.2rem 1.6rem;
+}
+
+/* ---------- หัวเว็บ: เมนูเป็นข้อความ + ปุ่มรีเฟรช | วันเวลาอัปเดต ---------- */
+.v3 header { padding: 0 0.3rem; }
+.v3 .header-meta { gap: 1.9rem; }
+.v3 .v3-nav {
+    color: var(--text-1);
+    text-decoration: none;
+    font-size: calc((1.12rem) / var(--tz, 1));
+    font-weight: 600;
+    padding: 0.25rem 0;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+}
+.v3 .v3-nav:hover { color: var(--theme-text); border-bottom-color: currentColor; }
+.v3 .v3-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    margin: 0 -0.5rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-2);
+    font-size: calc((1.2rem) / var(--tz, 1));
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+.v3 .v3-refresh:hover { background: rgba(255, 255, 255, 0.7); color: var(--theme-text); }
+.v3 .v3-meta-sep { width: 1px; height: 1.7rem; background: rgba(15, 23, 42, 0.18); }
+.v3 .live-chip {
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    color: var(--text-2);
+    font-size: calc((1.08rem) / var(--tz, 1));
+    font-weight: 400;
+}
+
+/* ---------- โครงหลัก ---------- */
+.v3 .v3-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 1.1rem;
+}
+
+.v3 .v3-aqi,
+.v3 .v3-right,
+.v3 .v3-weather {
+    background: var(--panel);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 2rem;
+    box-shadow: var(--panel-shadow);
+    min-width: 0;
+}
+
+/* แผงบนแยกเป็น 2 การ์ด: AQI (ซ้าย) | มลพิษ + กราฟ (ขวา) */
+.v3 .v3-board {
+    display: grid;
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+    gap: 1.1rem;
+    min-height: 0;
+}
+
+/* หัวข้อส่วน (ดัชนีคุณภาพอากาศ / มลพิษทางอากาศ / สภาพอากาศ) */
+.v3 .v3-title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    margin: 0;
+    font-size: calc((1.6rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--text-1);
+}
+.v3 .v3-title .info-btn { align-self: center; }
+
+/* ปุ่ม i: ไม่มีวงขอบ เหลือแค่ตัว i สีเทา (ตอนชี้/เปิดอยู่ยังมีวงพื้นเข้มตามเดิม) */
+.v3 .info-btn {
+    width: 1.35em;
+    height: 1.35em;
+    margin-left: 0;
+    border: 0;
+    color: var(--text-3);
+    font-size: calc((0.85rem) / var(--tz, 1));
+}
+.v3 .card-info { position: static; display: inline-flex; vertical-align: 0.15em; margin-left: 0.45em; }
+
+/* "รายชั่วโมง" ต่อท้ายหัวข้อ: ตัวหนังสือธรรมดาสีเทา (ไม่ใช่เม็ดแคปซูล) */
+.v3 .section-note {
+    align-self: auto; /* ของเดิมจัดกึ่งกลาง: ให้ชิดเส้นฐานหัวข้อ / ชิดซ้ายใต้หัวข้อสภาพอากาศ */
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-size: calc((1.08rem) / var(--tz, 1));
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text-3);
+}
+
+/* ---------- ซ้าย: AQI ---------- */
+.v3 .v3-aqi {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 2rem 2.3rem 1.9rem;
+}
+
+.v3 .hero-note {
+    display: block;
+    margin: 0.35rem 0 0;
+    font-size: calc((1rem) / var(--tz, 1));
+    font-weight: 400;
+    color: var(--text-3);
+}
+.v3 .hero-note i { display: none; }
+
+/* ไอคอนนาฬิกา (Font Awesome แบบเส้น) หน้าบรรทัดเวลา และหน้า "รายชั่วโมง" / "ค่ารายวัน"
+   ใช้ ::before เพราะสคริปต์เขียนข้อความทั้งสองที่ใหม่ทุกครั้งที่โหลดข้อมูล */
+.v3 .hero-note::before,
+.v3 .section-note::before {
+    content: '\f017';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 400;
+    font-style: normal;
+    display: inline-block;
+    margin-right: 0.4em;
+    font-size: 0.92em;
+    opacity: 0.8;
+}
+
+/* กล่องตัวเลข: เป็น container ให้ตัวเลขคู่ย่อขยายพอดีความกว้างการ์ด (--num-em = ความกว้างเลขคู่ ตั้งจากสคริปต์) */
+.v3 .hero-center {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.1rem;
+    flex: none;
+    margin: auto 0;
+    padding: 0.9rem 0 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+}
+
+/* สถานะระดับ: วางบนเส้นคั่นตรงกลาง ── หน้ายิ้มเล็ก + ชื่อระดับ (สีของระดับ) ── ระหว่างตัวเลขกับคำแนะนำ */
+.v3 .hero-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3 .v3-mood {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-top: 1.3rem;
+}
+.v3 .v3-mood::before,
+.v3 .v3-mood::after {
+    content: '';
+    flex: 1 1 0;
+    min-width: 1rem;
+    height: 1px;
+    background: var(--hair);
+}
+.v3 .v3-mood::before { margin-right: 0.4rem; }
+.v3 .v3-mood::after { margin-left: 0.4rem; }
+.v3 .hero-mascot-box {
+    flex: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    filter: none;
+}
+.v3 .hero-status-pill {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--theme-text);
+    font-size: calc((1.15rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: normal;
+    min-width: 0;
+}
+
+/* ตัวเลขคู่แบบเดิม: AQI | PM2.5 เฉลี่ย ขนาดเท่ากัน คั่นด้วยเส้นบาง คำอธิบายอยู่ใต้ตัวเลข */
+.v3 .hero-nums {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    justify-items: center;
+    column-gap: 1.2rem;
+    width: 100%;
+}
+.v3 .hero-num {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    max-width: 100%;
+}
+.v3 .hero-num-sep { align-self: stretch; width: 1px; margin: 0.4rem 0; border-radius: 0; background: var(--hair); }
+.v3 .hero-aqi-num {
+    font-size: calc((min(5.6rem, calc(88cqw / var(--num-em, 4.6)))) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    margin-right: 0;
+    text-shadow: none;
+}
+.v3 .hero-nums.num-outline .hero-aqi-num { letter-spacing: 0.05em; margin-right: -0.05em; }
+.v3 .hero-num-cap {
+    font-size: calc((1.05rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0;
+    color: var(--text-1);
+    text-align: center;
+    white-space: normal;
+}
+.v3 .hero-num-cap small {
+    display: block;
+    margin-top: 0.2em;
+    font-size: 0.78em;
+    font-weight: 500;
+    color: var(--text-3);
+}
+
+/* คำแนะนำ: เส้นคั่นบน แล้วเป็นรายการ หัวข้อซ้าย (เทา) / คำแนะนำ (สีระดับ ตัวหนา) */
+.v3 .hero-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+    padding-top: 0;
+    background: none;
+    border: 0;
+    border-top: 0;
+    border-radius: 0;
+}
+.v3 .act-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0;
+    text-align: left;
+}
+.v3 .act-item + .act-item { border: 0; }
+/* ไอคอนหน้าหัวข้อ (เหมือนเลย์เอาต์เดิม): สีของระดับ ความกว้างเท่ากันทุกแถว หัวข้อจึงเริ่มตรงกัน */
+.v3 .act-icon-wrap {
+    display: inline-flex;
+    justify-content: center;
+    width: 1.4em;
+    font-size: calc((1.1rem) / var(--tz, 1));
+    color: var(--theme-text);
+}
+.v3 .act-left { justify-content: flex-start; align-items: center; gap: 0.6rem; color: var(--text-2); }
+.v3 .act-left > span { font-size: calc((1.2rem) / var(--tz, 1)); font-weight: 400; line-height: 1.3; }
+.v3 .act-right {
+    font-size: calc((1.25rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: left;
+    color: var(--theme-text);
+}
+
+/* ---------- ขวา: มลพิษ + กราฟ ---------- */
+.v3 .v3-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 2rem 2.4rem 1.9rem;
+}
+
+.v3 .v3-pollutants { flex: none; padding-bottom: 1.4rem; border-bottom: 1px solid var(--hair); }
+
+.v3 .pollutants-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 0;
+    flex: none;
+    margin-top: 1.5rem;
+}
+
+/* แต่ละค่าเป็นคอลัมน์โปร่ง (ไม่มีกรอบการ์ด) ค่าที่เลือกดูกราฟมีเส้นใต้ชื่อสีของค่านั้น */
+.v3 .stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+    padding: 0 0.3rem;
+    background: none;
+    border: 0;
+    border-radius: 0.8rem;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+    container-type: normal;
+    transition: background 0.2s;
+}
+.v3 .stat-card:hover { transform: none; background: rgba(15, 23, 42, 0.025); }
+/* เส้นคั่นแนวตั้งระหว่างค่า (นับเฉพาะใบที่แสดงอยู่ ใบที่ถูกสลับออกอยู่ท้ายสุดและซ่อนไว้) */
+.v3 .stat-card { border-radius: 0; }
+.v3 .stat-card:not(.is-off) ~ .stat-card { border-left: 1px solid var(--hair); }
+.v3 .stat-card.is-selected, .v3 .stat-card.is-selected:hover { border-top: 0; border-right: 0; border-bottom: 0; box-shadow: none; }
+.v3 .stat-card:focus-visible { outline-offset: 4px; }
+
+.v3 .stat-name-text {
+    display: block;
+    padding: 0.1rem 0.9rem 0.45rem;
+    border-bottom: 3px solid transparent;
+    transition: border-color 0.2s;
+}
+.v3 .stat-card.is-selected .stat-name-text { border-bottom-color: var(--cx); }
+.v3 .stat-name-text b {
+    font-size: calc((1.3rem) / var(--tz, 1));
+    font-weight: 700;
+    color: var(--text-1);
+}
+
+.v3 .stat-val {
+    margin-top: 0.8rem;
+    font-size: calc((3.1rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.05;
+    white-space: nowrap;
+}
+.v3 .stat-unit {
+    margin-top: 0.25rem;
+    font-size: calc((1.15rem) / var(--tz, 1));
+    color: var(--text-2);
+    white-space: nowrap;
+}
+
+.v3 .v3-hidden { display: none; }
+
+.v3 .trend-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 1.4rem 0 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+}
+
+/* หัวกราฟ: "PM2.5 ย้อนหลัง 24 ชม. µg/m³" (ชื่อ/หน่วยมาจาก #trend-metric ที่สคริปต์เขียน) */
+.v3 .trend-header {
+    justify-content: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.55rem;
+    margin-bottom: 0.2rem;
+}
+.v3 .trend-metric { display: contents; }
+.v3 .tm-sep { display: none; }
+.v3 .tm-name, .v3 .trend-title {
+    font-size: calc((1.5rem) / var(--tz, 1));
+    font-weight: 700;
+    color: var(--text-1);
+}
+.v3 .tm-name { order: 1; }
+.v3 .trend-title { order: 2; display: inline; }
+.v3 .trend-title i { display: none; }
+.v3 .tm-unit { order: 3; font-size: calc((1.1rem) / var(--tz, 1)); font-weight: 400; color: var(--text-3); }
+.v3 .trend-header .info-btn { order: 4; align-self: center; }
+
+.v3 .chart-box { min-height: 7rem; }
+/* ชื่อแกนกราฟ: หน้าตาเดียวกับ "รายชั่วโมง" (สีเทา ตัวปกติ) ไม่ใช่ตัวหนาแบบเดิม */
+.v3 .axis-title { fill: var(--text-3); font-weight: 400; }
+
+/* ---------- ล่าง: สภาพอากาศ ---------- */
+.v3 .v3-weather {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: 1.5rem 2.4rem;
+}
+.v3 .v3-weather-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    align-self: stretch;
+    align-items: flex-start;
+    justify-content: center;
+    padding-right: 3.2rem;
+    border-right: 1px solid var(--hair);
+}
+.v3 .v3-weather-head .v3-title { font-size: calc((1.75rem) / var(--tz, 1)); }
+
+.v3 .weather-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--wn, 4), minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 0;
+    flex: none;
+}
+
+.v3 .weather-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.2rem 1rem;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+    container-type: normal;
+    white-space: nowrap;
+    z-index: auto;
+}
+/* เส้นคั่นระหว่างค่า (นับเฉพาะใบที่แสดงอยู่) */
+.v3 .weather-card:not(.is-off) ~ .weather-card { border-left: 1px solid var(--hair); }
+.v3 .weather-card:hover { background: rgba(15, 23, 42, 0.02); }
+.v3 .weather-card.is-selected, .v3 .weather-card.is-selected:hover { border-top: 0; border-right: 0; border-bottom: 0; box-shadow: none; }
+
+.v3 .weather-label {
+    padding-bottom: 0.3rem;
+    border-bottom: 3px solid transparent;
+    font-size: calc((1.2rem) / var(--tz, 1));
+    font-weight: 700;
+    color: var(--text-1);
+    transition: border-color 0.2s;
+}
+.v3 .weather-card.is-selected .weather-label { border-bottom-color: var(--cx); }
+
+.v3 .weather-val-box {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.55rem;
+    font-size: calc((3.1rem) / var(--tz, 1));
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--cx);
+}
+.v3 .weather-val-box > span + span {
+    font-size: calc((1.4rem) / var(--tz, 1)) !important;
+    font-weight: 400;
+    color: var(--text-2) !important;
+}
+
+/* ลายน้ำไอคอน (card-watermark.css) ไม่ใช้ในเลย์เอาต์นี้: ค่าเป็นคอลัมน์โปร่ง ไม่มีกรอบการ์ดให้วาง */
+.v3 .stat-card::before, .v3 .weather-card::before { content: none; }
+
+.v3 + .data-source, .v3 .data-source { padding: 0 0.4rem; }
+
+/* ==========================================================
+   มือถือ / จอแนวตั้ง: เรียงลงล่าง เลื่อนดูได้
+   ========================================================== */
+@media (max-width: 950px), (orientation: portrait) {
+    .v3 { padding: 1rem 0.9rem 2rem; gap: 0.9rem; }
+
+    /* หัวเว็บ: แถวบน = โลโก้/ชื่อ, แถวล่าง = เมนู + รีเฟรช ... วันเวลา */
+    .v3 header { flex-wrap: wrap; justify-content: flex-start; gap: 0.7rem; padding: 0; }
+    .v3 .brand { flex: 1 1 100%; }
+    .v3 .header-meta {
+        display: flex;
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 1.2rem;
+        white-space: nowrap;
+    }
+    .v3 .v3-nav { font-size: calc((1rem) / var(--tz, 1)); }
+    .v3 .v3-meta-sep { display: none; }
+    .v3 .live-chip { order: 0; flex: 0 1 auto; margin-left: auto; padding: 0; font-size: calc((0.85rem) / var(--tz, 1)); }
+
+    .v3 .v3-main { display: flex; flex-direction: column; gap: 0.9rem; }
+
+    .v3 .v3-board { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+    .v3 .v3-aqi, .v3 .v3-right { padding: 1.3rem 1.2rem; border-radius: 1.5rem; }
+
+    .v3 .v3-title { font-size: calc((1.3rem) / var(--tz, 1)); }
+    .v3 .hero-note { font-size: calc((0.9rem) / var(--tz, 1)); }
+    .v3 .hero-center { padding-top: 1.1rem; }
+    .v3 .hero-center { gap: 1.2rem; }
+    .v3 .hero-mascot-box { width: 1.7rem; height: 1.7rem; }
+    .v3 .hero-status-pill { font-size: calc((1rem) / var(--tz, 1)); }
+    .v3 .v3-mood { margin-top: 1rem; }
+    .v3 .hero-note { white-space: normal; }
+    .v3 .hero-aqi-num { font-size: calc((min(4.6rem, calc(88cqw / var(--num-em, 4.6)))) / var(--tz, 1)); }
+    .v3 .hero-num-cap { font-size: calc((0.92rem) / var(--tz, 1)); }
+    .v3 .hero-actions { margin-top: 0.8rem; padding-top: 0; gap: 0.7rem; }
+    .v3 .act-left > span, .v3 .act-icon-wrap { font-size: calc((0.95rem) / var(--tz, 1)); }
+    .v3 .act-right { font-size: calc((1rem) / var(--tz, 1)); }
+
+    /* มลพิษ 5 ค่า: 3 + 2 คอลัมน์ */
+    .v3 .pollutants-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1.2rem; margin-top: 1rem; }
+    .v3 .stat-card:nth-last-child(2) { grid-column: auto; }
+    /* ช่องแรกของแต่ละแถว (1, 4) ไม่มีเส้นคั่นซ้าย */
+    .v3 .stat-card:not(.is-off):nth-child(3n+1) { border-left: 0; }
+    .v3 .stat-name-text { padding: 0.1rem 0.5rem 0.35rem; }
+    .v3 .stat-name-text b { font-size: calc((1.05rem) / var(--tz, 1)); }
+    .v3 .stat-val { margin-top: 0.5rem; font-size: calc((2rem) / var(--tz, 1)); }
+    .v3 .stat-unit { font-size: calc((0.9rem) / var(--tz, 1)); }
+
+    .v3 .trend-panel { flex: none; height: 15rem; padding-top: 1.1rem; }
+    .v3 .tm-name, .v3 .trend-title { font-size: calc((1.15rem) / var(--tz, 1)); }
+    .v3 .tm-unit { font-size: calc((0.9rem) / var(--tz, 1)); }
+
+    /* สภาพอากาศ: หัวข้อบน แล้ว 2 x 2 */
+    .v3 .v3-weather { grid-template-columns: minmax(0, 1fr); padding: 1.2rem; border-radius: 1.5rem; }
+    .v3 .v3-weather-head { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 0.7rem; padding: 0 0 0.9rem; border-right: 0; border-bottom: 1px solid var(--hair); }
+    .v3 .v3-weather-head .v3-title { font-size: calc((1.3rem) / var(--tz, 1)); }
+    .v3 .weather-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.1rem; padding-top: 1rem; }
+    .v3 .weather-card:not(.is-off) ~ .weather-card { border-left: 0; }
+    .v3 .weather-card.is-wide { grid-column: 1 / -1; }
+    .v3 .weather-label { font-size: calc((1rem) / var(--tz, 1)); }
+    .v3 .weather-val-box { font-size: calc((2.2rem) / var(--tz, 1)); }
+    .v3 .weather-val-box > span + span { font-size: calc((1rem) / var(--tz, 1)) !important; }
+}

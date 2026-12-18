@@ -21,7 +21,8 @@ function fakeRepo() {
 }
 
 const st = (id: number, enabled = true) => ({ id, slug: 's' + id, sourceUrl: 'https://x/' + id, enabled });
-const rows = [{ timestamp: '08/12/2026 10:00:00', pm25: 20 }];
+// 06:00 อยู่ในช่วงค่าเฉลี่ย ณ 07:00 ของวันที่ 8
+const rows = [{ timestamp: '08/12/2026 06:00:00', pm25: 20 }];
 const batches = [rows];
 
 function deps(over: Partial<CollectorDeps> & { repo: HistoryRepo }): CollectorDeps {
@@ -81,12 +82,13 @@ describe('collectOnce', () => {
       deps({
         repo,
         stations: async () => [st(1)],
-        readings: async () => [[{ timestamp: '08/12/2026 10:00:00', pm25: 20 }], [{ timestamp: '08/12/2026', aqi: 44, pm25: 22 }]],
+        readings: async () => [[{ timestamp: '08/12/2026 06:00:00', pm25: 20 }], [{ timestamp: '08/12/2026', aqi: 44, pm25: 22 }]],
       }),
     );
     expect(saved).toHaveLength(2);
     expect(saved[0].days[0].n).toBe(1);
-    expect(saved[1].days[0]).toMatchObject({ aqi: 44, n: 24 });
+    // ข้อมูลรายวันทางการเป็นค่าเติมช่องว่าง (n = 1) ไม่ทับค่าเฉลี่ย ณ 07:00 จากรายชั่วโมง
+    expect(saved[1].days[0]).toMatchObject({ aqi: 44, n: 1 });
   });
 
   it('ต้นทางไม่ตอบ (null) หรือไม่มีข้อมูล = ไม่บันทึกอะไร', async () => {

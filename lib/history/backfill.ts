@@ -8,6 +8,12 @@ export const BACKFILL_MONTHS = 12;
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
 
+/** วันก่อนหน้า (YYYY-MM-DD) */
+export function dayBefore(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
 /** แบ่งช่วง `months` เดือนล่าสุด (นับเดือนของ today) เป็นรายเดือน เก่า -> ใหม่ เดือนสุดท้ายจบที่ today */
 export function monthChunks(today: string, months: number): Array<{ from: string; to: string }> {
   const [y, m] = today.split('-').map(Number);
@@ -56,11 +62,13 @@ export async function backfillAir4Thai(o: BackfillOptions): Promise<boolean> {
   const getJson = o.getJson ?? fetchJson;
   let complete = true;
   for (const { from, to } of monthChunks(o.today, o.months ?? BACKFILL_MONTHS)) {
-    const url = `${HISTORY_URL}?stationID=${encodeURIComponent(o.air4thaiId)}&param=${PARAMS}&type=hr&sdate=${from}&edate=${to}&stime=00&etime=23`;
+    // ขอเริ่มจากวันก่อนหน้า 1 วัน: ค่าเฉลี่ย ณ 07:00 ของวันแรกของเดือนต้องใช้ชั่วโมง 08:00–23:00 ของวันก่อน
+    // แล้วเก็บเฉพาะวันในเดือนนี้ (วันก่อนหน้าได้ข้อมูลไม่ครบช่วง ไม่ต้องเก็บ)
+    const url = `${HISTORY_URL}?stationID=${encodeURIComponent(o.air4thaiId)}&param=${PARAMS}&type=hr&sdate=${dayBefore(from)}&edate=${to}&stime=00&etime=23`;
     try {
       const json = await getJson(url);
       if ((json as { result?: unknown } | null)?.result !== 'OK') throw new Error('unexpected response');
-      await o.repo.saveDays(o.id, dailyFromReadings(rowsFromAir4ThaiHistory(json)));
+      await o.repo.saveDays(o.id, dailyFromReadings(rowsFromAir4ThaiHistory(json)).filter((d) => d.day >= from && d.day <= to));
     } catch {
       complete = false;
     }

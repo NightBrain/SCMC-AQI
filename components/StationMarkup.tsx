@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getAirSnapshot } from '@/lib/air-service';
 import { sourceCredit } from '@/lib/air-sources';
 import { findStation, getSiteConfig } from '@/lib/config/store';
+import { sourceKindForLogo } from '@/lib/source-logo';
 import { renderStationMarkup } from '@/lib/station-page';
 import { isOpenAq, isWaqi } from '@/lib/station-source';
 
@@ -22,6 +23,7 @@ export default async function StationMarkup({ markup, slug }: { markup: string; 
       .filter((s) => s.enabled)
       .map((s) => ({ slug: s.slug, name: s.name, lat: s.lat, lng: s.lng, isDefault: s.isDefault })),
     currentSlug: station.slug,
+    logo: sourceKindForLogo(station.sourceUrl),
   });
   // สคริปต์ของหน้าแก้ DOM ภายในก่อน React hydrate เสร็จ จึงปิดการเทียบ innerHTML ตอน hydrate
   return (

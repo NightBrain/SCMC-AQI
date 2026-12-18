@@ -1,7 +1,7 @@
 import { AQI_LEVELS, getAqiLevelIndex } from './aqi-levels';
 import type { LevelConfig } from './config/types';
 
-export const SITE_NAME = 'SCMC Air Quality';
+export const SITE_NAME = 'Air Quality Check by SCMC';
 export const STATIC_DESCRIPTION =
   'ติดตามคุณภาพอากาศ (AQI) PM2.5 และอุณหภูมิแบบเรียลไทม์ จากสถานี CMU AQM Station มหาวิทยาลัยเชียงใหม่';
 

@@ -5,12 +5,12 @@ import { humStatus, tempStatus, LIGHT_TEXT, TIERS, getCompass, getPollutantStatu
 
 describe('getTier', () => {
   test('boundaries follow the official AQI levels', () => {
-    expect(getTier(25).text).toBe('อากาศดีมาก');
-    expect(getTier(26).text).toBe('อากาศดี');
-    expect(getTier(100).text).toBe('อากาศปานกลาง');
-    expect(getTier(101).text).toBe('เริ่มมีผลกระทบต่อสุขภาพ');
-    expect(getTier(200).text).toBe('เริ่มมีผลกระทบต่อสุขภาพ');
-    expect(getTier(201).text).toBe('มีผลกระทบต่อสุขภาพ');
+    expect(getTier(25).text).toBe('คุณภาพอากาศดีมาก');
+    expect(getTier(26).text).toBe('คุณภาพอากาศดี');
+    expect(getTier(100).text).toBe('คุณภาพอากาศปานกลาง');
+    expect(getTier(101).text).toBe('คุณภาพอากาศเริ่มมีผลกระทบต่อสุขภาพ');
+    expect(getTier(200).text).toBe('คุณภาพอากาศเริ่มมีผลกระทบต่อสุขภาพ');
+    expect(getTier(201).text).toBe('คุณภาพอากาศมีผลกระทบต่อสุขภาพ');
   });
   test('NaN / null fall back to the first tier, huge values to the last', () => {
     expect(getTier(NaN)).toBe(TIERS[0]);
@@ -35,18 +35,18 @@ describe('getTier', () => {
 
 describe('getPollutantStatus', () => {
   test('pm25 bands', () => {
-    expect(getPollutantStatus('pm25', 15)).toMatchObject({ text: 'ดีมาก', color: '#00CCFF', pct: 20 });
+    expect(getPollutantStatus('pm25', 15)).toMatchObject({ text: 'ดีมาก', color: '#3BCCFF', pct: 20 });
     expect(getPollutantStatus('pm25', 25).text).toBe('ดี');
     expect(getPollutantStatus('pm25', 37.5).text).toBe('ปานกลาง');
-    expect(getPollutantStatus('pm25', 75).text).toBe('เริ่มมีผล');
-    expect(getPollutantStatus('pm25', 76)).toMatchObject({ text: 'อันตราย', pct: 90 });
+    expect(getPollutantStatus('pm25', 75).text).toBe('เริ่มมีผลกระทบต่อสุขภาพ');
+    expect(getPollutantStatus('pm25', 76)).toMatchObject({ text: 'มีผลกระทบต่อสุขภาพ', pct: 90 });
   });
   test('gases follow the 5 PCD bands (Air4Thai table 2)', () => {
     expect(getPollutantStatus('co', 4.4)).toMatchObject({ text: 'ดีมาก', level: 0 });
     expect(getPollutantStatus('co', 4.5)).toMatchObject({ text: 'ดี', level: 1 });
     expect(getPollutantStatus('co', 9)).toMatchObject({ text: 'ปานกลาง', color: '#FFFF00', level: 2 });
-    expect(getPollutantStatus('co', 9.1).text).toBe('เริ่มมีผล');
-    expect(getPollutantStatus('co', 30.1)).toMatchObject({ text: 'อันตราย', level: 4 });
+    expect(getPollutantStatus('co', 9.1).text).toBe('เริ่มมีผลกระทบต่อสุขภาพ');
+    expect(getPollutantStatus('co', 30.1)).toMatchObject({ text: 'มีผลกระทบต่อสุขภาพ', level: 4 });
     expect(getPollutantStatus('o3', 35).level).toBe(0);
     expect(getPollutantStatus('o3', 50).level).toBe(1);
     expect(getPollutantStatus('o3', 70).level).toBe(2);
@@ -67,8 +67,8 @@ describe('getPollutantStatus', () => {
     expect(getPollutantStatus('pm10', 50).text).toBe('ดีมาก');
     expect(getPollutantStatus('pm10', 80).text).toBe('ดี');
     expect(getPollutantStatus('pm10', 120).text).toBe('ปานกลาง');
-    expect(getPollutantStatus('pm10', 180).text).toBe('เริ่มมีผล');
-    expect(getPollutantStatus('pm10', 181)).toMatchObject({ text: 'อันตราย', pct: 90 });
+    expect(getPollutantStatus('pm10', 180).text).toBe('เริ่มมีผลกระทบต่อสุขภาพ');
+    expect(getPollutantStatus('pm10', 181)).toMatchObject({ text: 'มีผลกระทบต่อสุขภาพ', pct: 90 });
     expect(getPollutantStatus('pm10', '-').text).toBe('-');
   });
   test('missing values ("-", null, NaN) do not crash', () => {

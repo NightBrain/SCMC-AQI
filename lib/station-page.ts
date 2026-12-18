@@ -5,6 +5,8 @@
 import { withAqiModal } from './aqi-modal-markup';
 import { actionsHtml, DEFAULT_TOPICS, sameTopics } from './advice-topics';
 import type { SourceCredit } from './air-sources';
+import { sourceLogoHtml } from './source-logo';
+import type { SourceKind } from './station-source';
 import type { AdviceTopic, LevelConfig, LevelHealth } from './config/types';
 
 function esc(t: string): string {
@@ -16,7 +18,7 @@ export type PickerStation = { slug: string; name: string; lat: number | null; ln
 
 export function renderStationMarkup(
   markup: string,
-  opts: { levels: LevelConfig[]; health?: LevelHealth[]; topics?: AdviceTopic[]; stationName: string; slug?: string; credit?: SourceCredit | null; stations?: PickerStation[]; currentSlug?: string },
+  opts: { levels: LevelConfig[]; health?: LevelHealth[]; topics?: AdviceTopic[]; stationName: string; slug?: string; credit?: SourceCredit | null; stations?: PickerStation[]; currentSlug?: string; logo?: SourceKind },
 ): string {
   let html = withAqiModal(markup, opts.levels, opts.health);
   // หัวข้อคำแนะนำที่ไม่ใช่ค่าเริ่มต้น: แทนแถบ 3 ช่องเดิมทั้งก้อน (ค่าเริ่มต้นคง markup เดิมไว้ตรงตัว)
@@ -36,6 +38,12 @@ export function renderStationMarkup(
   }
   if (opts.credit) html = withCredit(html, opts.credit);
   if (opts.stations && opts.stations.length >= 2) html = withPicker(html, opts.stations, opts.currentSlug ?? '');
+  // โลโก้แหล่งข้อมูลหน้าชื่อสถานี (ใส่หลัง dropdown เพื่อให้อยู่ในกรอบที่กดเลือกสถานีได้ด้วย)
+  // มีโลโก้แล้วไม่ต้องมีหมุด (โลโก้ทำหน้าที่เป็นสัญลักษณ์หน้าชื่อแทน)
+  if (opts.logo)
+    html = html
+      .replace('<span id="station-name">', sourceLogoHtml(opts.logo) + '<span id="station-name">')
+      .replace(/<i class="fa-solid fa-location-dot"[^>]*><\/i>\s*(<img class="station-logo)/, '$1');
   return html;
 }
 
@@ -46,9 +54,9 @@ function detailUrl(s: PickerStation): string {
 
 // dropdown เลือกสถานี (เฉพาะหน้ารายละเอียด มีหัว .brand-title): select โปร่งใสวางทับชื่อสถานี
 // กดที่ชื่อแล้วเปิดตัวเลือกของเครื่อง จึงไม่เปลี่ยนหน้าตาหัวหน้า; สคริปต์ฝั่งหน้าเว็บ (lib/legacy/station-picker.ts) ผูกการเปลี่ยนสถานีและ GPS
-// - ย้ายบรรทัดสถานีออกจาก <h1> (h1 เหลือ "SCMC Air Quality") ไม่ให้ข้อความตัวเลือกทั้งหมดไปอยู่ใน h1 ของหน้า
+// - ย้ายบรรทัดสถานีออกจาก <h1> (h1 เหลือ "Air Quality Check by SCMC") ไม่ให้ข้อความตัวเลือกทั้งหมดไปอยู่ใน h1 ของหน้า
 // - ใช้ data-url แทน href กันชนกับการแทนลิงก์ภายในด้านบน
-const HEADING_RE = /<h1 class="brand-title">([^<]*)<span class="brand-sub">([\s\S]*?)<\/span><\/h1>/;
+const HEADING_RE = /<h1 class="brand-title">((?:[^<]|<span class="brand-by">[^<]*<\/span>)*)<span class="brand-sub">([\s\S]*?)<\/span><\/h1>/;
 
 function withPicker(html: string, stations: PickerStation[], currentSlug: string): string {
   const m = HEADING_RE.exec(html);

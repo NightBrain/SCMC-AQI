@@ -1,0 +1,67 @@
+/* ==========================================================
+   ธีม glass morphism ของเลย์เอาต์ v3 (ทดลอง)
+   - พื้นหลังมีก้อนสีฟุ้ง ๆ (สีของระดับ AQI + ฟ้า + ม่วง) ให้กระจกมีอะไรให้เบลอ
+   - การ์ดเป็นกระจกฝ้า: โปร่งแสง เบลอสิ่งที่อยู่ข้างหลัง ขอบสว่างบาง ๆ เงานุ่ม
+   ทำงานเฉพาะใต้ .v3 / ย้อนกลับ: ลบบรรทัด import './detail/glass-v3.css' ใน app/(dashboard)/layout.tsx
+   ========================================================== */
+
+.v3 {
+    --hair: rgba(15, 23, 42, 0.08);
+    --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.4) 100%);
+    --glass-edge: rgba(255, 255, 255, 0.75);
+    --glass-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+        0 1.6rem 3.2rem -1.6rem rgba(15, 23, 42, 0.28),
+        0 0.2rem 0.6rem rgba(15, 23, 42, 0.04);
+}
+
+/* ก้อนสีพื้นหลัง: ตรึงกับหน้าจอ อยู่หลังการ์ด ไม่รับการคลิก
+   .v3 เป็นชั้นของตัวเอง (z-index: 0) ก้อนสี z-index -1 จึงอยู่เหนือพื้นหลังของ body แต่ใต้เนื้อหา */
+.v3 { position: relative; z-index: 0; }
+.v3::before {
+    content: '';
+    position: fixed;
+    inset: -10%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(28% 34% at 12% 18%, color-mix(in srgb, var(--theme-color) 55%, transparent) 0%, transparent 100%),
+        radial-gradient(26% 32% at 88% 14%, rgba(56, 189, 248, 0.38) 0%, transparent 100%),
+        radial-gradient(30% 36% at 72% 88%, rgba(167, 139, 250, 0.34) 0%, transparent 100%),
+        radial-gradient(24% 30% at 30% 84%, color-mix(in srgb, var(--theme-color) 40%, transparent) 0%, transparent 100%);
+    filter: blur(2.5rem);
+    transition: background 0.8s ease;
+}
+
+/* การ์ดกระจก */
+.v3 .v3-aqi,
+.v3 .v3-right,
+.v3 .v3-weather {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+    backdrop-filter: blur(1.4rem) saturate(170%);
+}
+
+/* ช่องที่เลือก / ชี้: แสงขาวจาง ๆ แทนพื้นเทา ให้เข้ากับกระจก */
+.v3 .stat-card:hover,
+.v3 .weather-card:hover { background: rgba(255, 255, 255, 0.35); }
+
+/* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: ใช้พื้นขาวทึบขึ้นแทน ตัวหนังสือยังอ่านง่าย */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .v3 .v3-aqi,
+    .v3 .v3-right,
+    .v3 .v3-weather { background: rgba(255, 255, 255, 0.9); }
+}
+
+/* มือถือ: เบลอน้อยลงเพื่อความลื่น */
+@media (max-width: 950px), (orientation: portrait) {
+    .v3 .v3-aqi,
+    .v3 .v3-right,
+    .v3 .v3-weather {
+        -webkit-backdrop-filter: blur(1rem) saturate(160%);
+        backdrop-filter: blur(1rem) saturate(160%);
+    }
+}

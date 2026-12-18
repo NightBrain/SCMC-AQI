@@ -24,7 +24,7 @@ export interface MetricInfo {
 }
 
 // เกณฑ์มลพิษใช้สีตามเกณฑ์ดัชนีคุณภาพอากาศ (AQI) ชุดเดียวกับ lib/aqi-levels.ts
-var SAFE = '#00CCFF';
+var SAFE = '#3BCCFF';
 var GOOD = '#92D050';
 var MID = '#FFFF00';
 var WARN = '#FFA200';
@@ -48,8 +48,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 15', text: 'ดีมาก', color: SAFE },
             { range: '15.1 – 25', text: 'ดี', color: GOOD },
             { range: '25.1 – 37.5', text: 'ปานกลาง', color: MID },
-            { range: '37.6 – 75', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 75', text: 'อันตราย', color: BAD },
+            { range: '37.6 – 75', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 75', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ PM2.5 ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 24 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
@@ -66,8 +66,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 50', text: 'ดีมาก', color: SAFE },
             { range: '51 – 80', text: 'ดี', color: GOOD },
             { range: '81 – 120', text: 'ปานกลาง', color: MID },
-            { range: '121 – 180', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 180', text: 'อันตราย', color: BAD },
+            { range: '121 – 180', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 180', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ PM10 ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 24 ชม.)',
     },
@@ -84,8 +84,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 35', text: 'ดีมาก', color: SAFE },
             { range: '36 – 50', text: 'ดี', color: GOOD },
             { range: '51 – 70', text: 'ปานกลาง', color: MID },
-            { range: '71 – 120', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 120', text: 'อันตราย', color: BAD },
+            { range: '71 – 120', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 120', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ O₃ ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 8 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
@@ -102,8 +102,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 4.4', text: 'ดีมาก', color: SAFE },
             { range: '4.5 – 6.4', text: 'ดี', color: GOOD },
             { range: '6.5 – 9.0', text: 'ปานกลาง', color: MID },
-            { range: '9.1 – 30', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 30', text: 'อันตราย', color: BAD },
+            { range: '9.1 – 30', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 30', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ CO ของกรมควบคุมมลพิษ (ซึ่งใช้ค่าเฉลี่ย 8 ชม.) ส่วนค่าบนการ์ดเป็นค่ารายชั่วโมง',
     },
@@ -120,8 +120,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 60', text: 'ดีมาก', color: SAFE },
             { range: '61 – 106', text: 'ดี', color: GOOD },
             { range: '107 – 170', text: 'ปานกลาง', color: MID },
-            { range: '171 – 340', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 340', text: 'อันตราย', color: BAD },
+            { range: '171 – 340', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 340', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ NO₂ ของกรมควบคุมมลพิษ (ค่าเฉลี่ย 1 ชม.)',
     },
@@ -138,8 +138,8 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
             { range: '0 – 100', text: 'ดีมาก', color: SAFE },
             { range: '101 – 200', text: 'ดี', color: GOOD },
             { range: '201 – 300', text: 'ปานกลาง', color: MID },
-            { range: '301 – 400', text: 'เริ่มมีผล', color: WARN },
-            { range: 'มากกว่า 400', text: 'อันตราย', color: BAD },
+            { range: '301 – 400', text: 'เริ่มมีผลกระทบต่อสุขภาพ', color: WARN },
+            { range: 'มากกว่า 400', text: 'มีผลกระทบต่อสุขภาพ', color: BAD },
         ],
         note: 'ช่วงค่าอ้างอิงเกณฑ์ SO₂ ของกรมควบคุมมลพิษ (ค่าเฉลี่ย 1 ชม.)',
     },
@@ -164,11 +164,11 @@ export var METRIC_INFO: Record<string, MetricInfo> = {
         levels: HUM_LEVELS,
     },
     wind_speed: {
-        title: 'แรงลม & ทิศ', sub: 'Wind', icon: 'fa-compass', color: '#0aa874',
+        title: 'แรงลม', sub: 'Wind', icon: 'fa-wind', color: '#0aa874',
         valId: 'val-wind', unit: 'm/s',
         sections: [
-            { icon: 'fa-circle-question', title: 'คืออะไร', text: 'ความเร็วลมเป็นเมตรต่อวินาที (1 m/s ≈ 3.6 กม./ชม.) และทิศที่ลมพัดมา' },
-            { icon: 'fa-smog', title: 'เกี่ยวกับฝุ่น', text: 'ลมแรงช่วยพัดพาและเจือจางมลพิษ ถ้าลมสงบ (ต่ำกว่าราว 1 m/s) ฝุ่นจะสะสมอยู่ในพื้นที่ได้ง่าย ทิศลมบอกได้ว่าควันมาจากทางไหน' },
+            { icon: 'fa-circle-question', title: 'คืออะไร', text: 'ความเร็วลมเป็นเมตรต่อวินาที (1 m/s ≈ 3.6 กม./ชม.)' },
+            { icon: 'fa-smog', title: 'เกี่ยวกับฝุ่น', text: 'ลมแรงช่วยพัดพาและเจือจางมลพิษ ถ้าลมสงบ (ต่ำกว่าราว 1 m/s) ฝุ่นจะสะสมอยู่ในพื้นที่ได้ง่าย' },
         ],
     },
     press: {

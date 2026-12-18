@@ -1,0 +1,239 @@
+/* ==========================================================
+   ธีมหน้าแผนที่ ให้หน้าตาเดียวกับหน้ารายละเอียด / ปฏิทิน (glass-v3.css, calendar-glass.css)
+   แผนที่เต็มจอทำหน้าที่เป็นพื้นหลังอยู่แล้ว จึงไม่ต้องมีก้อนสี
+   - กล่องที่ลอยบนแผนที่ใช้กระจกสูตรเดียวกับการ์ดหน้ารายละเอียด
+   - เมนูหัวเว็บเป็นตัวหนังสือ (ไม่ใช่ปุ่มแคปซูล) หัวข้อไม่มีไอคอนนำหน้า
+   ทำงานเฉพาะใต้ .map-glass / ย้อนกลับ: ลบบรรทัด import './map-glass.css' ใน app/(calendar)/layout.tsx
+   ========================================================== */
+
+.map-glass {
+  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    0 1.6rem 3.2rem -1.6rem rgba(15, 23, 42, 0.35),
+    0 0.2rem 0.6rem rgba(15, 23, 42, 0.06);
+}
+
+/* กล่องกระจกที่ลอยบนแผนที่ */
+.map-glass .map-head .cal-brand,
+.map-glass .map-head .cal-actions,
+.map-glass .map-list,
+.map-glass .map-legend,
+.map-glass .map-panel {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+  backdrop-filter: blur(1.4rem) saturate(170%);
+}
+/* หัวเว็บแยกเป็น 2 กล่องแบบแอปแผนที่: แบรนด์มุมซ้ายบน / เมนูมุมขวาบน
+   (เดิมรวมในกล่องเดียว เมนูต่อท้ายชื่อเว็บดูไม่สมดุล) ตัวหัวเว็บเป็นแค่แถวใสกว้างเต็มจอ */
+.map-glass .map-head {
+  right: 0.7rem;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  justify-content: space-between;
+  align-items: stretch; /* 2 กล่องสูงเท่ากัน */
+  pointer-events: none; /* ช่องว่างระหว่าง 2 กล่องยังลาก/คลิกแผนที่ได้ */
+}
+.map-glass .map-head > * { pointer-events: auto; }
+/* แบรนด์: แคปซูลที่ขอบโค้งรับโลโก้วงกลม (ระยะรอบโลโก้เท่ากันทุกด้าน) */
+.map-glass .map-head .cal-brand {
+  flex: none;
+  padding: 0.5rem 1.4rem 0.5rem 0.5rem;
+  border-radius: 999px;
+}
+/* เมนู: แคปซูลแยก สูงเท่าตัวหนังสือ + ระยะบนล่างเท่ากัน */
+.map-glass .map-head .cal-actions {
+  display: flex;
+  align-items: center;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+}
+.map-glass .map-list { border-radius: 1.5rem; }
+.map-glass .map-panel { border-radius: 1.8rem; }
+
+/* ---------- เมนูหัวเว็บ: ตัวหนังสือแบบหน้ารายละเอียด ---------- */
+.map-glass .cal-actions { gap: 1.6rem; }
+.map-glass .map-head .cal-btn {
+  height: auto;
+  padding: 0.25rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-1);
+  transition: color 0.2s, border-color 0.2s;
+}
+.map-glass .map-head .cal-btn i { display: none; }
+.map-glass .map-head .cal-btn:hover {
+  background: none;
+  color: var(--theme-text);
+  border-bottom-color: currentColor;
+}
+
+/* เว้นระยะจากกล่องหัวเว็บ: รายการสถานี / แผงสถานีเริ่มใต้หัวเว็บ ห่างเท่าระยะขอบจอ (ของเดิมชิดกันพอดี) */
+.map-glass .map-list,
+.map-glass .map-panel { top: 6.3rem; }
+.map-glass .map-list { max-height: calc(100% - 10rem); }
+.map-glass .map-stations { gap: 0.5rem; }
+
+/* ช่องค้นหาสถานี */
+.map-glass .map-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: var(--text-3);
+  cursor: text;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.map-glass .map-search:focus-within {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 0 0 1.5px var(--theme-text), 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: var(--theme-text);
+}
+.map-glass .map-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text-1);
+}
+.map-glass .map-search input::placeholder { color: var(--text-3); }
+.map-glass .map-none {
+  margin: 0 0 0.3rem;
+  padding: 0.3rem 0.3rem 0;
+  font-size: 0.85rem;
+  color: var(--text-3);
+}
+
+/* รายการสถานีซ่อนไว้ เปิดด้วยปุ่มค้นหาท้ายกล่องแบรนด์ (StationMap ใส่ .list-open) */
+.map-glass .map-layout:not(.list-open) .map-list { display: none; }
+
+/* หัวข้อรายการสถานี: ไม่มีไอคอนนำหน้า */
+.map-glass .map-title i { display: none; }
+.map-glass .map-title { font-size: 1.15rem; }
+
+/* แถวสถานี / กล่องย่อยในแผงสถานี: ขาวโปร่งบนกระจก */
+.map-glass .map-st { background: rgba(255, 255, 255, 0.45); border-color: rgba(255, 255, 255, 0.7); }
+.map-glass .map-st:hover { background: rgba(255, 255, 255, 0.8); }
+.map-glass .map-hero,
+.map-glass .map-advice { background: rgba(255, 255, 255, 0.45); }
+
+/* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: พื้นขาวเกือบทึบแทน */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .map-glass .map-head .cal-brand,
+  .map-glass .map-head .cal-actions,
+  .map-glass .map-list,
+  .map-glass .map-legend,
+  .map-glass .map-panel { background: rgba(255, 255, 255, 0.95); }
+}
+
+/* มือถือ: รายการสถานีเป็นการ์ดเลื่อนแนวนอนที่ขอบล่าง (ของเดิมไม่มีกล่องหุ้ม) คงไว้แบบนั้น */
+@media (max-width: 700px) {
+  /* แถบคำอธิบายสีเดิมวางที่ 4.6rem ซึ่งถูกกล่องหัวเว็บ (ชื่อเว็บตัด 2 บรรทัด) บังอยู่: เลื่อนลงมาใต้หัวเว็บ */
+  .map-glass .map-legend { top: 6.8rem; }
+  .map-glass .map-head { right: 0.5rem; gap: 0.5rem; }
+  /* จอแคบ: แบรนด์หดได้ (ชื่อเว็บตัด 2 บรรทัด) ให้เมนูอยู่ในจอเสมอ */
+  .map-glass .map-head .cal-brand { flex: 0 1 auto; min-width: 0; padding-right: 1rem; }
+  .map-glass .map-head .cal-actions { flex: none; padding: 0 1rem; }
+  .map-glass .map-list {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .map-glass .map-list { top: auto; max-height: none; }
+  /* มือถือไม่มีกล่องหุ้มรายการ: ช่องค้นหา / ข้อความไม่พบ เป็นกระจกของตัวเอง เหนือแถวการ์ดสถานี */
+  .map-glass .map-search,
+  .map-glass .map-none {
+    margin: 0 0.1rem 0.5rem;
+    background: rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(1rem) saturate(160%);
+    backdrop-filter: blur(1rem) saturate(160%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 6px 20px rgba(15, 23, 42, 0.16);
+  }
+  .map-glass .map-none { padding: 0.5rem 0.9rem; border-radius: 1rem; }
+}
+
+/* จอเล็ก: กล่องหัวเว็บกว้างเต็มจอและมีแถบคำอธิบายสีอยู่ใต้ จึงไม่ให้เมนูลงบรรทัดใหม่
+   ใช้ไอคอนเปล่า (ไม่มีปุ่มแคปซูล) แทนตัวหนังสือ แบบปุ่มรีเฟรชของหน้ารายละเอียด */
+@media (max-width: 480px) {
+  .map-glass .cal-actions { gap: 0.9rem; }
+  .map-glass .map-head .cal-btn { width: auto; padding: 0.3rem 0.1rem; font-size: 1.15rem; color: var(--text-2); }
+  .map-glass .map-head .cal-btn i { display: inline; color: inherit; }
+  .map-glass .map-head .cal-btn:hover { color: var(--theme-text); border-bottom-color: transparent; }
+}
+
+/* ---------- แผงสถานี: หัวข้อใหญ่ขึ้น + ปุ่มไปหน้าอื่นเป็นปุ่มแก้วเต็มแถว ---------- */
+.map-glass .map-panel-head {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-1);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.map-glass .map-panel-head i { font-size: 1.05rem; }
+.map-glass .map-panel-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  font-size: 1.05rem;
+}
+.map-glass .map-panel-name .station-logo { height: 1.2rem; width: auto; }
+.map-glass .map-panel-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.map-glass .map-panel-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0.4rem 1rem -0.6rem rgba(15, 23, 42, 0.35);
+  color: var(--text-1);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+}
+.map-glass .map-panel-links a i { color: var(--lv); }
+.map-glass .map-panel-links a:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--theme-text);
+  text-decoration: none;
+}
+.map-glass .map-panel-links a:active { transform: scale(0.97); }
+.map-glass .map-panel-links a:focus-visible { outline: 2px solid var(--theme-text); outline-offset: 2px; }

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 type Props = { searchParams: Promise<{ month?: string; metric?: string; day?: string }> };
 
 export function generateMetadata(): Promise<Metadata> {
-  return buildPageMetadata('/calendar', 'ปฏิทินคุณภาพอากาศ PM2.5 AQI รายวัน | SCMC Air Quality');
+  return buildPageMetadata('/calendar', 'ปฏิทินคุณภาพอากาศ PM2.5 AQI รายวัน | Air Quality Check by SCMC');
 }
 
 // ปฏิทินคุณภาพอากาศรายวันของสถานีหลัก (?month=YYYY-MM เลือกเดือน)

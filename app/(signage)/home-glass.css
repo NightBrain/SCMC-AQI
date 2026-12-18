@@ -1,0 +1,73 @@
+/* ==========================================================
+   ธีมหน้าแรก (จอ signage) ให้เข้ากับหน้ารายละเอียด / ปฏิทิน / แผนที่ (glass-v3.css)
+   - พื้นหลัง: พื้นอ่อน + ก้อนสีฟุ้ง (สีระดับ AQI, ฟ้า, ม่วง) แทนแถบสีเต็มครึ่งล่าง
+   - การ์ด: กระจกสูตรเดียวกับการ์ดหน้ารายละเอียด (ขาวโปร่งไล่ + ขอบขาว + เงานุ่ม)
+   - ข้อความสถานะ / บรรทัดสถานี: สีเข้มอมสีระดับ (เดิมขาวบนแถบสี)
+   - ปุ่ม "ดูรายละเอียด": เม็ดกระจกแบบเมนูหน้าแผนที่ ทุกแนวจอ
+   ตำแหน่ง/ขนาดของทุกชิ้นบนจอคงเดิม ย้อนกลับ: ลบบรรทัด import './home-glass.css' ใน app/(signage)/layout.tsx
+   ========================================================== */
+
+html {
+  background: #f4f7fb;
+}
+body { background: transparent; }
+
+/* ก้อนสีฟุ้งด้านหลัง (ชั้นนิ่งเต็มจอ เบลอ) — สีระดับ AQI มาจาก --tier ที่ signage.js ตั้ง */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, color-mix(in srgb, var(--tier, #95a5a6) 55%, transparent) 0%, transparent 32%),
+    radial-gradient(circle at 86% 20%, rgba(56, 189, 248, 0.38) 0%, transparent 30%),
+    radial-gradient(circle at 12% 88%, rgba(167, 139, 250, 0.34) 0%, transparent 32%),
+    radial-gradient(circle at 80% 84%, color-mix(in srgb, var(--tier, #95a5a6) 40%, transparent) 0%, transparent 34%);
+  filter: blur(2.5rem);
+}
+
+/* แถบสีครึ่งล่างเดิม: ไม่ใช้ในธีมนี้ */
+#bottom-bar { display: none; }
+
+/* ---------- การ์ดหลัก: กระจกแบบหน้ารายละเอียด ---------- */
+.main-card {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+  backdrop-filter: blur(1.4rem) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    0 1.6rem 3.2rem -1.6rem rgba(15, 23, 42, 0.35),
+    0 0.2rem 0.6rem rgba(15, 23, 42, 0.06);
+}
+/* แสงเฉียงบนกระจกเดิม: การ์ดหน้ารายละเอียดไม่มี */
+.main-card::before { display: none; }
+/* เส้นคั่นกลางการ์ด: เส้นบางสีจางแบบเส้นคั่นหน้ารายละเอียด */
+.divider { width: 1px; background: rgba(15, 23, 42, 0.12) !important; opacity: 1; }
+
+/* ---------- ตัวหนังสือบนพื้นอ่อน ---------- */
+.header-text { color: var(--tier-text); }
+/* สีขาวที่ signage.js ใส่ไว้ (สำหรับแถบสีเดิม) มองไม่เห็นบนพื้นอ่อน จึงใช้สีเข้มอมสีระดับแทน */
+#status-text-large { color: var(--tier-text) !important; text-shadow: none; }
+.footer-info { color: #475569 !important; }
+/* โลโก้แหล่งข้อมูลหน้าชื่อสถานี: พื้นขาวรองโลโก้มีไว้สำหรับแถบสีเดิม บนพื้นอ่อนไม่ต้องมี */
+.footer-info .station-logo { background: none; padding: 0; border-radius: 0; }
+
+/* ---------- ปุ่มดูรายละเอียด: เม็ดกระจก ---------- */
+.details-link,
+.details-link:hover {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.6) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  color: var(--tier-text);
+  -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
+  backdrop-filter: blur(1.4rem) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0.8rem 1.6rem -0.8rem rgba(15, 23, 42, 0.35);
+}
+.details-link:hover { background: #fff; }
+
+/* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: การ์ดขาวเกือบทึบ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .main-card { background: rgba(255, 255, 255, 0.92); }
+}

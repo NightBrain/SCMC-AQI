@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <aside className="login-hero">
           <div className="login-brand">
             <img src="/scmc-logo.png" alt="" width={44} height={44} />
-            <span>SCMC Air Quality</span>
+            <span>Air Quality Check by SCMC</span>
           </div>
           <div className="login-hero-body">
             <h2>ระบบจัดการคุณภาพอากาศ</h2>

@@ -80,7 +80,7 @@ describe('schema', () => {
   test('normalises colours to upper case', () => {
     const l = OFFICIAL_LEVELS.map((x) => ({ ...x, color: x.color.toLowerCase() }));
     const r = parseLevels(l);
-    expect(r.ok && r.value[0].color).toBe('#00CCFF');
+    expect(r.ok && r.value[0].color).toBe('#3BCCFF');
   });
   test('station coordinates: optional, paired, in range', () => {
     const base = { slug: 'ok', name: 'x', sourceUrl: 'https://a.test' };
@@ -111,6 +111,17 @@ describe('store', () => {
     expect(cfg.source).toBe('default');
     expect(findStation(cfg)?.slug).toBe('cmu');
     expect(cfg.levels).toEqual(OFFICIAL_LEVELS);
+  });
+
+  test('levels saved with the old default names show the new names; names an admin wrote stay as they are', async () => {
+    const OLD = ['อากาศดีมาก', 'อากาศดี', 'อากาศปานกลาง', 'เริ่มมีผลกระทบต่อสุขภาพ', 'มีผลกระทบต่อสุขภาพ'];
+    const saved = OFFICIAL_LEVELS.map((l, i) => ({ ...l, text: i === 2 ? 'ชื่อที่ผู้ดูแลตั้งเอง' : OLD[i] }));
+    configureStore({ repo: memoryRepo({ levels: saved }) });
+    const cfg = await getSiteConfig();
+    expect(cfg.source).toBe('db');
+    expect(cfg.levels.map((l) => l.text)).toEqual([
+      'คุณภาพอากาศดีมาก', 'คุณภาพอากาศดี', 'ชื่อที่ผู้ดูแลตั้งเอง', 'คุณภาพอากาศเริ่มมีผลกระทบต่อสุขภาพ', 'คุณภาพอากาศมีผลกระทบต่อสุขภาพ',
+    ]);
   });
 
   test('database down: falls back to defaults and retries after a short time', async () => {

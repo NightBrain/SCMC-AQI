@@ -1,0 +1,142 @@
+/* ==========================================================
+   หน้าแผนที่: ปุ่ม "ตำแหน่งของฉัน" + คนการ์ตูนที่ตำแหน่งผู้ใช้ (components/map-me.ts)
+   ========================================================== */
+
+/* ---------- ปุ่มท้ายกล่องแบรนด์: ค้นหาสถานี / ตำแหน่งของฉัน (วางจาก StationMap ลง #map-tools) ---------- */
+.map-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: 1rem;
+  padding-left: 1rem;
+  border-left: 1px solid rgba(15, 23, 42, 0.1);
+  align-self: center;
+}
+.map-tools:empty { display: none; }
+.map-tool {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0.3rem 0.8rem -0.4rem rgba(15, 23, 42, 0.35);
+  color: var(--text-1);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: transform 0.15s, color 0.2s, background 0.2s;
+}
+.map-tool:hover { color: var(--theme-text); background: rgba(255, 255, 255, 0.85); }
+.map-tool:active { transform: scale(0.93); }
+.map-tool:focus-visible { outline: 2px solid var(--theme-text); outline-offset: 2px; }
+.map-tool.is-on { color: #fff; background: var(--theme-text); border-color: transparent; }
+.map-tool.is-busy i { animation: me-spin 1s linear infinite; }
+@keyframes me-spin { to { transform: rotate(360deg); } }
+
+/* ข้อความแจ้ง (กำลังหา / หาไม่ได้) ทางซ้ายของปุ่ม */
+.map-locate-msg {
+  position: absolute;
+  z-index: 1150;
+  top: 6.3rem; /* ใต้กล่องแบรนด์ */
+  left: 0.7rem;
+  margin: 0;
+  max-width: min(22rem, calc(100% - 1.4rem));
+  padding: 0.45rem 0.9rem;
+  border-radius: 1.2rem;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  box-shadow: 0 0.6rem 1.2rem -0.4rem rgba(15, 23, 42, 0.45);
+}
+
+/* ---------- ตัวการ์ตูน ---------- */
+.map-me-wrap { background: none; border: 0; }
+.map-me { position: relative; width: 64px; height: 80px; filter: drop-shadow(0 6px 6px rgba(15, 23, 42, 0.25)); }
+.map-me .me-svg { display: block; overflow: visible; }
+.map-me .me-shadow { fill: rgba(15, 23, 42, 0.35); }
+.map-me .me-ring { fill: none; stroke: #3bccff; stroke-width: 2.5; opacity: 0; }
+/* ป้าย "คุณอยู่ที่นี่" เหนือหัว */
+.map-me-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 0.15rem;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font: 600 0.72rem/1.4 var(--font-main);
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.3);
+}
+
+.map-me .me-body,
+.map-me .me-shadow,
+.map-me .me-ring,
+.map-me .me-eyes,
+.map-me .me-wave,
+.map-me .me-antenna { transform-box: fill-box; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* กระโดด: ยุบตัวตอนแตะพื้น ยืดตัวตอนลอย */
+  .map-me .me-body { transform-origin: 50% 100%; animation: me-hop 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .map-me .me-shadow { transform-origin: 50% 50%; animation: me-shadow 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .map-me .me-ring { transform-origin: 50% 50%; animation: me-ring 2.2s ease-out infinite; }
+  .map-me .me-eyes { transform-origin: 50% 50%; animation: me-blink 4s infinite; }
+  .map-me .me-wave { transform-origin: 0% 100%; animation: me-wave 0.9s ease-in-out infinite alternate; }
+  .map-me .me-antenna { transform-origin: 30% 100%; animation: me-sway 1.1s ease-in-out infinite alternate; }
+  .map-me-tag { animation: me-tag 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+}
+@keyframes me-hop {
+  0%, 100% { transform: translateY(0) scale(1.08, 0.92); }
+  15% { transform: translateY(-2px) scale(0.96, 1.05); }
+  50% { transform: translateY(-11px) scale(1, 1); }
+  85% { transform: translateY(-1px) scale(0.98, 1.03); }
+}
+@keyframes me-shadow {
+  0%, 100% { transform: scale(1.1); opacity: 1; }
+  50% { transform: scale(0.65); opacity: 0.55; }
+}
+@keyframes me-ring {
+  0% { transform: scale(0.4); opacity: 0.8; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes me-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes me-wave {
+  from { transform: rotate(-12deg); }
+  to { transform: rotate(22deg); }
+}
+@keyframes me-sway {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(10deg); }
+}
+@keyframes me-tag {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -11px); }
+}
+
+/* มือถือ: แถบคำอธิบายสีอยู่ใต้หัวเว็บ ข้อความแจ้งจึงลงมาใต้แถบนั้น / ปุ่มเล็กลงให้พอดีกล่องแบรนด์ */
+@media (max-width: 700px) {
+  .map-locate-msg { top: 11rem; left: 0.5rem; }
+  .map-tools { margin-left: 0.5rem; padding-left: 0.5rem; gap: 0.3rem; }
+  .map-tool { width: 2.2rem; height: 2.2rem; font-size: 0.92rem; }
+}
+
+/* จอเล็ก (≤640): กล่องแบรนด์เหลือโลโก้ + ปุ่มค้นหา / ตำแหน่ง (ชื่อเว็บยาวจนต้องตัด 3 บรรทัด) */
+@media (max-width: 640px) {
+  .map-glass .map-head .cal-brand-text { display: none; }
+  .map-glass .map-head .cal-brand { padding-right: 0.6rem; }
+  .map-tools { margin-left: 0.4rem; padding-left: 0.5rem; }
+}
+
+/* Google Maps: โลโก้ Google ต้องมองเห็นเสมอ (เงื่อนไขการใช้งาน) แถบคำอธิบายสีจอกว้างจึงขยับขึ้นเหนือโลโก้ */
+@media (min-width: 701px) {
+  .map-page:has(.gm-style) .map-legend { bottom: 2.1rem; }
+}

@@ -69,7 +69,7 @@ function liveDeps(repo: HistoryRepo): CollectorDeps {
       const data = r.payload.data;
       const hist = Array.isArray(data.history) ? (data.history as Array<Record<string, unknown>>) : [];
       const batches: Array<Array<Record<string, unknown>>> = [[...hist, data as Record<string, unknown>]];
-      // air4thai: ข้อมูลรายวันทางการ 7 วัน (มี AQI ของต้นทาง) เก็บทีหลัง ให้ชนะข้อมูลรายชั่วโมงที่ครบเท่ากัน และเติมวันที่รอบก่อน ๆ พลาดไป
+      // air4thai: ข้อมูลรายวันทางการ 7 วัน (มี AQI ของต้นทาง) ใช้เติมวันที่รอบก่อน ๆ พลาดไปเท่านั้น (n = 1 ไม่ทับค่าเฉลี่ย ณ 07:00 จากรายชั่วโมง)
       if (isAir4Thai(st.sourceUrl)) {
         const daily = await fetchOfficialDaily(st.sourceUrl);
         if (daily) batches.push(daily);

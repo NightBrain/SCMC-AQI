@@ -48,7 +48,7 @@ export var DEFAULT_ADVICE: Advice[] = [
     { outdoor: "ทำได้เต็มที่", mask: "ไม่ต้องใส่", window: "เปิดรับลมได้" },
     { outdoor: "ทำได้ปกติ", mask: "ไม่ต้องใส่", window: "เปิดถ่ายเทได้" },
     { outdoor: "ทำได้ปกติ", mask: "กลุ่มเสี่ยงควรมี", window: "เปิดได้พอควร" },
-    { outdoor: "ควรลดเวลา", mask: "ควรสวมหน้ากาก", window: "ควรปิดหน้าต่าง" },
+    { outdoor: "ควรลดเวลา", mask: "ควรสวมหน้ากากป้องกัน", window: "ควรปิดหน้าต่าง" },
     { outdoor: "งดกิจกรรมกลางแจ้ง", mask: "ต้องใส่ N95", window: "ปิดมิดชิด" }
 ];
 
@@ -67,7 +67,7 @@ export function buildTiers(levels: LevelConfig[], advice: Advice[], topics?: Adv
 export var TIERS: Tier[] = buildTiers(levelsToConfig(AQI_LEVELS), DEFAULT_ADVICE);
 
 // สีข้อความที่เข้มกว่าสำหรับพื้นขาว (สีระดับ → สีเข้มของระดับ)
-export var LIGHT_TEXT: Record<string, string> = { '#00CCFF': '#0099CC', '#92D050': '#5A9A1E', '#FFFF00': '#B8A200', '#FFA200': '#E08A00', '#F04646': '#E03030', '#64748b': '#475569' };
+export var LIGHT_TEXT: Record<string, string> = { '#3BCCFF': '#0099CC', '#92D050': '#5A9A1E', '#FFFF00': '#B8A200', '#FFA200': '#E08A00', '#F04646': '#E03030', '#64748b': '#475569' };
 
 export function getTier(val: number | null, tiers?: Tier[]): Tier {
     var list = tiers && tiers.length ? tiers : TIERS;
@@ -88,9 +88,10 @@ export var POLLUTANT_BANDS: Record<PollutantType, number[]> = {
     no2: [60, 106, 170, 340],
     so2: [100, 200, 300, 400]
 };
-var BAND_TEXT = ['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผล', 'อันตราย'];
+// ชื่อระดับเดียวกับป้ายระดับ AQI (ความหมายของ AQI กับค่ามลพิษใช้ชุดเดียวกัน)
+var BAND_TEXT = ['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลกระทบต่อสุขภาพ', 'มีผลกระทบต่อสุขภาพ'];
 // สีเดียวกับระดับ AQI (lib/aqi-levels.ts)
-var BAND_COLOR = ['#00CCFF', '#92D050', '#FFFF00', '#FFA200', '#F04646'];
+var BAND_COLOR = ['#3BCCFF', '#92D050', '#FFFF00', '#FFA200', '#F04646'];
 
 export function getPollutantStatus(type: PollutantType, raw: unknown): PollutantStatus {
     if (raw === null || raw === undefined || raw === '-' || raw === '' || isNaN(Number(raw))) return { text: "-", color: "#64748b", pct: 0, level: -1 };
