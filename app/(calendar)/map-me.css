@@ -52,12 +52,20 @@
   box-shadow: 0 0.6rem 1.2rem -0.4rem rgba(15, 23, 42, 0.45);
 }
 
-/* ---------- ตัวการ์ตูน ---------- */
+/* ---------- ตัวการ์ตูน: น้องแคร์ (ภาพเดียวกับ care-chat) ---------- */
 .map-me-wrap { background: none; border: 0; }
-.map-me { position: relative; width: 64px; height: 80px; filter: drop-shadow(0 6px 6px rgba(15, 23, 42, 0.25)); }
+.map-me { position: relative; width: 64px; height: 84px; filter: drop-shadow(0 4px 5px rgba(15, 23, 42, 0.28)); }
 .map-me .me-svg { display: block; overflow: visible; }
-.map-me .me-shadow { fill: rgba(15, 23, 42, 0.35); }
-.map-me .me-ring { fill: none; stroke: #3bccff; stroke-width: 2.5; opacity: 0; }
+.map-me .me-shadow { fill: rgba(15, 23, 42, 0.32); }
+.map-me .me-ring { fill: none; stroke: #3bccff; stroke-width: 6; opacity: 0; }
+.map-me .me-outline { stroke: #c3bbb4; stroke-width: 4.5; stroke-linejoin: round; }
+.map-me .me-line { stroke: #c3bbb4; stroke-width: 3; stroke-linecap: round; }
+.map-me .me-toe { fill: none; stroke: #c3bbb4; stroke-width: 2.2; stroke-linecap: round; }
+.map-me .me-limb-outline { fill: none; stroke: #c3bbb4; stroke-width: 20; stroke-linecap: round; }
+.map-me .me-limb-fill { fill: none; stroke-width: 11; stroke-linecap: round; }
+.map-me .me-mouth-line { stroke: #4a2a22; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.map-me .me-scarf-text { fill: #fff; font: 800 12px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.5px; }
+.map-me .me-spark { fill: #fbd52b; }
 /* ป้าย "คุณอยู่ที่นี่" เหนือหัว */
 .map-me-tag {
   position: absolute;
@@ -74,52 +82,90 @@
   box-shadow: 0 4px 10px rgba(15, 23, 42, 0.3);
 }
 
-.map-me .me-body,
+/* จุดหมุนเป็นหน่วยของ viewBox (0 0 200 262) ยกเว้นชิ้นที่หมุนรอบตัวเอง */
+.map-me .me-body { transform-origin: 100px 246px; }
 .map-me .me-shadow,
-.map-me .me-ring,
-.map-me .me-eyes,
-.map-me .me-wave,
-.map-me .me-antenna { transform-box: fill-box; }
+.map-me .me-ring { transform-origin: 100px 248px; }
+.map-me .me-head { transform-origin: 100px 150px; }
+.map-me .me-ear--left { transform-origin: 60px 70px; }
+.map-me .me-ear--right { transform-origin: 140px 70px; }
+.map-me .me-arm--left { transform-origin: 68px 172px; }
+.map-me .me-arm--right { transform-origin: 132px 172px; }
+.map-me .me-tail { transform-origin: 134px 222px; }
+.map-me .me-eye,
+.map-me .me-spark { transform-box: fill-box; transform-origin: center; }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* กระโดด: ยุบตัวตอนแตะพื้น ยืดตัวตอนลอย */
-  .map-me .me-body { transform-origin: 50% 100%; animation: me-hop 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-  .map-me .me-shadow { transform-origin: 50% 50%; animation: me-shadow 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-  .map-me .me-ring { transform-origin: 50% 50%; animation: me-ring 2.2s ease-out infinite; }
-  .map-me .me-eyes { transform-origin: 50% 50%; animation: me-blink 4s infinite; }
-  .map-me .me-wave { transform-origin: 0% 100%; animation: me-wave 0.9s ease-in-out infinite alternate; }
-  .map-me .me-antenna { transform-origin: 30% 100%; animation: me-sway 1.1s ease-in-out infinite alternate; }
-  .map-me-tag { animation: me-tag 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .map-me .me-body { animation: me-hop 0.9s ease-in-out infinite; }
+  .map-me .me-shadow { animation: me-shadow 0.9s ease-in-out infinite; }
+  .map-me .me-ring { animation: me-ring 2.2s ease-out infinite; }
+  .map-me .me-head { animation: me-sway 6s ease-in-out infinite; }
+  .map-me .me-ear--left { animation: me-ear-left 4.5s ease-in-out infinite; }
+  .map-me .me-ear--right { animation: me-ear-right 4.5s ease-in-out 0.15s infinite; }
+  .map-me .me-eye { animation: me-blink 4.2s ease-in-out infinite; }
+  .map-me .me-arm--right { animation: me-wave 0.7s ease-in-out infinite; }
+  .map-me .me-arm--left { animation: me-wave-left 0.7s ease-in-out 0.35s infinite; }
+  .map-me .me-tail { animation: me-wag 0.35s ease-in-out infinite; }
+  .map-me .me-spark { animation: me-twinkle 2.6s ease-in-out infinite; }
+  .map-me .me-spark--mid { animation-delay: 0.8s; }
+  .map-me .me-spark--late { animation-delay: 1.6s; }
+  .map-me-tag { animation: me-tag 0.9s ease-in-out infinite; }
 }
+/* กระโดดแบบน้องแคร์ตอนดีใจ: ยุบตัวตอนแตะพื้น ยืดตัวตอนลอย (หน่วย viewBox: 26 ≈ 8px บนจอ) */
 @keyframes me-hop {
-  0%, 100% { transform: translateY(0) scale(1.08, 0.92); }
-  15% { transform: translateY(-2px) scale(0.96, 1.05); }
-  50% { transform: translateY(-11px) scale(1, 1); }
-  85% { transform: translateY(-1px) scale(0.98, 1.03); }
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.04, 0.96); }
+  45% { transform: translateY(-26px) scale(0.98, 1.02); }
+  75% { transform: translateY(0) scale(1.02, 0.98); }
 }
 @keyframes me-shadow {
-  0%, 100% { transform: scale(1.1); opacity: 1; }
-  50% { transform: scale(0.65); opacity: 0.55; }
+  0%, 15%, 75%, 100% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(0.65); opacity: 0.55; }
 }
 @keyframes me-ring {
   0% { transform: scale(0.4); opacity: 0.8; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
-@keyframes me-blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.1); }
-}
-@keyframes me-wave {
-  from { transform: rotate(-12deg); }
-  to { transform: rotate(22deg); }
+  100% { transform: scale(1.5); opacity: 0; }
 }
 @keyframes me-sway {
-  from { transform: rotate(-10deg); }
-  to { transform: rotate(10deg); }
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-3deg); }
+  70% { transform: rotate(3deg); }
+}
+@keyframes me-ear-left {
+  0%, 80%, 100% { transform: rotate(0deg); }
+  86% { transform: rotate(-9deg); }
+  92% { transform: rotate(3deg); }
+}
+@keyframes me-ear-right {
+  0%, 80%, 100% { transform: rotate(0deg); }
+  86% { transform: rotate(9deg); }
+  92% { transform: rotate(-3deg); }
+}
+@keyframes me-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
+}
+@keyframes me-wave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(10deg); }
+}
+@keyframes me-wave-left {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(14deg); }
+  75% { transform: rotate(-10deg); }
+}
+@keyframes me-wag {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes me-twinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(0.55) rotate(20deg); opacity: 0.55; }
 }
 @keyframes me-tag {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -11px); }
+  0%, 15%, 75%, 100% { transform: translate(-50%, 0); }
+  45% { transform: translate(-50%, -8px); }
 }
 
 /* มือถือ: แถบคำอธิบายสีอยู่ใต้หัวเว็บ ข้อความแจ้งจึงลงมาใต้แถบนั้น / ปุ่มเล็กลงให้พอดีกล่องแบรนด์ */
