@@ -2,7 +2,7 @@
    ธีมหน้าแผนที่ ให้หน้าตาเดียวกับหน้ารายละเอียด / ปฏิทิน (glass-v3.css, calendar-glass.css)
    แผนที่เต็มจอทำหน้าที่เป็นพื้นหลังอยู่แล้ว จึงไม่ต้องมีก้อนสี
    - กล่องที่ลอยบนแผนที่ใช้กระจกสูตรเดียวกับการ์ดหน้ารายละเอียด
-   - เมนูหัวเว็บเป็นตัวหนังสือ (ไม่ใช่ปุ่มแคปซูล) หัวข้อไม่มีไอคอนนำหน้า
+   - เมนูหัวเว็บเป็นไอคอน หัวข้อไม่มีไอคอนนำหน้า
    ทำงานเฉพาะใต้ .map-glass / ย้อนกลับ: ลบบรรทัด import './map-glass.css' ใน app/(calendar)/layout.tsx
    ========================================================== */
 
@@ -49,7 +49,7 @@
 /* แบรนด์: แคปซูลที่ขอบโค้งรับโลโก้วงกลม (ระยะรอบโลโก้เท่ากันทุกด้าน) */
 .map-glass .map-head .cal-brand {
   flex: none;
-  padding: 0.5rem 1.4rem 0.5rem 0.5rem;
+  padding: 0 1.4rem 0 0.5rem;
   border-radius: 999px;
 }
 /* เมนู: แคปซูลแยก สูงเท่าตัวหนังสือ + ระยะบนล่างเท่ากัน */
@@ -62,9 +62,12 @@
 .map-glass .map-list { border-radius: 1.5rem; }
 .map-glass .map-panel { border-radius: 1.8rem; }
 
-/* ---------- เมนูหัวเว็บ: ตัวหนังสือแบบหน้ารายละเอียด ---------- */
-.map-glass .cal-actions { gap: 1.6rem; }
+/* ---------- เมนูหัวเว็บ: ไอคอนแบบหน้ารายละเอียด ---------- */
+.map-glass .cal-actions { gap: calc(1.9 * var(--top-nav-unit)); }
 .map-glass .map-head .cal-btn {
+  min-width: calc(2.5 * var(--top-nav-unit));
+  min-height: calc(2.5 * var(--top-nav-unit));
+  justify-content: center;
   height: auto;
   padding: 0.25rem 0;
   border: 0;
@@ -79,7 +82,8 @@
   color: var(--text-1);
   transition: color 0.2s, border-color 0.2s;
 }
-.map-glass .map-head .cal-btn i { display: none; }
+.map-glass .map-head .cal-btn i { color: #62666d; font-size: calc(1.2 * var(--top-nav-unit)); }
+.map-glass .map-head .cal-btn:hover i { color: var(--theme-text); }
 .map-glass .map-head .cal-btn:hover {
   background: none;
   color: var(--theme-text);
@@ -297,7 +301,7 @@
     justify-content: center;
     gap: 0.36rem;
     width: auto;
-    height: 2.55rem;
+    height: calc(2.5 * var(--top-nav-unit));
     padding: 0 0.35rem;
     border: 0;
     border-radius: 999px;
@@ -306,14 +310,6 @@
     font-weight: 600;
     color: var(--text-1);
     white-space: nowrap;
-  }
-  .map-glass .map-head .cal-btn i {
-    display: inline;
-    font-size: 0.86rem;
-    color: var(--text-2);
-  }
-  .map-glass .map-head .cal-btn-text {
-    display: inline;
   }
   .map-glass .map-head .cal-btn:hover,
   .map-glass .map-head .cal-btn:active {

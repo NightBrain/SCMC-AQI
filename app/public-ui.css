@@ -1,0 +1,53 @@
+/* Font Awesome Free 6.5.1, SIL OFL 1.1. Regenerate with scripts/subset-icons.py.
+   Keep the original family as fallback for newly added icons. */
+@font-face {
+  font-family: 'AQI Icons';
+  src: url('./fonts/solid.woff2') format('woff2');
+  font-weight: 900;
+  font-display: block;
+}
+@font-face {
+  font-family: 'AQI Icons';
+  src: url('./fonts/regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+.fa-solid,
+.v3 .hero-note::before,
+.v3 .section-note::before,
+.v3 .stat-card::before,
+.v3 .weather-card::before {
+  font-family: 'AQI Icons', 'Font Awesome 6 Free';
+}
+
+/* Avoid large offscreen blur surfaces and continuous decorative animation on phones. */
+@media (max-width: 950px), (pointer: coarse) {
+  body::before, .v3::before, .cal-glass::before {
+    filter: none;
+    inset: 0;
+  }
+
+  .main-card, .details-link, .aqi-modal-backdrop,
+  .v3 .v3-nav, .v3 .v3-aqi, .v3 .v3-right, .v3 .v3-weather,
+  .cal-glass .cal-btn, .cal-glass .cal-card, .cal-glass .cal-day,
+  .map-glass .map-head .cal-brand, .map-glass .map-head .cal-actions,
+  .map-glass .map-fab-locate, .map-glass .map-legend, .map-glass .map-list,
+  .map-glass .map-panel, .map-page .leaflet-control-attribution, .map-page .leaflet-bar a {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .map-glass .map-head .cal-brand, .map-glass .map-head .cal-actions,
+  .map-glass .map-legend, .map-glass .map-list, .map-glass .map-panel {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
+@media (max-width: 950px), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  #status-icon, .v3 .hero-mascot-box, .v3 .act-icon-wrap i,
+  .v3 .stat-card::before, .v3 .weather-card::before,
+  .map-me *, .map-me-tag {
+    -webkit-animation: none !important;
+    animation: none !important;
+  }
+}

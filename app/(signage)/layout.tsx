@@ -7,8 +7,10 @@ import '../aqi-modal.css';
 import './signage.css';
 // ธีมให้เข้ากับหน้ารายละเอียด/ปฏิทิน/แผนที่ — ลบบรรทัดนี้เพื่อย้อนกลับ
 import './home-glass.css';
+import '../public-ui.css';
 
 const prompt = Prompt({
+  preload: false,
   weight: ['400', '700'],
   subsets: ['thai', 'latin'],
   display: 'swap',

@@ -2,7 +2,7 @@
    ธีม glass morphism ของหน้าปฏิทิน ให้หน้าตาเดียวกับหน้ารายละเอียด (glass-v3.css)
    - พื้นหลังมีก้อนสีฟุ้ง ๆ ให้กระจกมีอะไรให้เบลอ
    - การ์ดเป็นกระจกฝ้า ขอบมนใหญ่ เงานุ่ม
-   - เมนูหัวเว็บเป็นตัวหนังสือ (ไม่ใช่ปุ่มแคปซูล) หัวข้อไม่มีไอคอนนำหน้า
+   - เมนูหัวเว็บเป็นไอคอน หัวข้อไม่มีไอคอนนำหน้า
    ทำงานเฉพาะใต้ .cal-glass (หน้าปฏิทินเท่านั้น หน้าแผนที่ไม่โดน)
    ย้อนกลับ: ลบบรรทัด import './calendar-glass.css' ใน app/(calendar)/layout.tsx
    ========================================================== */
@@ -35,9 +35,12 @@
   filter: blur(2.5rem);
 }
 
-/* ---------- หัวเว็บ: เมนูตัวหนังสือแบบหน้ารายละเอียด ---------- */
-.cal-glass .cal-actions { gap: 1.6rem; }
+/* ---------- หัวเว็บ: เมนูไอคอนแบบหน้ารายละเอียด ---------- */
+.cal-glass .cal-actions { gap: calc(1.9 * var(--top-nav-unit)); }
 .cal-glass .cal-btn {
+  min-width: calc(2.5 * var(--top-nav-unit));
+  min-height: calc(2.5 * var(--top-nav-unit));
+  justify-content: center;
   height: auto;
   padding: 0.25rem 0;
   border: 0;
@@ -52,7 +55,8 @@
   color: var(--text-1);
   transition: color 0.2s, border-color 0.2s;
 }
-.cal-glass .cal-btn i { display: none; }
+.cal-glass .cal-btn i { color: #62666d; font-size: calc(1.2 * var(--top-nav-unit)); }
+.cal-glass .cal-btn:hover i { color: var(--theme-text); }
 .cal-glass .cal-btn:hover {
   background: none;
   color: var(--theme-text);
@@ -153,9 +157,6 @@
     border-bottom-color: rgba(255, 255, 255, 0.85);
     background: rgba(255, 255, 255, 0.75);
     color: var(--theme-text);
-  }
-  .cal-glass .cal-btn-text {
-    display: inline;
   }
 
   .cal-glass .cal-title {

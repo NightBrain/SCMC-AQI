@@ -84,13 +84,13 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
         </div>
         <div className="cal-actions">
           <a className="cal-btn" href={base || '/'} aria-label="กลับหน้าแรก" title="กลับหน้าแรก">
-            <i className="fa-solid fa-house" aria-hidden="true"></i> <span className="cal-btn-text">หน้าแรก</span>
+            <i className="fa-solid fa-house" aria-hidden="true"></i>
           </a>
           <a className="cal-btn" href={base + '/detail'} aria-label="รายละเอียดคุณภาพอากาศ" title="รายละเอียดคุณภาพอากาศ">
-            <i className="fa-solid fa-chart-pie" aria-hidden="true"></i> <span className="cal-btn-text">รายละเอียด</span>
+            <i className="fa-solid fa-chart-pie" aria-hidden="true"></i>
           </a>
           <a className="cal-btn" href={base + '/map'} aria-label="แผนที่สถานี" title="แผนที่สถานี">
-            <i className="fa-solid fa-map-location-dot" aria-hidden="true"></i> <span className="cal-btn-text">แผนที่</span>
+            <i className="fa-solid fa-map-location-dot" aria-hidden="true"></i>
           </a>
         </div>
       </header>

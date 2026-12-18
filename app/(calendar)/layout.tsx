@@ -1,6 +1,7 @@
 import type { Viewport } from 'next';
 import { Prompt } from 'next/font/google';
 import '@fortawesome/fontawesome-free/css/all.min.css';
+import '../top-nav.css';
 import './calendar.css';
 // ธีม glass morphism ของหน้าปฏิทิน (เหมือนหน้ารายละเอียด) — ลบบรรทัดนี้เพื่อย้อนกลับ
 import './calendar-glass.css';
@@ -8,8 +9,10 @@ import './calendar-glass.css';
 import './map-glass.css';
 // ปุ่มตำแหน่งของฉัน + ตัวการ์ตูนบนหน้าแผนที่
 import './map-me.css';
+import '../public-ui.css';
 
 const prompt = Prompt({
+  preload: false,
   weight: ['400', '500', '600', '700'],
   subsets: ['thai', 'latin'],
   display: 'swap',

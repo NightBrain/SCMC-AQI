@@ -6,9 +6,30 @@ import { LOCATE_ZOOM, START_MAX_ZOOM, ZOOM_IN, panelOffset, startPadding, type E
 export async function createLeafletMap(box: HTMLElement, { pins, onPin }: EngineOptions): Promise<MapEngine> {
   const L = (await import('leaflet')).default;
   // ไม่มีปุ่มซูม +/− : ซูมด้วยล้อเมาส์ / ถ่างนิ้ว / ดับเบิลคลิก / ปุ่ม + − บนคีย์บอร์ด
-  const map = L.map(box, { scrollWheelZoom: true, zoomControl: false }).setView([13, 101], 6);
+  const mobile = window.matchMedia('(max-width: 950px), (pointer: coarse)').matches;
+  const map = L.map(box, {
+    scrollWheelZoom: true,
+    zoomControl: false,
+    fadeAnimation: !mobile,
+    markerZoomAnimation: !mobile,
+  });
+
+  // เลือกขอบเขตสถานีก่อนเพิ่มชั้นแผนที่ เพื่อโหลดภาพเฉพาะพื้นที่แรกที่เห็น
+  const size = map.getSize();
+  if (pins.length > 1) {
+    const pad = startPadding(size.x);
+    map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), {
+      paddingTopLeft: [pad.left, pad.top],
+      paddingBottomRight: [pad.right, pad.bottom],
+      maxZoom: START_MAX_ZOOM,
+    });
+  } else if (pins.length === 1) map.setView([pins[0].lat, pins[0].lng], START_MAX_ZOOM);
+  else map.setView([13, 101], 6);
+
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
+    keepBuffer: mobile ? 1 : 2,
+    updateWhenZooming: !mobile,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
   }).addTo(map);
 
@@ -24,16 +45,6 @@ export async function createLeafletMap(box: HTMLElement, { pins, onPin }: Engine
       .on('click', () => onPin(p.slug));
   }
 
-  const size = map.getSize();
-  if (pins.length > 1) {
-    const pad = startPadding(size.x);
-    map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), {
-      paddingTopLeft: [pad.left, pad.top],
-      paddingBottomRight: [pad.right, pad.bottom],
-      maxZoom: START_MAX_ZOOM,
-    });
-  } else if (pins.length === 1) map.setView([pins[0].lat, pins[0].lng], START_MAX_ZOOM);
-
   let me: Marker | null = null;
   return {
     // ยังอยู่มุมกว้าง = บินเข้าไป, ซูมเข้าอยู่แล้ว = เลื่อนกล้องเฉย ๆ (ไม่ซูมออกแล้วซูมเข้า เพราะเวียนหัว)
@@ -42,7 +53,7 @@ export async function createLeafletMap(box: HTMLElement, { pins, onPin }: Engine
       const zoomedIn = map.getZoom() >= ZOOM_IN - 1;
       const z = zoomedIn ? map.getZoom() : ZOOM_IN;
       const center = map.unproject(map.project([lat, lng], z).add(panelOffset(s.x, s.y)), z);
-      if (!animate) map.setView(center, z, { animate: false });
+      if (mobile || !animate) map.setView(center, z, { animate: false });
       else if (zoomedIn) map.panTo(center, { animate: true, duration: 0.8, easeLinearity: 0.35 });
       else map.flyTo(center, z, { duration: 0.8 });
     },
@@ -51,7 +62,9 @@ export async function createLeafletMap(box: HTMLElement, { pins, onPin }: Engine
         const icon = L.divIcon({ className: 'map-me-wrap', html: el, iconSize: size, iconAnchor: anchor });
         me = L.marker([lat, lng], { icon, title: 'ตำแหน่งของคุณ', keyboard: false, zIndexOffset: 1000 }).addTo(map);
       } else me.setLatLng([lat, lng]);
-      map.flyTo([lat, lng], Math.max(map.getZoom(), LOCATE_ZOOM), { duration: 1.2 });
+      const zoom = Math.max(map.getZoom(), LOCATE_ZOOM);
+      if (mobile) map.setView([lat, lng], zoom, { animate: false });
+      else map.flyTo([lat, lng], zoom, { duration: 1.2 });
     },
     destroy() {
       map.remove();

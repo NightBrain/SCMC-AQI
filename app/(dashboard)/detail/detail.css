@@ -42,7 +42,7 @@
 
         html {
             font-size: 14px;
-            font-size: clamp(12px, min(1.15vw, 2.1vh), 28px);
+            font-size: var(--top-nav-unit);
             -webkit-text-size-adjust: 100%;
         }
 
@@ -107,9 +107,7 @@
         }
 
         .brand-title {
-            display: flex;
-            flex-direction: column;
-            gap: 0.1rem;
+            display: block;
             font-size: calc((1.45rem) / var(--tz, 1));
             font-weight: 700;
             line-height: 1.15;
@@ -1333,11 +1331,6 @@
             .btn-refresh { padding: 0; width: 2.4rem; justify-content: center; }
             .weather-val-box { font-size: calc((min(4.4rem, calc(100cqw / var(--ww, 4)))) / var(--tz, 1)); }
 
-            html {
-                font-size: 15px;
-                font-size: clamp(14px, 4vw, 18px);
-            }
-
             html, body {
                 overflow-y: auto;
                 height: auto;
@@ -1559,7 +1552,7 @@
 /* ---- หัวเว็บ 3 บรรทัด: Air Quality Check / by SCMC / [โลโก้แหล่ง | ชื่อสถานี ⌄] ---- */
 .brand { gap: 0.9rem; }
 .brand-badge { width: 3.4rem; height: 3.4rem; }
-.brand-title { gap: 0; line-height: 1.1; }
+.brand-title { line-height: 1.1; }
 .brand-by { font-size: 0.5em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-top: 0.15rem; }
 .brand-sub { margin-top: 0.4rem; }
 .brand-sub .station-picker {

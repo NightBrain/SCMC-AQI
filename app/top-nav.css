@@ -1,0 +1,9 @@
+:root {
+  --top-nav-unit: clamp(12px, min(1.15vw, 2.1vh), 28px);
+}
+
+@media (max-width: 950px), (orientation: portrait) {
+  :root {
+    --top-nav-unit: clamp(14px, 4vw, 18px);
+  }
+}

@@ -15,11 +15,16 @@
     padding: 1.3rem 2.2rem 1.6rem;
 }
 
-/* ---------- หัวเว็บ: เมนูเป็นข้อความ + ปุ่มรีเฟรช | วันเวลาอัปเดต ---------- */
+/* ---------- หัวเว็บ: เมนูเป็นไอคอน + ปุ่มรีเฟรช | วันเวลาอัปเดต ---------- */
 .v3 header { padding: 0 0.3rem; }
 .v3 .header-meta { gap: 1.9rem; }
 .v3 .v3-nav {
-    color: var(--text-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    color: #62666d;
     text-decoration: none;
     font-size: calc((1.12rem) / var(--tz, 1));
     font-weight: 600;
@@ -27,6 +32,7 @@
     border-bottom: 2px solid transparent;
     transition: color 0.2s, border-color 0.2s;
 }
+.v3 .v3-nav i { font-size: calc(1.2rem / var(--tz, 1)); }
 .v3 .v3-nav:hover { color: var(--theme-text); border-bottom-color: currentColor; }
 .v3 .v3-refresh {
     display: inline-flex;

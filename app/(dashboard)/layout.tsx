@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Prompt } from 'next/font/google';
 import '@fortawesome/fontawesome-free/css/all.min.css';
+import '../top-nav.css';
 import JsonLd from '@/components/JsonLd';
 import { buildPageMetadata } from '@/lib/metadata';
 import '../aqi-modal.css';
@@ -11,9 +12,11 @@ import './detail/card-watermark.css';
 import './detail/layout-v3.css';
 // ธีม glass morphism ของเลย์เอาต์ v3 (ทดลอง) — ลบบรรทัดนี้เพื่อย้อนกลับเป็นการ์ดขาวทึบ
 import './detail/glass-v3.css';
+import '../public-ui.css';
 
 const prompt = Prompt({
-  weight: ['400', '500', '600', '700', '800', '900'],
+  preload: false,
+  weight: ['400', '500', '600', '700', '800'],
   subsets: ['thai', 'latin'],
   display: 'swap',
   variable: '--font-prompt',
