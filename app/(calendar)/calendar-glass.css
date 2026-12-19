@@ -355,7 +355,7 @@
     margin-top: 0.2rem;
   }
   .cal-glass .cal-mc-ticks span {
-    font-size: 0.68rem;
+    font-size: 0.85rem;
   }
 
   /* หมายเหตุด้านล่าง */
@@ -363,5 +363,57 @@
     padding: 0 0.25rem;
     font-size: 0.7rem;
     line-height: 1.55;
+  }
+}
+
+/* ตัวเลขในช่องวันขยาย/ย่อตามความกว้างของช่องเอง (cqi = 1% ของความกว้างช่อง) ทุกขนาดจอ
+   เบราว์เซอร์ที่ไม่รองรับ container query ยังใช้ขนาด rem เดิมด้านบน */
+@supports (font-size: 1cqi) {
+  .cal-glass .cal-cell {
+    container-type: inline-size;
+  }
+  .cal-glass .cal-cell .cal-d {
+    top: clamp(0.15rem, 5cqi, 0.5rem);
+    left: clamp(0.25rem, 9cqi, 0.75rem);
+    font-size: clamp(0.6rem, 15cqi, 1.1rem);
+  }
+  .cal-glass .cal-cell .cal-v {
+    margin-top: 8cqi;
+    font-size: clamp(0.95rem, 38cqi, 3.2rem);
+  }
+  .cal-glass .cal-cell .cal-v.is-long {
+    font-size: clamp(0.78rem, 26cqi, 2.2rem);
+  }
+  .cal-glass .cal-cell .cal-u {
+    font-size: clamp(0.5rem, 12cqi, 0.95rem);
+  }
+  .cal-glass .cal-cell.no-data .cal-v {
+    font-size: clamp(0.9rem, 30cqi, 2.4rem);
+  }
+  .cal-glass .cal-cell.is-future .cal-d {
+    font-size: clamp(0.7rem, 20cqi, 1.4rem);
+  }
+
+  /* โทรศัพท์: ช่องเรียงเลขวัน/ค่า/หน่วยจากบนลงล่าง */
+  @media (max-width: 600px) {
+    .cal-glass .cal-cell .cal-d {
+      font-size: clamp(0.58rem, 15cqi, 0.95rem);
+    }
+    .cal-glass .cal-cell .cal-v {
+      margin-top: auto;
+      font-size: clamp(0.95rem, 36cqi, 2.1rem);
+    }
+    .cal-glass .cal-cell .cal-v.is-long {
+      font-size: clamp(0.76rem, 25cqi, 1.5rem);
+    }
+    .cal-glass .cal-cell .cal-u {
+      font-size: clamp(0.5rem, 12cqi, 0.8rem);
+    }
+    .cal-glass .cal-cell.no-data .cal-v {
+      font-size: clamp(0.85rem, 30cqi, 1.7rem);
+    }
+    .cal-glass .cal-cell.is-future .cal-d {
+      font-size: clamp(0.7rem, 19cqi, 1.1rem);
+    }
   }
 }

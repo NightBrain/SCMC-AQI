@@ -393,6 +393,58 @@ a.cal-step:hover {
   display: flex;
   flex-direction: column;
 }
+/* พื้นที่กราฟ: ชื่อแกน Y ซ้าย, กราฟ, ตัวเลขวัน และชื่อแกน X ด้านล่าง */
+.cal-mc-plot {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  column-gap: 0.35rem;
+}
+.cal-mc-plot > .cal-mc-svg,
+.cal-mc-plot > .cal-mc-ticks,
+.cal-mc-plot > .cal-mc-xtitle {
+  grid-column: 2;
+}
+.cal-mc-plot > .cal-mc-svg {
+  grid-row: 1;
+  height: 100%;
+}
+.cal-mc-yaxis {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  line-height: 1.1;
+  color: var(--text-2);
+}
+.cal-mc-yaxis b {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .cal-mc-yaxis {
+    gap: 0.3rem;
+    font-size: 0.74rem;
+  }
+  .cal-mc-yaxis b {
+    font-size: 0.8rem;
+  }
+}
+.cal-mc-xtitle {
+  margin-top: 0.1rem;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
 /* กราฟยืดเต็มความสูงของการ์ด (ให้กล่องสองฝั่งสูงเท่ากัน) เส้น/จุดไม่ผิดสัดส่วนเพราะใช้ non-scaling-stroke */
 .cal-mc-svg {
   display: block;
@@ -407,15 +459,15 @@ a.cal-step:hover {
 }
 .cal-mc-ticks {
   position: relative;
-  height: 1.2rem;
+  height: 1.4rem;
   margin-top: 0.15rem;
 }
 .cal-mc-ticks span {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  font-size: 0.7rem;
-  color: var(--text-3);
+  font-size: 0.85rem;
+  color: var(--text-2);
 }
 .cal-mc-axis {
   stroke: rgba(15, 23, 42, 0.25);

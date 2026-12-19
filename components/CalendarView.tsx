@@ -381,38 +381,46 @@ function MultiChart({ charts, month, sel }: { charts: TrendChart[]; month: strin
           );
         })}
       </div>
-      <svg id="cal-mc-svg" className="cal-mc-svg" viewBox={`0 0 ${MC_BOX.width} ${MC_BOX.height}`} preserveAspectRatio="none" role="img" aria-label={`กราฟรวมรายวัน ${monthTitle}`}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} x1={MC_BOX.left} x2={MC_BOX.width - MC_BOX.right} y1={baseY - f * plotH} y2={baseY - f * plotH} className={f === 0 ? 'cal-mc-axis' : 'cal-mc-grid'} />
-        ))}
-        {charts.map((c, i) => {
-          const lay = layouts[i];
-          return (
-            <g key={c.metric.key} className={'cal-mc-s' + (on.includes(c.metric.key) ? '' : ' is-off')} data-k={c.metric.key}>
-              {lay.lines.map((d, j) => (
-                <path key={j} d={d} fill="none" stroke={c.color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={c.dash || undefined} />
-              ))}
-              {lay.points.map((p) => (
-                <path key={p.day} d={`M${p.x} ${p.y}h0`} fill="none" stroke={c.color} strokeWidth="5" strokeLinecap="round" />
-              ))}
-            </g>
-          );
-        })}
-        <line id="cal-mc-x" x1={selX} x2={selX} y1={MC_BOX.top - 4} y2={baseY} className="cal-mc-cross" style={sel ? undefined : { display: 'none' }} />
-        <g id="cal-mc-dots">
-          {charts.map((c) => {
-            const k = c.metric.key;
-            const p = sel && c.values[sel - 1] !== null ? layouts[charts.indexOf(c)].points.find((q) => q.day === sel) : undefined;
-            return <path key={k} data-k={k} d={p ? `M${p.x} ${p.y}h0` : 'M0 0h0'} fill="none" stroke={c.color} strokeWidth="9" strokeLinecap="round" style={p && on.includes(k) ? undefined : { display: 'none' }} />;
+      <div className="cal-mc-plot">
+        <div className="cal-mc-yaxis" aria-hidden="true">
+          <span>สูงสุด</span>
+          <b>ระดับค่าเทียบในเดือน</b>
+          <span>ต่ำสุด</span>
+        </div>
+        <svg id="cal-mc-svg" className="cal-mc-svg" viewBox={`0 0 ${MC_BOX.width} ${MC_BOX.height}`} preserveAspectRatio="none" role="img" aria-label={`กราฟรวมรายวัน ${monthTitle}`}>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <line key={f} x1={MC_BOX.left} x2={MC_BOX.width - MC_BOX.right} y1={baseY - f * plotH} y2={baseY - f * plotH} className={f === 0 ? 'cal-mc-axis' : 'cal-mc-grid'} />
+          ))}
+          {charts.map((c, i) => {
+            const lay = layouts[i];
+            return (
+              <g key={c.metric.key} className={'cal-mc-s' + (on.includes(c.metric.key) ? '' : ' is-off')} data-k={c.metric.key}>
+                {lay.lines.map((d, j) => (
+                  <path key={j} d={d} fill="none" stroke={c.color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={c.dash || undefined} />
+                ))}
+                {lay.points.map((p) => (
+                  <path key={p.day} d={`M${p.x} ${p.y}h0`} fill="none" stroke={c.color} strokeWidth="5" strokeLinecap="round" />
+                ))}
+              </g>
+            );
           })}
-        </g>
-      </svg>
-      <div className="cal-mc-ticks" aria-hidden="true">
-        {dayTicks(n).map((d) => (
-          <span key={d} style={{ left: `${(xOf(d) / MC_BOX.width) * 100}%` }}>
-            {d}
-          </span>
-        ))}
+          <line id="cal-mc-x" x1={selX} x2={selX} y1={MC_BOX.top - 4} y2={baseY} className="cal-mc-cross" style={sel ? undefined : { display: 'none' }} />
+          <g id="cal-mc-dots">
+            {charts.map((c) => {
+              const k = c.metric.key;
+              const p = sel && c.values[sel - 1] !== null ? layouts[charts.indexOf(c)].points.find((q) => q.day === sel) : undefined;
+              return <path key={k} data-k={k} d={p ? `M${p.x} ${p.y}h0` : 'M0 0h0'} fill="none" stroke={c.color} strokeWidth="9" strokeLinecap="round" style={p && on.includes(k) ? undefined : { display: 'none' }} />;
+            })}
+          </g>
+        </svg>
+        <div className="cal-mc-ticks" aria-hidden="true">
+          {dayTicks(n).map((d) => (
+            <span key={d} style={{ left: `${(xOf(d) / MC_BOX.width) * 100}%` }}>
+              {d}
+            </span>
+          ))}
+        </div>
+        <div className="cal-mc-xtitle" aria-hidden="true">วันที่ ({monthTitle})</div>
       </div>
       <script dangerouslySetInnerHTML={{ __html: `window.__calMc=${json};${MC_SCRIPT}` }} />
     </section>
