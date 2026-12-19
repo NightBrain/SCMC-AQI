@@ -47,7 +47,9 @@ services:
     mem_limit: ${MEM_LIMIT:-192m}
     memswap_limit: ${MEM_LIMIT:-192m} # เท่ากับ mem_limit = ห้ามใช้ swap
     mem_reservation: 96m
-    cpus: ${CPU_LIMIT:-0.25}
+    # 1 core: 100 คนเปิดหน้าแรกพร้อมกันได้ (วัดบนเครื่องจำลอง 2 core ที่ 0.25 core คนสุดท้ายรอ ~30 วินาที)
+    # ตอน CPU ตึง cpu_shares ด้านล่างยังให้เว็บอื่นได้ CPU ก่อน
+    cpus: ${CPU_LIMIT:-1}
     cpu_shares: 256 # ค่าปกติ 1024: CPU ตึงเมื่อไหร่ ยอมให้ container อื่นก่อน
     pids_limit: 100
     logging:

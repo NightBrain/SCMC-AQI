@@ -29,7 +29,7 @@ compose มี 3 container: `scmc-aqi` (เว็บ), `scmc-aqi-db` (PostgreSQL
 |---|---|---|
 | `HOST_PORT` | `6500` | port ฝั่ง host (ใน container ใช้ 3000) |
 | `MEM_LIMIT` | `192m` | RAM สูงสุด (ไม่ใช้ swap) |
-| `CPU_LIMIT` | `0.25` | CPU สูงสุด (core) |
+| `CPU_LIMIT` | `1` | CPU สูงสุด (core) |
 | `SITE_URL` | (ว่าง) | URL สาธารณะ เช่น `https://air.example.com` ใช้ทำ canonical / sitemap / Open Graph — **ควรตั้งตอน deploy จริง** |
 | `DB_PASSWORD` | (ต้องตั้ง) | รหัสของ PostgreSQL ใน service `db` (`openssl rand -hex 24`) ห้ามเปลี่ยนหลังรันครั้งแรก |
 | `DATABASE_URL` | service `db` | ใช้ PostgreSQL อื่นแทน เช่น `postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi` |
