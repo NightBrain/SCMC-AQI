@@ -4,8 +4,7 @@ services:
     image: scmc-aqi:latest
     container_name: scmc-aqi
     restart: unless-stopped
-    ports:
-      - "${HOST_PORT:-6500}:3000"
+    # คนเข้าเว็บผ่าน service web (nginx) ข้างล่าง ไม่เปิด port ของ app ออกนอกตรง ๆ
     environment:
       TZ: Asia/Bangkok
       # URL สาธารณะของเว็บ (ใช้ทำ canonical / sitemap / Open Graph) เช่น https://air.example.com
@@ -74,6 +73,52 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # nginx หน้าเว็บ: รับคนที่ port HOST_PORT แล้วส่งต่อให้ app (ตั้งค่าใน docker/nginx.conf)
+  # เก็บหน้าแรกไว้ 5 วินาที และไฟล์ /_next/static/ ไว้ส่งเอง คนเปิดหน้าแรกพร้อมกันมาก ๆ Next จึงสร้างหน้าแค่ครั้งเดียว
+  # แก้ docker/nginx.conf แล้ว deploy จะสั่ง nginx อ่านค่าใหม่ให้ (scripts/deploy.sh)
+  web:
+    image: nginx:1.31.11-alpine
+    container_name: scmc-aqi-web
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-6500}:80"
+    environment:
+      TZ: Asia/Bangkok
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=24m
+      - /run
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # cache อยู่ใน RAM (tmpfs 24m) นับรวมในเพดานนี้
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.5
+    cpu_shares: 256
+    pids_limit: 50
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # ฐานข้อมูลของหลังบ้าน (สถานี ระดับ AQI คำแนะนำ) ไม่เปิด port ออกนอก ใช้ได้เฉพาะ app ใน compose นี้
   db:

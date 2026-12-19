@@ -72,6 +72,10 @@ main() {
     fail "เวอร์ชันใหม่เปิดไม่ขึ้น กลับไปใช้เวอร์ชันเดิมแล้ว"
   fi
 
+  # แก้แค่ docker/nginx.conf compose ไม่สร้าง nginx ใหม่ จึงสั่งอ่านค่าใหม่ทุกครั้ง (ค่าผิด = nginx ใช้ค่าเดิมต่อ เว็บไม่ล่ม)
+  if [ -n "$(docker compose ps -q web)" ]; then
+    docker compose exec -T web nginx -s reload </dev/null || echo "deploy: nginx อ่านค่าใหม่ไม่ได้ ยังใช้ค่าเดิม (ดู docker compose logs web)" >&2
+  fi
   # คืนพื้นที่: image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน (ลบไม่ได้ก็ไม่ถือว่า deploy พัง)
   # ห้ามใช้ docker system prune / volume prune: server นี้มีเว็บอื่น ของเว็บอื่นที่ปิดไว้จะหายไปด้วย
   if [ -n "$previous" ]; then
