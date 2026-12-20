@@ -43,8 +43,10 @@ services:
     # ---- ลิมิตทรัพยากร ----
     # งบรวมของ server: 2 core / 2 GB สำหรับ ~40 container (เฉลี่ย ~51 MB, ~0.05 core ต่อตัว)
     # ค่าด้านล่างเป็นเพดาน ไม่ใช่ค่าที่ใช้จริง; ปรับผ่าน MEM_LIMIT / CPU_LIMIT ได้
-    mem_limit: ${MEM_LIMIT:-192m}
-    memswap_limit: ${MEM_LIMIT:-192m} # เท่ากับ mem_limit = ห้ามใช้ swap
+    # ปกติใช้ ~75 MB แต่ทุกคำขอที่ Next กำลังทำอยู่ใช้เพิ่มราว 0.4 MB (นอก heap ของ Node ที่ NODE_OPTIONS คุมอยู่)
+    # คนกดลิงก์ในเว็บพร้อมกันมาก ๆ (nginx เก็บไว้ให้ไม่ได้) ที่ 192 MB ถูกปิดทิ้งเมื่อ ~250 คน ที่ 256 MB ยังไม่ล่ม (วัดในเครื่องจำลอง)
+    mem_limit: ${MEM_LIMIT:-256m}
+    memswap_limit: ${MEM_LIMIT:-256m} # เท่ากับ mem_limit = ห้ามใช้ swap
     mem_reservation: 96m
     # 1 core: 100 คนเปิดหน้าแรกพร้อมกันได้ (วัดบนเครื่องจำลอง 2 core ที่ 0.25 core คนสุดท้ายรอ ~30 วินาที)
     # ตอน CPU ตึง cpu_shares ด้านล่างยังให้เว็บอื่นได้ CPU ก่อน

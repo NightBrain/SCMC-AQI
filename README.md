@@ -28,7 +28,7 @@ compose มี 3 container: `scmc-aqi` (เว็บ), `scmc-aqi-db` (PostgreSQL
 | ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 |---|---|---|
 | `HOST_PORT` | `6500` | port ฝั่ง host ที่ nginx (service `web`) รับ แล้วส่งต่อให้ app ที่ port 3000 |
-| `MEM_LIMIT` | `192m` | RAM สูงสุด (ไม่ใช้ swap) |
+| `MEM_LIMIT` | `256m` | RAM สูงสุด (ไม่ใช้ swap) |
 | `CPU_LIMIT` | `1` | CPU สูงสุด (core) |
 | `SITE_URL` | (ว่าง) | URL สาธารณะ เช่น `https://air.example.com` ใช้ทำ canonical / sitemap / Open Graph — **ควรตั้งตอน deploy จริง** |
 | `DB_PASSWORD` | (ต้องตั้ง) | รหัสของ PostgreSQL ใน service `db` (`openssl rand -hex 24`) ห้ามเปลี่ยนหลังรันครั้งแรก |
