@@ -16,6 +16,12 @@
     0 0.2rem 0.6rem rgba(15, 23, 42, 0.06);
 }
 
+/* จอใหญ่ (Full HD ขึ้นไป): หัวเว็บหน้าอื่นขยายตามความกว้างจอ แต่หน้านี้ลอยทับแผนที่ และชิ้นอื่นบนแผนที่ขนาดคงที่
+   จึงหยุดขยายที่ขนาดของจอโน้ตบุ๊ก (~1300px) ไม่ให้บังแผนที่ */
+@media (min-width: 951px) and (orientation: landscape) {
+  .map-glass { --top-nav-unit: clamp(12px, min(1.15vw, 2.1vh), 15px); }
+}
+
 /* กล่องกระจกที่ลอยบนแผนที่ */
 .map-glass .map-head .cal-brand,
 .map-glass .map-head .cal-actions,
@@ -90,10 +96,12 @@
   border-bottom-color: currentColor;
 }
 
-/* เว้นระยะจากกล่องหัวเว็บ: รายการสถานี / แผงสถานีเริ่มใต้หัวเว็บ ห่างเท่าระยะขอบจอ (ของเดิมชิดกันพอดี) */
+/* เว้นระยะจากกล่องหัวเว็บ: รายการสถานี / แผงสถานีเริ่มใต้หัวเว็บ ห่างเท่าระยะขอบจอ
+   (ขอบบน 0.7rem + ความสูงหัวเว็บ = โลโก้หรือปุ่มค้นหา อันที่สูงกว่า + ช่องว่าง 0.7rem) */
+.map-glass { --under-head: calc(1.4rem + 2px + max(2.9 * var(--top-nav-unit), 2.5rem)); }
 .map-glass .map-list,
-.map-glass .map-panel { top: 6.3rem; }
-.map-glass .map-list { max-height: calc(100% - 10rem); }
+.map-glass .map-panel { top: var(--under-head); }
+.map-glass .map-list { max-height: calc(100% - var(--under-head) - 3.7rem); }
 .map-glass .map-stations { gap: 0.5rem; }
 
 /* ช่องค้นหาสถานี */
