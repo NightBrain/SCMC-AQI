@@ -10,13 +10,17 @@ export const SOURCE_LOGOS: Record<SourceKind, { src: string; alt: string }> = {
   openaq: { src: '/source-logos/openaq.svg', alt: 'OpenAQ' },
 };
 
+export const DUSTBOY_LOGO = { src: '/source-logos/dustboy.png', alt: 'DustBoy' };
+/** ข้อความที่มา (เงื่อนไขการใช้ API ของ CCDC) */
+export const DUSTBOY_CREDIT = 'ข้อมูลจากเครื่องตรวจวัดคุณภาพอากาศ DustBoy ศูนย์ข้อมูลการเปลี่ยนแปลงสภาพภูมิอากาศ มช. (CCDC CMU)';
+
 /** ชนิดแหล่งข้อมูลจาก URL ต้นทางของสถานี (โดเมน air4thai / WAQI / OpenAQ ที่เหลือ = API รูปแบบ CMU) */
 export function sourceKindForLogo(url: string | undefined): SourceKind {
   return url ? sourceInfo(url).kind : 'cmu';
 }
 
 /** <img> โลโก้สำหรับ markup ดิบ (ค่าทั้งหมดมาจากตารางด้านบน ไม่ได้มาจากผู้ใช้) */
-export function sourceLogoHtml(kind: SourceKind): string {
-  const l = SOURCE_LOGOS[kind];
+export function sourceLogoHtml(kind: SourceKind | 'dustboy'): string {
+  const l = kind === 'dustboy' ? DUSTBOY_LOGO : SOURCE_LOGOS[kind];
   return '<img class="station-logo logo-' + kind + '" src="' + l.src + '" alt="' + l.alt + '">';
 }

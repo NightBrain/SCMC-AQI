@@ -17,8 +17,8 @@ describe('createRowReader', () => {
 describe('hourlyRow / lastFullDay', () => {
   it('เวลาเริ่มชั่วโมง -> เวลาจบชั่วโมง ข้ามชั่วโมงที่ยังไม่จบ และแถวที่ไม่มีเวลาหรือค่าฝุ่น', () => {
     const now = at('2026-12-22T09:38:00');
-    expect(hourlyRow({ log_datetime: '2026-12-22 08:00', pm25: 9 }, now)).toEqual({ timestamp: '22/12/2026 09:00', pm25: 9 });
-    expect(hourlyRow({ log_datetime: '2025-12-31 23:00', pm25: 9 }, now)).toEqual({ timestamp: '01/01/2026 00:00', pm25: 9 });
+    expect(hourlyRow({ log_datetime: '2026-12-22 08:00', pm25: 9 }, now)).toEqual({ end: at('2026-12-22T09:00:00'), timestamp: '22/12/2026 09:00', pm25: 9 });
+    expect(hourlyRow({ log_datetime: '2025-12-31 23:00', pm25: 9 }, now)).toEqual({ end: at('2026-01-01T00:00:00'), timestamp: '01/01/2026 00:00', pm25: 9 });
     expect(hourlyRow({ log_datetime: '2026-12-22 09:00', pm25: 9 }, now)).toBeNull();
     expect(hourlyRow({ log_datetime: '2026-12-22 08:00', pm25: null }, now)).toBeNull();
     expect(hourlyRow({ pm25: 9 }, now)).toBeNull();
@@ -44,6 +44,8 @@ describe('createDustboyHistory', () => {
     const repo: DustboyRepo = {
       saveDustboyDays: async (s, d) => void saved.set(s, d),
       saveDustboyHours: async () => {},
+      saveDustboyRecent: vi.fn(async () => {}),
+      listDustboyHours: async () => [],
       dustboyGap: vi.fn(async () => gap.day),
       listDustboyDays: async () => [],
       firstDustboyDay: async () => null,
@@ -122,5 +124,24 @@ describe('createDustboyHistory', () => {
     await h.idle();
     expect(log[0]).toMatch(/^data5year\|1\|limit\|HTTP 401/);
     expect(log[1]).toBe('data5year|1|ok|3 วัน');
+  });
+
+  it('เติมกราฟ 24 ชม. ด้วยชุด 30 วัน วันละครั้ง โดยไม่ถือว่ามีข้อมูลปฏิทินแล้ว', async () => {
+    const { t, repo, saved, fetchFn, h } = setup();
+    expect(await h.fillRecent('404')).toBe(false);
+    expect(await h.fillRecent('13')).toBe(true);
+    expect(await h.fillRecent('13')).toBe(true); // ยังดึงอยู่ ไม่สั่งซ้ำ
+    await h.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn.mock.calls[0][0]).toContain('/data30day/13');
+    const rows = vi.mocked(repo.saveDustboyRecent).mock.calls[0][0];
+    expect(rows).toHaveLength(48);
+    expect(rows[rows.length - 1]).toEqual({ station: '13', day: '2026-12-23', hour: '2026-12-22 09:00', pm25: 20, pm10: null, temp: null, hum: null });
+    expect(saved.size).toBe(0);
+    expect(await h.state('13')).toEqual({ state: 'needed' });
+    expect(await h.fillRecent('13')).toBe(false);
+    t.now += 24 * HOUR;
+    expect(await h.fillRecent('13')).toBe(true);
+    await h.idle();
   });
 });

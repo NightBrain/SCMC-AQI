@@ -5,7 +5,7 @@
 import { withAqiModal } from './aqi-modal-markup';
 import { actionsHtml, DEFAULT_TOPICS, sameTopics } from './advice-topics';
 import type { SourceCredit } from './air-sources';
-import { sourceLogoHtml } from './source-logo';
+import { DUSTBOY_LOGO, sourceLogoHtml } from './source-logo';
 import type { SourceKind } from './station-source';
 import type { AdviceTopic, LevelConfig, LevelHealth } from './config/types';
 
@@ -14,11 +14,13 @@ function esc(t: string): string {
 }
 
 /** สถานีใน dropdown เลือกสถานี (หน้ารายละเอียด) */
-export type PickerStation = { slug: string; name: string; lat: number | null; lng: number | null; isDefault: boolean };
+export type PickerStation = { slug: string; name: string; lat: number | null; lng: number | null; isDefault: boolean; logo?: { src: string; alt: string } };
 
 export function renderStationMarkup(
   markup: string,
-  opts: { levels: LevelConfig[]; health?: LevelHealth[]; topics?: AdviceTopic[]; stationName: string; slug?: string; credit?: SourceCredit | null; stations?: PickerStation[]; currentSlug?: string; logo?: SourceKind },
+  opts: { levels: LevelConfig[]; health?: LevelHealth[]; topics?: AdviceTopic[]; stationName: string; slug?: string; credit?: SourceCredit | null; stations?: PickerStation[]; currentSlug?: string; logo?: SourceKind | 'dustboy';
+    /** หน้าของสถานี DustBoy รหัสนี้ */ dustboy?: string;
+    /** dropdown ค้นสถานี DustBoy ได้ด้วย */ searchDustboy?: boolean },
 ): string {
   let html = withAqiModal(markup, opts.levels, opts.health);
   // หัวข้อคำแนะนำที่ไม่ใช่ค่าเริ่มต้น: แทนแถบ 3 ช่องเดิมทั้งก้อน (ค่าเริ่มต้นคง markup เดิมไว้ตรงตัว)
@@ -36,8 +38,11 @@ export function renderStationMarkup(
       .replace('href="/map"', 'href="' + base + '/map"')
       .replace('href="/"', 'href="' + base + '"');
   }
+  // สถานี DustBoy มีหน้ารายละเอียดกับปฏิทิน ลิงก์อื่นไปหน้าหลักของระบบ
+  if (opts.dustboy) html = html.replace('href="/calendar"', 'href="/dustboy/' + opts.dustboy + '/calendar"');
   if (opts.credit) html = withCredit(html, opts.credit);
-  if (opts.stations && opts.stations.length >= 2) html = withPicker(html, opts.stations, opts.currentSlug ?? '');
+  if (opts.stations && (opts.stations.length >= 2 || opts.searchDustboy))
+    html = withPicker(html, opts.stations, opts.currentSlug ?? '', opts.dustboy ? { id: opts.dustboy, name: opts.stationName } : null, !!opts.searchDustboy);
   // โลโก้แหล่งข้อมูลหน้าชื่อสถานี (ใส่หลัง dropdown เพื่อให้อยู่ในกรอบที่กดเลือกสถานีได้ด้วย)
   // มีโลโก้แล้วไม่ต้องมีหมุด (โลโก้ทำหน้าที่เป็นสัญลักษณ์หน้าชื่อแทน)
   if (opts.logo)
@@ -58,7 +63,7 @@ function detailUrl(s: PickerStation): string {
 // - ใช้ data-url แทน href กันชนกับการแทนลิงก์ภายในด้านบน
 const HEADING_RE = /<h1 class="brand-title">((?:[^<]|<span class="brand-by">[^<]*<\/span>)*)<span class="brand-sub">([\s\S]*?)<\/span><\/h1>/;
 
-function withPicker(html: string, stations: PickerStation[], currentSlug: string): string {
+function withPicker(html: string, stations: PickerStation[], currentSlug: string, dustboy: { id: string; name: string } | null, search: boolean): string {
   const m = HEADING_RE.exec(html);
   if (!m || m[2].indexOf('<span id="station-name">') < 0) return html;
   const opts = stations
@@ -66,12 +71,14 @@ function withPicker(html: string, stations: PickerStation[], currentSlug: string
       (s) =>
         '<option value="' + esc(s.slug) + '" data-url="' + esc(detailUrl(s)) + '"' +
         (s.lat !== null && s.lng !== null ? ' data-lat="' + s.lat + '" data-lng="' + s.lng + '"' : '') +
+        (s.logo ? ' data-logo="' + esc(s.logo.src) + '" data-logo-alt="' + esc(s.logo.alt) + '"' : '') +
         (s.slug === currentSlug ? ' selected' : '') + '>' + esc(s.name) + '</option>',
     )
-    .join('');
+    .join('') +
+    (dustboy ? '<option value="' + esc(currentSlug) + '" data-url="/dustboy/' + dustboy.id + '/detail" data-dustboy="1" selected>' + esc(dustboy.name) + '</option>' : '');
   const picker =
     '<i class="fa-solid fa-chevron-down station-caret" aria-hidden="true"></i>' +
-    '<select id="station-select" class="station-select" aria-label="เลือกสถานี" data-current="' + esc(currentSlug) + '">' +
+    '<select id="station-select" class="station-select" aria-label="เลือกสถานี" data-current="' + esc(currentSlug) + '"' + (search ? ' data-search="' + DUSTBOY_LOGO.src + '"' : '') + '>' +
     '<option value="auto" data-auto="1">ใกล้ฉันที่สุด (ตามตำแหน่ง GPS)</option>' + opts + '</select>';
   // ไอคอนพินที่นำหน้าชื่อ (ถ้ามี) อยู่ในกรอบเดียวกับชื่อ: ทั้งก้อนกดได้เป็นปุ่มเดียว
   const sub = m[2].replace(/((?:<i\b[^>]*><\/i>\s*)?)(<span id="station-name">[^<]*<\/span>)/, (_x, pin: string, name: string) => '<span class="station-picker">' + pin.trim() + ' ' + name + picker + '</span>');

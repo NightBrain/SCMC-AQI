@@ -50,6 +50,17 @@ describe('source logo', () => {
 });
 
 describe('station picker', () => {
+  test('DustBoy page: its own option, calendar link and search enabled even with one admin station', () => {
+    const page = HEADER + '<a href="/calendar">c</a><a href="/map">m</a>';
+    const html = renderStationMarkup(page, { ...base, slug: undefined, stationName: 'ร้าน <B>', stations: picks.slice(0, 1), currentSlug: 'dustboy-12', dustboy: '12', searchDustboy: true, logo: 'dustboy' });
+    expect(html).toContain('data-search="/source-logos/dustboy.png"');
+    expect(html).toContain('<option value="dustboy-12" data-url="/dustboy/12/detail" data-dustboy="1" selected>ร้าน &lt;B&gt;</option>');
+    expect(html).toContain('href="/dustboy/12/calendar"');
+    expect(html).toContain('href="/map"');
+    expect(html).toContain('class="station-logo logo-dustboy"');
+    expect(renderStationMarkup(page, { ...base, stations: picks.slice(0, 1), currentSlug: 'cmu' })).not.toContain('station-select');
+  });
+
   test('renders options with urls, coordinates and the current station selected', () => {
     const html = renderStationMarkup(HEADER, { ...base, slug: undefined, stationName: 'CMU', stations: picks, currentSlug: 'cmu' });
     expect(html).toContain('<select id="station-select"');

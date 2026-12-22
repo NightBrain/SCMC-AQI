@@ -10,7 +10,7 @@ import type { AdminUser, UserInput, UserRepo } from '../admin/users';
 import { ALL_STATIONS, type DustboyHour } from '../dustboy';
 import type { CallKind, CallRepo, CallResult } from '../dustboy-quota';
 import { aqiFromPm25, type DayStat } from '../history/daily';
-import type { DustboyRepo } from '../dustboy-history';
+import { KEEP_HOURS, type DustboyRepo } from '../dustboy-history';
 import type { HistoryRepo } from '../history/store';
 
 const SCHEMA_SQL = `
@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS dustboy_daily (
   n integer NOT NULL,
   last_hour timestamp NOT NULL,
   PRIMARY KEY (station, day)
+);
+-- ค่ารายชั่วโมงล่าสุดของทุกสถานี DustBoy (กราฟ 24 ชม. หน้ารายละเอียด) เก็บ 48 ชั่วโมง
+CREATE TABLE IF NOT EXISTS dustboy_hourly (
+  station text NOT NULL,
+  hour timestamp NOT NULL,
+  pm25 double precision NOT NULL,
+  pm10 double precision,
+  temp double precision,
+  hum double precision,
+  PRIMARY KEY (station, hour)
 );
 -- รายการสถานี DustBoy ล่าสุด และเวลาที่ดึงข้อมูลย้อนหลังของแต่ละสถานี (แยกจาก app_settings ที่ถูกอ่านทั้งตารางบ่อย)
 CREATE TABLE IF NOT EXISTS dustboy_cache (
@@ -211,6 +221,18 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
 
   const UPSERT_SQL = `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now())
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+
+  async function insertHours(rows: DustboyHour[]) {
+    const real = rows.filter((x) => x.station !== ALL_STATIONS && x.pm25 !== null);
+    if (!real.length) return;
+    await pool.query(
+      `INSERT INTO dustboy_hourly (station, hour, pm25, pm10, temp, hum)
+       SELECT x.station, x.hour, x.pm25, x.pm10, x.temp, x.hum
+       FROM jsonb_to_recordset($1::jsonb) AS x(station text, hour timestamp, pm25 double precision, pm10 double precision, temp double precision, hum double precision)
+       ON CONFLICT (station, hour) DO NOTHING`,
+      [JSON.stringify(real)],
+    );
+  }
 
   return {
     async load() {
@@ -397,6 +419,23 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
          WHERE d.last_hour < EXCLUDED.last_hour`,
         [JSON.stringify(rows)],
       );
+      await insertHours(rows);
+      await pool.query(`DELETE FROM dustboy_hourly WHERE hour < (now() AT TIME ZONE 'Asia/Bangkok') - make_interval(hours => $1)`, [KEEP_HOURS]);
+    },
+
+    async saveDustboyRecent(rows: DustboyHour[]) {
+      await migrate();
+      await insertHours(rows);
+    },
+
+    async listDustboyHours(station: string, from: string) {
+      await migrate();
+      const r = await pool.query<DustboyHour>(
+        `SELECT station, to_char(hour, 'YYYY-MM-DD HH24:MI') AS hour, '' AS day, pm25, pm10, temp, hum
+         FROM dustboy_hourly WHERE station = $1 AND hour >= $2::timestamp ORDER BY hour`,
+        [station, from],
+      );
+      return r.rows;
     },
 
     async dustboyGap(from: string, to: string) {

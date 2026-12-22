@@ -10,11 +10,12 @@
 //   - พิกัดของผู้ใช้ใช้คำนวณบนเครื่องเท่านั้น ไม่ส่งไปเซิร์ฟเวอร์
 import { stationSlug } from '../air-client';
 import { formatKm, nearestStation, NEAR_LIMIT_KM } from '../nearest';
+import { attachStationCombo, type ComboItem } from '../station-combo';
 
 var PREF_KEY = 'aqi-station-pref';
 var NEAR_KEY = 'aqi-station-near'; // sessionStorage: GPS เพิ่งพามาหน้านี้ (กี่ กม.) ไว้แสดงข้อความหลังเปลี่ยนหน้า
 
-type Opt = { slug: string; url: string; name: string; lat: number | null; lng: number | null };
+type Opt = { slug: string; url: string; name: string; lat: number | null; lng: number | null; logo: { src: string; alt: string } | null };
 
 function store(kind: 'local' | 'session', op: 'get' | 'set' | 'del', key: string, val?: string): string | null {
   try {
@@ -39,7 +40,7 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
   var stations: Opt[] = [];
   for (var i = 0; i < select.options.length; i++) {
     var o = select.options[i];
-    if (o.getAttribute('data-auto')) continue;
+    if (o.getAttribute('data-auto') || o.getAttribute('data-dustboy')) continue;
     var la = o.getAttribute('data-lat');
     var ln = o.getAttribute('data-lng');
     stations.push({
@@ -48,6 +49,7 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
       name: o.text,
       lat: la === null ? null : Number(la),
       lng: ln === null ? null : Number(ln),
+      logo: o.getAttribute('data-logo') ? { src: o.getAttribute('data-logo') as string, alt: o.getAttribute('data-logo-alt') || '' } : null,
     });
   }
   function find(slug: string | null): Opt | null {
@@ -118,8 +120,7 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
     select.value = current;
   }
 
-  on(select, 'change', function () {
-    var v = select.value;
+  function choose(v: string) {
     say('');
     if (v === 'auto') {
       store('local', 'set', PREF_KEY, 'auto');
@@ -130,6 +131,31 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
     store('local', 'set', PREF_KEY, v);
     var s = find(v);
     if (s && s.slug !== current) go(s.url, false);
+  }
+  on(select, 'change', function () {
+    choose(select.value);
+  });
+
+  // ช่องค้นหาสถานีแทนตัวเลือกของเครื่อง (มีสถานี DustBoy ทั้งหมดเมื่อตั้ง DUSTBOY_API_KEY)
+  // เลือกสถานี DustBoy = ไปหน้าของสถานีนั้น ไม่จำเป็นสถานีประจำ (/detail ยังเปิดสถานีที่เคยเลือกไว้)
+  var AUTO = '#auto';
+  var items: ComboItem[] = [{ name: 'ใกล้ฉันที่สุด (ตามตำแหน่ง GPS)', href: AUTO, logo: null, icon: 'fa-solid fa-location-crosshairs' }];
+  stations.forEach(function (s) {
+    items.push({ name: s.name, href: s.url, logo: s.logo });
+  });
+  var cur = select.options[select.selectedIndex];
+  var dustLogo = select.getAttribute('data-search'); // โลโก้ DustBoy (มี = ค้นสถานี DustBoy ได้)
+  attachStationCombo({
+    box: select.parentNode as HTMLElement,
+    select: select,
+    items: items,
+    current: (find(current) || { url: (cur && cur.getAttribute('data-url')) || '' }).url,
+    dustboy: dustLogo ? { href: function (id) { return '/dustboy/' + id + '/detail'; }, logo: { src: dustLogo, alt: 'DustBoy' } } : null,
+    pick: function (item) {
+      if (item.href === AUTO) return choose('auto');
+      for (var k = 0; k < stations.length; k++) if (stations[k].url === item.href) return choose(stations[k].slug);
+      go(item.href, false);
+    },
   });
 
   // ทางเข้าหลัก (/detail): ใช้สถานีที่เคยเลือกเอง หรือหาสถานีใกล้สุดตาม GPS

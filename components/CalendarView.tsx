@@ -3,12 +3,11 @@ import { getAirSnapshot } from '@/lib/air-service';
 import { sourceCredit } from '@/lib/air-sources';
 import DustboyHistory from '@/components/DustboyHistory';
 import StationCombo from '@/components/StationCombo';
-import { DUSTBOY_CREDIT, DUSTBOY_LOGO } from '@/lib/map/markers';
 import { DUSTBOY_MONTHS_BACK, monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
 import type { DayStat } from '@/lib/history/daily';
 import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, metricOf, paintFor, parseMetric, type Metric } from '@/lib/history/metrics';
 import { loadDustboyMonth, loadMonth } from '@/lib/history/month';
-import { SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
+import { DUSTBOY_CREDIT, DUSTBOY_LOGO, SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
 import { dayTicks, defaultOn, layoutTrend, trendCharts, trendStats, type Box, type TrendChart } from '@/lib/history/trend';
 
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
@@ -91,7 +90,7 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           <a className="cal-btn" href={base || '/'} aria-label="กลับหน้าแรก" title="กลับหน้าแรก">
             <i className="fa-solid fa-house" aria-hidden="true"></i>
           </a>
-          <a className="cal-btn" href={base + '/detail'} aria-label="รายละเอียดคุณภาพอากาศ" title="รายละเอียดคุณภาพอากาศ">
+          <a className="cal-btn" href={(dustboy ? '/dustboy/' + dustboy : base) + '/detail'} aria-label="รายละเอียดคุณภาพอากาศ" title="รายละเอียดคุณภาพอากาศ">
             <i className="fa-solid fa-chart-pie" aria-hidden="true"></i>
           </a>
           <a className="cal-btn" href={base + '/map'} aria-label="แผนที่สถานี" title="แผนที่สถานี">

@@ -5,7 +5,7 @@ import type { Advice, AdviceTopic, LevelConfig, Station } from '../config/types'
 import type { DustboyStation } from '../dustboy';
 import { buildTiers } from '../tiers';
 import { avgNoteFor } from '../avg-note';
-import { SOURCE_LOGOS, sourceKindForLogo } from '../source-logo';
+import { DUSTBOY_LOGO, SOURCE_LOGOS, sourceKindForLogo } from '../source-logo';
 
 /** ค่าล่าสุดของสถานีหนึ่ง (null = ต้นทางไม่ตอบ) */
 export type StationReading = {
@@ -86,9 +86,6 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
 
 export { avgNoteFor };
 
-export const DUSTBOY_LOGO = { src: '/source-logos/dustboy.png', alt: 'DustBoy' };
-/** ข้อความที่มา (เงื่อนไขการใช้ API ของ CCDC) */
-export const DUSTBOY_CREDIT = 'ข้อมูลจากเครื่องตรวจวัดคุณภาพอากาศ DustBoy ศูนย์ข้อมูลการเปลี่ยนแปลงสภาพภูมิอากาศ มช. (CCDC CMU)';
 
 export type MapConfig = { levels: LevelConfig[]; advice: Advice[]; topics?: AdviceTopic[] };
 

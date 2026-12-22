@@ -4,6 +4,7 @@ import { adaptDustboy, createDustboyService, DUSTBOY_URL, failureOf, hoursOf } f
 const row = (over: object = {}) => ({ id: '5', dustboy_name: 'รพ.สต.ทดสอบ', dustboy_lat: '18.79', dustboy_lng: '98.95', pm25: '30', daily_pm25: '20', log_datetime: '2026-12-22 08:00:00', ...over });
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const none = { pm10: null, temp: null, hum: null };
 
 describe('adaptDustboy', () => {
   it('อ่านสถานี ใช้ค่าเฉลี่ย 24 ชม. ก่อน และคิด AQI ตามเกณฑ์ คพ.', () => {
@@ -123,8 +124,8 @@ describe('createDustboyService', () => {
     const { svc } = setup('k', { saveHours });
     expect(await svc.get()).toMatchObject({ state: 'ok' });
     expect(saveHours).toHaveBeenCalledWith([
-      { station: '5', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: 30 },
-      { station: '*', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: null },
+      { station: '5', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: 30, ...none },
+      { station: '*', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: null, ...none },
     ]);
   });
 });
@@ -133,16 +134,16 @@ describe('hoursOf', () => {
   const now = Date.parse('2026-12-22T07:20:00+07:00');
   it('07:00 นับเข้าวันนั้น ข้ามสถานีที่ค้างนาน นาฬิกาล่วงหน้า หรือไม่มีค่า', () => {
     const rows = [
-      row({ log_datetime: '2026-12-22 07:00:00' }),
-      row({ id: '6', log_datetime: '2026-12-22 06:00:00', pm25: 8 }),
+      row({ log_datetime: '2026-12-22 07:00:00', pm10: 41, temp: 25.5, humid: 60 }),
+      row({ id: '6', log_datetime: '2026-12-22 06:00:00', pm25: 8, temp: 0, humid: 0 }),
       row({ id: '7', log_datetime: '2026-12-20 07:00:00' }),
       row({ id: '8', log_datetime: '2026-12-22 09:00:00' }),
       row({ id: '9', log_datetime: '2026-12-22 07:00:00', pm25: '-1' }),
     ];
     expect(hoursOf(rows, now)).toEqual([
-      { station: '5', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: 30 },
-      { station: '6', day: '2026-12-22', hour: '2026-12-22 06:00', pm25: 8 },
-      { station: '*', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: null },
+      { station: '5', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: 30, pm10: 41, temp: 25.5, hum: 60 },
+      { station: '6', day: '2026-12-22', hour: '2026-12-22 06:00', pm25: 8, ...none },
+      { station: '*', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: null, ...none },
     ]);
     expect(hoursOf({ status: false }, now)).toEqual([]);
   });

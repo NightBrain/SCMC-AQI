@@ -4,7 +4,8 @@ import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DustboyStation } from '@/lib/dustboy';
-import { DUSTBOY_CREDIT, dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
+import { DUSTBOY_CREDIT } from '@/lib/source-logo';
+import { dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
 import { ME_ANCHOR, ME_SIZE, ME_SVG } from './map-me';
 import type { MapEngine, PinSpec } from './map-engine/types';
 

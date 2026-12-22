@@ -108,7 +108,7 @@ export async function failureOf(res: Response, key: string): Promise<{ text: str
 }
 
 /** ค่ารายชั่วโมงหนึ่งค่าของสถานี: day = วันในปฏิทินที่ค่านี้ถูกเฉลี่ยเข้า (รอบ 07:00), hour = "YYYY-MM-DD HH:00" เวลาไทย */
-export type DustboyHour = { station: string; day: string; hour: string; pm25: number | null };
+export type DustboyHour = { station: string; day: string; hour: string; pm25: number | null; pm10: number | null; temp: number | null; hum: number | null };
 
 /** station ของแถวที่นับว่าระบบเก็บครบกี่ชั่วโมงในแต่ละวัน (แยก "เราพลาดเอง" ออกจาก "สถานีไม่ส่งค่า") */
 export const ALL_STATIONS = '*';
@@ -120,6 +120,20 @@ const thai = (t: number) => new Date(t + 7 * HOUR).toISOString();
 function hourMs(stamp: string | null): number | null {
   const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):/.exec(stamp ?? '');
   return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4]) - 7 * HOUR : null;
+}
+
+/** เวลาจบชั่วโมง (ms) -> ป้ายชั่วโมงและวันในปฏิทิน (เวลาไทย) */
+export function hourLabel(t: number): Pick<DustboyHour, 'hour' | 'day'> {
+  const s = thai(t);
+  const hour = s.slice(0, 10) + ' ' + s.slice(11, 13) + ':00';
+  return { hour, day: windowDay(`${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 13)}:00`)! };
+}
+
+/** PM10 และสภาพอากาศของแถว: เครื่องที่ไม่มีเซนเซอร์สภาพอากาศส่ง null หรือความชื้น 0 (เป็นไปไม่ได้จริง) */
+export function extrasOf(r: Record<string, unknown>): Pick<DustboyHour, 'pm10' | 'temp' | 'hum'> {
+  const hum = number(r, ['humid']);
+  const sensor = hum !== null && hum > 0;
+  return { pm10: dust(r, ['pm10']), temp: sensor ? number(r, ['temp']) : null, hum: sensor ? hum : null };
 }
 
 /** ชั่วโมงล่าสุดที่มีในรายการ (ไม่นับสถานีที่นาฬิกาเดินล่วงหน้า) */
@@ -139,20 +153,15 @@ const MAX_LATE_MS = 6 * HOUR;
 export function hoursOf(json: unknown, now: number): DustboyHour[] {
   const out = new Map<string, DustboyHour>();
   let newest = 0;
-  const at = (t: number) => {
-    const s = thai(t);
-    const hour = s.slice(0, 10) + ' ' + s.slice(11, 13) + ':00';
-    return { hour, day: windowDay(`${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 13)}:00`)! };
-  };
   for (const r of rowsOf(json) ?? []) {
     const station = text(r, KEYS.id);
     const pm25 = dust(r, KEYS.hour);
     const t = hourMs(stampOf(text(r, KEYS.time)));
     if (!station || t === null || t > now || now - t > MAX_LATE_MS) continue;
     newest = Math.max(newest, t);
-    if (pm25 !== null) out.set(station, { station, ...at(t), pm25 });
+    if (pm25 !== null) out.set(station, { station, ...hourLabel(t), pm25, ...extrasOf(r) });
   }
-  return newest ? [...out.values(), { station: ALL_STATIONS, ...at(newest), pm25: null }] : [];
+  return newest ? [...out.values(), { station: ALL_STATIONS, ...hourLabel(newest), pm25: null, pm10: null, temp: null, hum: null }] : [];
 }
 
 export type DustboyResult = { state: 'off' } | { state: 'error' } | { state: 'ok'; stations: DustboyStation[]; stale: boolean };

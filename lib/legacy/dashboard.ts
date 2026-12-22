@@ -160,6 +160,13 @@ export function startDashboard(): () => void {
       var press = Number(data.press || data.pressure);
       $('val-press').innerText = isNaN(press) ? '--' : String(Math.round(press));
 
+      // สถานี DustBoy: แสดงแถบสภาพอากาศเมื่อเครื่องนั้นส่งความชื้นมา (กราฟที่ดึงมาเติมอาจเพิ่งบอกได้หลังเปิดหน้า)
+      var wrap = $q('.is-dustboy');
+      if (wrap) {
+          var humid = !isNaN(hum);
+          (data.history || []).forEach(function (r: any) { if (!isNaN(Number(r.hum))) humid = true; });
+          wrap.classList.toggle('no-weather', !humid);
+      }
       placeWeather(data);
       fitWeatherValues();
 
@@ -549,12 +556,17 @@ export function startDashboard(): () => void {
   }
 
 
+  var fills = 0;
+  var fillTimer: ReturnType<typeof setTimeout> | undefined;
   function fetchAirData() {
       fetchAir(function (d, cfg) {
           if (stopped || !d) return;
           applyConfig(cfg);
           show(d);
           if (!isPreview()) writeCache(d, cfg);
+          // สถานี DustBoy ที่เพิ่งเปิดดูครั้งแรก: server กำลังดึงกราฟ 24 ชม. มาเติม ถามใหม่จนครบ (ไม่เกิน ~5 นาที)
+          clearTimeout(fillTimer);
+          if ((d as { filling?: boolean }).filling && fills++ < 40) fillTimer = setTimeout(fetchAirData, 8000);
       });
   }
 
@@ -694,6 +706,7 @@ export function startDashboard(): () => void {
 
   return function cleanup() {
       stopped = true;
+      clearTimeout(fillTimer);
       clearInterval(pollTimer);
       clearInterval(reloadTimer);
       cancelAnimationFrame(raf);

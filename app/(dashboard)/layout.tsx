@@ -14,6 +14,7 @@ import './detail/layout-v3.css';
 import './detail/glass-v3.css';
 import '../public-ui.css';
 import '../aos.css';
+import '../station-combo.css';
 
 const prompt = Prompt({
   preload: false,
