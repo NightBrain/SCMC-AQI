@@ -173,6 +173,9 @@
   font-size: 1.05rem;
 }
 .map-glass .map-panel-name .station-logo { height: 1.2rem; width: auto; }
+/* โลโก้ DustBoy เป็นรูปสองบรรทัด ต้องสูงกว่าโลโก้อื่นจึงอ่านออก */
+.map-glass .map-st img.map-st-logo[src$='/dustboy.png'] { height: 1.9rem; }
+.map-glass .map-panel-name img.station-logo[src$='/dustboy.png'] { height: 2.3rem; }
 .map-glass .map-panel-links {
   display: grid;
   grid-template-columns: 1fr 1fr;

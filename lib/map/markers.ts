@@ -86,8 +86,7 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
 
 export { avgNoteFor };
 
-// DustBoy เป็นเครื่องวัดของศูนย์ CCDC มช.
-const DUSTBOY_LOGO = { src: '/source-logos/cmu.png', alt: 'DustBoy' };
+const DUSTBOY_LOGO = { src: '/source-logos/dustboy.png', alt: 'DustBoy' };
 
 export type MapConfig = { levels: LevelConfig[]; advice: Advice[]; topics?: AdviceTopic[] };
 
