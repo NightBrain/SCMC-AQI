@@ -52,11 +52,16 @@
   pointer-events: none; /* ช่องว่างระหว่าง 2 กล่องยังลาก/คลิกแผนที่ได้ */
 }
 .map-glass .map-head > * { pointer-events: auto; }
-/* แบรนด์: แคปซูลที่ขอบโค้งรับโลโก้วงกลม (ระยะรอบโลโก้เท่ากันทุกด้าน) */
+/* แบรนด์: แคปซูลที่ขอบโค้งรับโลโก้และปุ่มวงกลม (ระยะขอบในเท่ากันทุกด้าน ไม่ชิดขอบ)
+   โลโก้และปุ่มเล็กลงเล็กน้อย กล่องจึงไม่สูงขึ้นมาก */
 .map-glass .map-head .cal-brand {
   flex: none;
-  padding: 0 1.4rem 0 0.5rem;
+  padding: var(--head-pad);
   border-radius: 999px;
+}
+@media (min-width: 701px) {
+  .map-glass .map-head .cal-badge { width: calc(2.6 * var(--top-nav-unit)); height: calc(2.6 * var(--top-nav-unit)); }
+  .map-glass .map-head .map-tool { width: 2.35rem; height: 2.35rem; }
 }
 /* เมนู: แคปซูลแยก สูงเท่าตัวหนังสือ + ระยะบนล่างเท่ากัน */
 .map-glass .map-head .cal-actions {
@@ -97,8 +102,11 @@
 }
 
 /* เว้นระยะจากกล่องหัวเว็บ: รายการสถานี / แผงสถานีเริ่มใต้หัวเว็บ ห่างเท่าระยะขอบจอ
-   (ขอบบน 0.7rem + ความสูงหัวเว็บ = โลโก้หรือปุ่มค้นหา อันที่สูงกว่า + ช่องว่าง 0.7rem) */
-.map-glass { --under-head: calc(1.4rem + 2px + max(2.9 * var(--top-nav-unit), 2.5rem)); }
+   (ขอบบน 0.7rem + ความสูงหัวเว็บ = ข้อความสองบรรทัดหรือปุ่มค้นหา อันที่สูงกว่า + ขอบในบนล่าง + ช่องว่าง 0.7rem) */
+.map-glass {
+  --head-pad: 0.3rem;
+  --under-head: calc(1.4rem + 2px + 2 * var(--head-pad) + max(2.75 * var(--top-nav-unit), 2.35rem));
+}
 .map-glass .map-list,
 .map-glass .map-panel { top: var(--under-head); }
 .map-glass .map-list { max-height: calc(100% - var(--under-head) - 3.7rem); }
