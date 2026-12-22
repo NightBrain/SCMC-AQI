@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DustboyStation } from '@/lib/dustboy';
-import { dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
+import { DUSTBOY_CREDIT, dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
 import { ME_ANCHOR, ME_SIZE, ME_SVG } from './map-me';
 import type { MapEngine, PinSpec } from './map-engine/types';
 
@@ -12,7 +12,6 @@ const HEX = /^#[0-9a-f]{3,8}$/i;
 const safe = (c: string | undefined, fallback: string) => (c && HEX.test(c) ? c : fallback);
 
 const DUST_ROWS = 40; // รายการแสดงสถานี DustBoy ไม่เกินเท่านี้ ที่เหลือหาด้วยช่องค้นหา
-const DUST_CREDIT = 'ข้อมูลจากเครื่องตรวจวัดคุณภาพอากาศ DustBoy ศูนย์ข้อมูลการเปลี่ยนแปลงสภาพภูมิอากาศ มช. (CCDC CMU)';
 
 // แผนที่สถานี + รายการสถานี: ตั้ง GOOGLE_MAPS_API_KEY = Google Maps, ไม่ตั้ง = Leaflet + OpenStreetMap
 // กดหมุด/รายการ: เลื่อน/ซูมกล้องไปที่สถานีและแสดงการ์ด AQI, กด X (หรือ Esc): ปิดการ์ด (ไม่ซูมออก)
@@ -377,7 +376,7 @@ export default function StationMap({
         {shownDust.length ? (
           <p className="map-dust-note">
             {shownDust.length > DUST_ROWS ? `มีสถานี DustBoy อีก ${shownDust.length - DUST_ROWS} แห่ง พิมพ์ชื่อเพื่อค้นหา · ` : ''}
-            {DUST_CREDIT}
+            {DUSTBOY_CREDIT}
           </p>
         ) : null}
       </section>
@@ -467,7 +466,7 @@ function StationPanel({ m, hrefs, onClose }: { m: DustMarker; hrefs?: MapMarker[
           </a>
         </div>
       ) : (
-        <p className="map-dust-note">{DUST_CREDIT}</p>
+        <p className="map-dust-note">{DUSTBOY_CREDIT}</p>
       )}
     </aside>
   );

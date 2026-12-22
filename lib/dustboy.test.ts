@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adaptDustboy, createDustboyService, DUSTBOY_URL } from './dustboy';
+import { adaptDustboy, createDustboyService, DUSTBOY_URL, failureOf, hoursOf } from './dustboy';
 
 const row = (over: object = {}) => ({ id: '5', dustboy_name: 'รพ.สต.ทดสอบ', dustboy_lat: '18.79', dustboy_lng: '98.95', pm25: '30', daily_pm25: '20', log_datetime: '2026-12-22 08:00:00', ...over });
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 
 describe('adaptDustboy', () => {
   it('อ่านสถานี ใช้ค่าเฉลี่ย 24 ชม. ก่อน และคิด AQI ตามเกณฑ์ คพ.', () => {
@@ -33,42 +34,120 @@ describe('adaptDustboy', () => {
 describe('createDustboyService', () => {
   beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
   afterEach(() => void vi.restoreAllMocks());
-  const setup = (key: string | undefined = 'k') => {
-    const t = { now: 0 };
-    const fetchFn = vi.fn(async () => Response.json([row()]));
-    return { t, fetchFn, svc: createDustboyService({ key: () => key, fetchFn: fetchFn as unknown as typeof fetch, now: () => t.now }) };
+  // ค่าของชั่วโมงล่าสุดลงแล้วตั้งแต่ต้นชั่วโมง
+  const T0 = Date.parse('2026-12-22T08:20:00+07:00');
+  const stampAt = (t: number) => new Date(Math.floor(t / HOUR) * HOUR + 7 * HOUR).toISOString().slice(0, 19).replace('T', ' ');
+  type Opts = Parameters<typeof createDustboyService>[0];
+  const setup = (key: string | undefined = 'k', over: Partial<Opts> = {}) => {
+    const t = { now: T0 };
+    const fetchFn = vi.fn(async () => Response.json([row({ log_datetime: stampAt(t.now) })]));
+    const make = () => createDustboyService({ key: () => key, fetchFn: fetchFn as unknown as typeof fetch, now: () => t.now, ...over });
+    return { t, fetchFn, make, svc: make() };
   };
 
   it('ไม่มี key = ไม่เรียกต้นทาง', async () => {
     const { svc, fetchFn } = setup(' ');
+    await svc.refresh();
     expect(await svc.get()).toEqual({ state: 'off' });
+    expect(await svc.find('5')).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('ส่ง key ทาง Authorization และเรียกครั้งเดียวต่อ 10 นาที', async () => {
-    const { svc, fetchFn, t } = setup();
-    await Promise.all([svc.get(), svc.get()]);
-    t.now = 9 * MIN;
-    expect(await svc.get()).toMatchObject({ state: 'ok', stale: false });
+  it('ส่ง key ทาง Authorization และคนเปิดพร้อมกันเรียกต้นทางครั้งเดียว', async () => {
+    const { svc, fetchFn } = setup();
+    await Promise.all([svc.get(), svc.get(), svc.find('5')]);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(DUSTBOY_URL);
     expect(init.headers).toMatchObject({ Authorization: 'Bearer k' });
-    t.now = 10 * MIN;
-    await svc.get();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
-  it('ต้นทางล่ม: ส่งค่าเก่าไม่เกิน 3 ชม. และไม่ลองถี่กว่าเดิม', async () => {
+  it('ดึงชั่วโมงละครั้งที่นาที 15 และคนเข้าเว็บได้จากแคชเสมอ', async () => {
     const { svc, fetchFn, t } = setup();
-    await svc.get();
-    fetchFn.mockImplementation(async () => new Response('', { status: 503 }));
-    t.now = 11 * MIN;
-    expect(await svc.get()).toMatchObject({ state: 'ok', stale: true });
-    t.now = 12 * MIN;
-    await svc.get();
+    const at: string[] = [];
+    for (let m = 0; m < 180; m++, t.now += MIN) {
+      const before = fetchFn.mock.calls.length;
+      await svc.refresh();
+      if (fetchFn.mock.calls.length > before) at.push(new Date(t.now + 7 * HOUR).toISOString().slice(11, 16));
+      expect(await svc.get()).toMatchObject({ state: 'ok', stale: false });
+    }
+    expect(at).toEqual(['08:20', '09:15', '10:15', '11:15']);
+  });
+
+  it('ต้นทางลงค่าช้าหรือล่ม: ลองใหม่ทุก 30 นาที', async () => {
+    const { svc, fetchFn, t } = setup();
+    await svc.refresh();
+    fetchFn.mockImplementation(async () => Response.json([row({ log_datetime: '2026-12-22 08:00:00' })]));
+    t.now = T0 + 55 * MIN; // 09:15 ยังได้ค่าของ 08:00
+    await svc.refresh();
+    t.now += 29 * MIN;
+    await svc.refresh();
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    t.now = 181 * MIN;
+    t.now += MIN;
+    fetchFn.mockImplementation(async () => new Response('', { status: 503 }));
+    await svc.refresh();
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(await svc.get()).toMatchObject({ state: 'ok' });
+    // ค่าล่าสุดได้มาตอน 09:15
+    t.now = T0 + 55 * MIN + 91 * MIN;
+    expect(await svc.get()).toMatchObject({ state: 'ok', stale: true });
+    t.now = T0 + 55 * MIN + 181 * MIN;
     expect(await svc.get()).toEqual({ state: 'error' });
+  });
+
+  it('เปิดเว็บใหม่: ใช้รายการที่เก็บไว้ ไม่ดึงซ้ำในชั่วโมงเดิม และหาชื่อจากรายการเก่าได้', async () => {
+    let saved: Awaited<ReturnType<NonNullable<Opts['store']>['load']>> = null;
+    const { make, fetchFn, t } = setup('k', { store: { load: async () => saved, save: async (v) => void (saved = v) } });
+    const first = await make().get();
+    t.now += 30 * MIN;
+    const again = make();
+    await again.refresh();
+    expect(await again.get()).toEqual(first);
+    t.now += 200 * MIN;
+    expect((await make().find('5'))?.name).toBe('รพ.สต.ทดสอบ');
+    expect(await make().find('999')).toBeNull();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('ส่งค่ารายชั่วโมงไปเก็บ ฐานข้อมูลล่มแผนที่ยังใช้ได้', async () => {
+    const saveHours = vi.fn(async () => Promise.reject(new Error('db')));
+    const { svc } = setup('k', { saveHours });
+    expect(await svc.get()).toMatchObject({ state: 'ok' });
+    expect(saveHours).toHaveBeenCalledWith([
+      { station: '5', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: 30 },
+      { station: '*', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: null },
+    ]);
+  });
+});
+
+describe('hoursOf', () => {
+  const now = Date.parse('2026-12-22T07:20:00+07:00');
+  it('07:00 นับเข้าวันนั้น ข้ามสถานีที่ค้างนาน นาฬิกาล่วงหน้า หรือไม่มีค่า', () => {
+    const rows = [
+      row({ log_datetime: '2026-12-22 07:00:00' }),
+      row({ id: '6', log_datetime: '2026-12-22 06:00:00', pm25: 8 }),
+      row({ id: '7', log_datetime: '2026-12-20 07:00:00' }),
+      row({ id: '8', log_datetime: '2026-12-22 09:00:00' }),
+      row({ id: '9', log_datetime: '2026-12-22 07:00:00', pm25: '-1' }),
+    ];
+    expect(hoursOf(rows, now)).toEqual([
+      { station: '5', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: 30 },
+      { station: '6', day: '2026-12-22', hour: '2026-12-22 06:00', pm25: 8 },
+      { station: '*', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: null },
+    ]);
+    expect(hoursOf({ status: false }, now)).toEqual([]);
+  });
+});
+
+describe('failureOf', () => {
+  it('บอกว่าโควตาเต็ม และไม่พิมพ์ key ที่ต้นทางส่งกลับมา', async () => {
+    expect(await failureOf(new Response('{"status":false,"error":"This API key has reached the time limit for this method"}', { status: 401 }), 'abc123')).toEqual({
+      text: 'HTTP 401 This API key has reached the time limit for this method (โควตาต่อชั่วโมงเต็ม)',
+      limit: true,
+    });
+    expect(await failureOf(new Response('{"status":false,"error":"Invalid API key abc123"}', { status: 403 }), 'abc123')).toEqual({
+      text: 'HTTP 403 Invalid API key *** (ตรวจ DUSTBOY_API_KEY ใน .env)',
+      limit: false,
+    });
   });
 });

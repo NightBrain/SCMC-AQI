@@ -86,7 +86,9 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
 
 export { avgNoteFor };
 
-const DUSTBOY_LOGO = { src: '/source-logos/dustboy.png', alt: 'DustBoy' };
+export const DUSTBOY_LOGO = { src: '/source-logos/dustboy.png', alt: 'DustBoy' };
+/** ข้อความที่มา (เงื่อนไขการใช้ API ของ CCDC) */
+export const DUSTBOY_CREDIT = 'ข้อมูลจากเครื่องตรวจวัดคุณภาพอากาศ DustBoy ศูนย์ข้อมูลการเปลี่ยนแปลงสภาพภูมิอากาศ มช. (CCDC CMU)';
 
 export type MapConfig = { levels: LevelConfig[]; advice: Advice[]; topics?: AdviceTopic[] };
 
