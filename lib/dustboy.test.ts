@@ -62,7 +62,7 @@ describe('createDustboyService', () => {
     expect(init.headers).toMatchObject({ Authorization: 'Bearer k' });
   });
 
-  it('ดึงชั่วโมงละครั้งที่นาที 15 และคนเข้าเว็บได้จากแคชเสมอ', async () => {
+  it('ดึงชั่วโมงละครั้งที่นาทีที่ 10 และคนเข้าเว็บได้จากแคชเสมอ', async () => {
     const { svc, fetchFn, t } = setup();
     const at: string[] = [];
     for (let m = 0; m < 180; m++, t.now += MIN) {
@@ -71,27 +71,23 @@ describe('createDustboyService', () => {
       if (fetchFn.mock.calls.length > before) at.push(new Date(t.now + 7 * HOUR).toISOString().slice(11, 16));
       expect(await svc.get()).toMatchObject({ state: 'ok', stale: false });
     }
-    expect(at).toEqual(['08:20', '09:15', '10:15', '11:15']);
+    expect(at).toEqual(['08:20', '09:10', '10:10', '11:10']);
   });
 
-  it('ต้นทางลงค่าช้าหรือล่ม: ลองใหม่ทุก 30 นาที', async () => {
+  it('นาทีที่ 10 แล้วค่าใหม่ยังไม่มาหรือต้นทางล่ม: ลองอีกครั้งนาทีที่ 20 แล้วรอชั่วโมงถัดไป', async () => {
     const { svc, fetchFn, t } = setup();
-    await svc.refresh();
     fetchFn.mockImplementation(async () => Response.json([row({ log_datetime: '2026-12-22 08:00:00' })]));
-    t.now = T0 + 55 * MIN; // 09:15 ยังได้ค่าของ 08:00
-    await svc.refresh();
-    t.now += 29 * MIN;
-    await svc.refresh();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-    t.now += MIN;
-    fetchFn.mockImplementation(async () => new Response('', { status: 503 }));
-    await svc.refresh();
-    expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(await svc.get()).toMatchObject({ state: 'ok' });
-    // ค่าล่าสุดได้มาตอน 09:15
-    t.now = T0 + 55 * MIN + 91 * MIN;
+    const at: string[] = [];
+    for (let m = 0; m < 160; m++, t.now += MIN) {
+      if (m === 100) fetchFn.mockImplementation(async () => new Response('', { status: 503 })); // 10:00
+      const before = fetchFn.mock.calls.length;
+      await svc.refresh();
+      if (fetchFn.mock.calls.length > before) at.push(new Date(t.now + 7 * HOUR).toISOString().slice(11, 16));
+    }
+    expect(at).toEqual(['08:20', '09:10', '09:20', '10:10', '10:20']);
+    // ค่าล่าสุดได้มาตอน 09:20
     expect(await svc.get()).toMatchObject({ state: 'ok', stale: true });
-    t.now = T0 + 55 * MIN + 181 * MIN;
+    t.now = T0 + 60 * MIN + 181 * MIN;
     expect(await svc.get()).toEqual({ state: 'error' });
   });
 
@@ -107,6 +103,19 @@ describe('createDustboyService', () => {
     expect((await make().find('5'))?.name).toBe('รพ.สต.ทดสอบ');
     expect(await make().find('999')).toBeNull();
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('บอกรอบถัดไปและบันทึกการใช้โควตา', async () => {
+    const log: string[] = [];
+    const { svc, fetchFn, t } = setup('k', { startCall: async (kind) => async (result, detail) => void log.push(kind + '|' + result + '|' + detail) });
+    expect(await svc.status()).toEqual({ on: true, at: null, hour: null, nextAt: T0 });
+    await svc.refresh();
+    expect(await svc.status()).toEqual({ on: true, at: T0, hour: T0 - 20 * MIN, nextAt: T0 + 50 * MIN });
+    fetchFn.mockImplementation(async () => new Response('', { status: 503 }));
+    t.now = T0 + 50 * MIN;
+    await svc.refresh();
+    expect((await svc.status()).nextAt).toBe(T0 + 60 * MIN);
+    expect(log).toEqual(['stations|ok|1 สถานี', 'stations|error|HTTP 503']);
   });
 
   it('ส่งค่ารายชั่วโมงไปเก็บ ฐานข้อมูลล่มแผนที่ยังใช้ได้', async () => {

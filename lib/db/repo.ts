@@ -8,6 +8,7 @@ import type { Advice, AdviceTopic, LevelConfig, LevelHealth, Station } from '../
 import { MAX_DISPLAY_NAME } from '../admin/user-rules';
 import type { AdminUser, UserInput, UserRepo } from '../admin/users';
 import { ALL_STATIONS, type DustboyHour } from '../dustboy';
+import type { CallKind, CallRepo, CallResult } from '../dustboy-quota';
 import { aqiFromPm25, type DayStat } from '../history/daily';
 import type { DustboyRepo } from '../dustboy-history';
 import type { HistoryRepo } from '../history/store';
@@ -82,6 +83,17 @@ CREATE TABLE IF NOT EXISTS dustboy_cache (
   key text PRIMARY KEY,
   value jsonb NOT NULL
 );
+-- ทุกครั้งที่เรียก API ของ CCDC (หน้าโควตาในหลังบ้าน) เก็บ 30 วัน
+CREATE TABLE IF NOT EXISTS dustboy_calls (
+  id serial PRIMARY KEY,
+  at timestamptz NOT NULL DEFAULT now(),
+  kind text NOT NULL,
+  station text,
+  result text NOT NULL DEFAULT 'running',
+  detail text,
+  ms integer
+);
+CREATE INDEX IF NOT EXISTS dustboy_calls_at ON dustboy_calls (at);
 -- เคยเก็บค่า 0 ของสถานีที่ไม่มีเซนเซอร์สภาพอากาศเป็นค่าจริง (ความกดอากาศ 0 hPa เป็นไปไม่ได้): ล้างค่าสภาพอากาศของแถวเหล่านั้น
 UPDATE air_daily SET temp = NULL, hum = NULL, wind = NULL, press = NULL WHERE press = 0;
 `;
@@ -141,7 +153,7 @@ function toUser(r: UserRow): AdminUser {
 
 export type SettingsRepo = { getSetting(key: string): Promise<unknown>; setSetting(key: string, value: unknown): Promise<void> };
 
-export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & HistoryRepo & SettingsRepo & DustboyRepo {
+export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & HistoryRepo & SettingsRepo & DustboyRepo & CallRepo {
   // container จำกัด RAM: ใช้ connection น้อย และปิดตัวที่ว่างเร็ว
   const pool = new Pool({
     connectionString,
@@ -424,6 +436,26 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
     async setDustboyCache(key: string, value: unknown) {
       await migrate();
       await pool.query('INSERT INTO dustboy_cache (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, JSON.stringify(value)]);
+    },
+
+    async addDustboyCall(kind: CallKind, station: string | null) {
+      await migrate();
+      await pool.query(`DELETE FROM dustboy_calls WHERE at < now() - interval '30 days'`);
+      const r = await pool.query<{ id: number }>('INSERT INTO dustboy_calls (kind, station) VALUES ($1, $2) RETURNING id', [kind, station]);
+      return r.rows[0].id;
+    },
+
+    async endDustboyCall(id: number, result: CallResult, detail: string | null, ms: number) {
+      await pool.query('UPDATE dustboy_calls SET result = $2, detail = $3, ms = $4 WHERE id = $1', [id, result, detail, ms]);
+    },
+
+    async listDustboyCalls(sinceMs: number) {
+      await migrate();
+      const r = await pool.query<{ id: number; at: Date; kind: CallKind; station: string | null; result: CallResult; detail: string | null; ms: number | null }>(
+        'SELECT id, at, kind, station, result, detail, ms FROM dustboy_calls WHERE at >= $1 ORDER BY at DESC, id DESC',
+        [new Date(sinceMs)],
+      );
+      return r.rows.map((x) => ({ ...x, at: x.at.getTime() }));
     },
 
     async isBackfilled(stationId: number) {

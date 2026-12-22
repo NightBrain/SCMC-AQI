@@ -15,6 +15,7 @@ const ICONS: Record<string, React.ReactNode> = {
   external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
   logout: <><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" /><path d="M10 17l-5-5 5-5M5 12h11" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  quota: <><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-5" /></>,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
   collapse: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15.5 10l-2 2 2 2" /></>,
   expand: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M13.5 10l2 2-2 2" /></>,
@@ -34,6 +35,7 @@ const NAV = [
   { href: '/admin/levels', label: 'ระดับ AQI', icon: 'levels' },
   { href: '/admin/advice', label: 'คำแนะนำ', icon: 'advice' },
   { href: '/admin/preview', label: 'ตัวอย่างหน้าเว็บ', icon: 'preview' },
+  { href: '/admin/dustboy', label: 'โควตา DustBoy', icon: 'quota' },
   { href: '/admin/users', label: 'ผู้ใช้', icon: 'users' },
 ];
 

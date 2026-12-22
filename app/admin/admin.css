@@ -665,3 +665,45 @@ p.form-errors { list-style: none; }
 .finder-item { display: grid; gap: 0.1rem; width: 100%; text-align: left; font: inherit; padding: 0.45rem 0.65rem; border: 0; border-radius: 10px; background: #f8fafc; cursor: pointer; color: inherit; }
 .finder-item:hover, .finder-item:focus-visible { background: #e0f2fe; outline: none; }
 .finder-item small { color: #64748b; }
+
+/* ---------- โควตา DustBoy (CCDC) ---------- */
+/* สีสองชุดผ่านการตรวจตาบอดสีและ contrast บนพื้นขาวแล้ว */
+.q-stations { background: #2a78d6; }
+.q-history { background: #eb6834; }
+.tile .quota-of { display: inline; font-size: 1rem; font-weight: 500; }
+.countdown { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.countdown-roll { display: inline-flex; line-height: 1.25; }
+.roll { position: relative; width: 1ch; text-align: center; overflow: hidden; }
+.roll > span { display: block; }
+.roll-in { animation: roll-in 0.4s cubic-bezier(0.22, 0.8, 0.3, 1); }
+.roll-out { position: absolute; inset: 0; animation: roll-out 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) forwards; }
+@keyframes roll-in { from { transform: translateY(-100%); } }
+@keyframes roll-out { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .roll-in { animation: none; } .roll-out { display: none; } }
+.quota-meter { display: flex; gap: 3px; height: 10px; }
+.quota-meter i { flex: 1; border-radius: 3px; }
+.quota-meter i:not([class^="q-"]) { background: #e2e8f0; }
+.quota-split { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.quota-split li { display: flex; align-items: center; gap: 0.5rem; }
+.quota-split b { margin-left: auto; font-size: 1.05rem; line-height: 1.3; }
+.quota-split i, .quota-legend i { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; }
+.quota-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; list-style: none; margin: 0 0 0.75rem; padding: 0; font-size: 0.88rem; }
+.quota-legend li { display: flex; align-items: center; gap: 0.45rem; }
+.quota-plot { position: relative; height: 220px; margin: 0 0 1.75rem 1.75rem; }
+.quota-grid, .quota-limit { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); pointer-events: none; }
+.quota-grid em { position: absolute; right: 100%; top: -0.7em; margin-right: 0.5rem; font-style: normal; font-size: 0.78rem; color: var(--muted); }
+.quota-limit { z-index: 1; border-top: 1.5px dashed var(--muted); }
+.quota-limit em { position: absolute; left: 0; bottom: 0.15rem; font-style: normal; font-size: 0.8rem; color: #334155; }
+.quota-bars { position: absolute; inset: 0; display: flex; list-style: none; margin: 0; padding: 0; }
+.quota-bars li { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
+.quota-bars li:hover, .quota-bars li:focus-visible { background: rgba(15, 23, 42, 0.05); outline: none; }
+.quota-bar { width: min(24px, 70%); height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.quota-bar i:first-child { border-radius: 4px 4px 0 0; }
+.quota-bars time { position: absolute; top: 100%; margin-top: 0.4rem; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.quota-table td:first-child, .quota-table td:last-child { white-space: nowrap; }
+.quota-table td:first-child { padding-right: 1.25rem; }
+.quota-tip { display: none; position: absolute; z-index: 5; bottom: 45%; padding: 0.55rem 0.8rem; border-radius: 12px; background: #0f172a; color: #fff; font-size: 0.82rem; white-space: nowrap; pointer-events: none; }
+.quota-tip > * { display: block; }
+.quota-tip.is-left { left: 0; }
+.quota-tip.is-right { right: 0; }
+.quota-bars li:hover .quota-tip, .quota-bars li:focus .quota-tip { display: block; }

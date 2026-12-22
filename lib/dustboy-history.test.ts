@@ -36,7 +36,7 @@ describe('createDustboyHistory', () => {
   const hours = (from: string, n: number) =>
     Array.from({ length: n }, (_, i) => ({ log_datetime: new Date(at(from) + 7 * HOUR + i * HOUR).toISOString().slice(0, 16).replace('T', ' '), pm25: 20 }));
 
-  function setup() {
+  function setup(over: Partial<Parameters<typeof createDustboyHistory>[0]> = {}) {
     const t = { now: at('2026-12-22T09:00:00') };
     const gap: { day: string | null } = { day: null };
     const saved = new Map<string, Parameters<DustboyRepo['saveDustboyDays']>[1]>();
@@ -51,7 +51,7 @@ describe('createDustboyHistory', () => {
       setDustboyCache: async (k, v) => void cache.set(k, v),
     };
     const fetchFn = vi.fn(async (_url: string) => Response.json({ id: '13', dustboy_name: 'S', value: hours('2026-12-19T00:00:00', 82).map((r) => (r.log_datetime === '2026-12-21 07:00' ? { ...r, pm25: 44 } : r)) }));
-    const h = createDustboyHistory({ key: () => 'k', repo: () => repo, station: async (id) => (id === '404' ? null : { name: 'S' + id }), fetchFn: fetchFn as unknown as typeof fetch, now: () => t.now });
+    const h = createDustboyHistory({ key: () => 'k', repo: () => repo, station: async (id) => (id === '404' ? null : { name: 'S' + id }), fetchFn: fetchFn as unknown as typeof fetch, now: () => t.now, ...over });
     return { t, gap, repo, saved, fetchFn, h };
   }
 
@@ -105,5 +105,22 @@ describe('createDustboyHistory', () => {
     await h.start('2');
     await h.idle();
     expect(await h.state('2')).toEqual({ state: 'error' });
+  });
+
+  it('บันทึกผลทุกครั้ง ครั้งที่ถูกปฏิเสธไม่นับโควตา และเปิดเว็บใหม่ยังนับของเดิม', async () => {
+    const log: string[] = [];
+    const { t, fetchFn, h } = setup({
+      startCall: async (kind, station) => async (result, detail) => void log.push([kind, station, result, detail].join('|')),
+      recentCalls: async () => Array.from({ length: 7 }, (_, i) => at('2026-12-22T08:30:00') + i),
+    });
+    fetchFn.mockImplementationOnce(async () => new Response('{"error":"This API key has reached the time limit for this method"}', { status: 401 }));
+    await h.start('1');
+    await h.idle();
+    t.now += 11 * 60_000;
+    expect(await h.start('1')).toEqual({ state: 'loading' }); // ครั้งที่ 8
+    expect(await h.start('2')).toMatchObject({ state: 'quota' });
+    await h.idle();
+    expect(log[0]).toMatch(/^data5year\|1\|limit\|HTTP 401/);
+    expect(log[1]).toBe('data5year|1|ok|3 วัน');
   });
 });

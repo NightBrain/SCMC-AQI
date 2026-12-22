@@ -4,6 +4,7 @@
 // วันต่อ ๆ ไปใช้ค่ารายชั่วโมงของทุกสถานีที่ lib/dustboy.ts สะสมไว้ ถ้าเว็บพลาดไปบางชั่วโมงจึงดึง 30 วันล่าสุดมาเติม
 import { getRepo } from './config/store';
 import { failureOf, getDustboyService, type DustboyHour, type DustboyStation } from './dustboy';
+import { callLogger, HISTORY_PER_HOUR, type CallRepo, type StartCall } from './dustboy-quota';
 import { dailyFromReadings, type DayStat } from './history/daily';
 import { todayThai } from './history/calendar';
 
@@ -26,9 +27,9 @@ export interface DustboyRepo {
   setDustboyCache(key: string, value: unknown): Promise<void>;
 }
 
-export function getDustboyRepo(): DustboyRepo | null {
-  const r = getRepo() as unknown as Partial<DustboyRepo> | null;
-  return r && typeof r.saveDustboyDays === 'function' ? (r as DustboyRepo) : null;
+export function getDustboyRepo(): (DustboyRepo & CallRepo) | null {
+  const r = getRepo() as unknown as Partial<DustboyRepo & CallRepo> | null;
+  return r && typeof r.saveDustboyDays === 'function' ? (r as DustboyRepo & CallRepo) : null;
 }
 
 /**
@@ -86,8 +87,6 @@ export const lastFullDay = (now: number) => todayThai(now - 8 * HOUR);
 
 export type HistoryState = { state: 'ready' | 'needed' | 'loading' | 'error' } | { state: 'quota'; retryAt: number };
 
-// บัญชีทั่วไปเรียกได้ 10 ครั้ง/ชั่วโมง รายการสถานีใช้ไม่เกิน 2 (lib/dustboy.ts) จึงเหลือให้ข้อมูลย้อนหลัง 8
-const PER_HOUR = 8;
 const RETRY_MS = 10 * 60_000;
 
 export type HistoryDeps = {
@@ -95,6 +94,10 @@ export type HistoryDeps = {
   repo: () => DustboyRepo | null;
   /** สถานีที่มีอยู่จริง (null = ไม่รู้จัก ไม่ดึง) */
   station: (id: string) => Promise<Pick<DustboyStation, 'name'> | null>;
+  /** บันทึกการใช้โควตา */
+  startCall?: StartCall;
+  /** เวลาที่ดึงข้อมูลย้อนหลังไปแล้วใน 1 ชั่วโมงก่อนเปิดเว็บใหม่ (ยังนับอยู่ในโควตา) */
+  recentCalls?: () => Promise<number[]>;
   fetchFn?: typeof fetch;
   now?: () => number;
 };
@@ -104,6 +107,7 @@ export function createDustboyHistory(d: HistoryDeps) {
   const jobs = new Map<string, Promise<void>>();
   const failed = new Map<string, number>();
   let calls: number[] = [];
+  let restored: Promise<void> | null = null;
   let blockedUntil = 0;
   let tail: Promise<void> = Promise.resolve();
 
@@ -119,7 +123,7 @@ export function createDustboyHistory(d: HistoryDeps) {
     if (!res.ok || !res.body) {
       const f = await failureOf(res, key);
       if (f.limit) blockedUntil = now() + RETRY_MS;
-      throw new Error(f.text);
+      throw Object.assign(new Error(f.text), { limit: f.limit });
     }
     const rows: Array<NonNullable<ReturnType<typeof hourlyRow>>> = [];
     const push = createRowReader((r) => {
@@ -135,16 +139,23 @@ export function createDustboyHistory(d: HistoryDeps) {
     return days.filter((x, i) => i > 0 && x.day <= last);
   }
 
-  async function run(id: string, name: string, kind: 'data5year' | 'data30day', key: string): Promise<void> {
+  async function run(id: string, name: string, kind: 'data5year' | 'data30day', key: string, counted: number): Promise<void> {
     const started = now();
+    const end = await d.startCall?.(kind, id);
     try {
       const repo = d.repo()!;
-      await repo.saveDustboyDays(id, await download(id, kind, key));
+      const days = await download(id, kind, key);
+      await end?.('ok', days.length + ' วัน');
+      await repo.saveDustboyDays(id, days);
       await repo.setDustboyCache('history:' + id, { at: started, name } satisfies DustboyMeta);
       failed.delete(id);
     } catch (e) {
       failed.set(id, now());
-      console.warn(`[dustboy] ข้อมูลย้อนหลังสถานี ${id} (${kind}): ${e instanceof Error ? e.message : 'unknown'}`);
+      const why = e instanceof Error ? e.message : 'unknown';
+      const limit = (e as { limit?: boolean }).limit === true;
+      if (limit) calls = calls.filter((t) => t !== counted); // CCDC ปฏิเสธ = ไม่ได้ใช้โควตา
+      console.warn(`[dustboy] ข้อมูลย้อนหลังสถานี ${id} (${kind}): ${why}`);
+      await end?.(limit ? 'limit' : 'error', why);
     }
   }
 
@@ -165,8 +176,12 @@ export function createDustboyHistory(d: HistoryDeps) {
     if (!(await missing(id))) return { state: 'ready' };
     if (now() < blockedUntil) return { state: 'quota', retryAt: blockedUntil };
     if (now() - (failed.get(id) ?? -Infinity) < RETRY_MS) return { state: 'error' };
-    calls = calls.filter((t) => now() - t < HOUR);
-    if (calls.length >= PER_HOUR) return { state: 'quota', retryAt: calls[0] + HOUR };
+    restored ??= (async () => {
+      calls.push(...((await d.recentCalls?.().catch(() => [])) ?? []));
+    })();
+    await restored;
+    calls = calls.filter((t) => now() - t < HOUR).sort((a, b) => a - b);
+    if (calls.length >= HISTORY_PER_HOUR) return { state: 'quota', retryAt: calls[0] + HOUR };
     return { state: 'needed' };
   }
 
@@ -183,9 +198,10 @@ export function createDustboyHistory(d: HistoryDeps) {
       const kind = await missing(id);
       if (!kind) return { state: 'ready' };
       if (jobs.has(id)) return { state: 'loading' };
-      if (calls.length >= PER_HOUR) return { state: 'quota', retryAt: calls[0] + HOUR };
-      calls.push(now());
-      const job = tail.then(() => run(id, st.name, kind, key)).finally(() => jobs.delete(id));
+      if (calls.length >= HISTORY_PER_HOUR) return { state: 'quota', retryAt: calls[0] + HOUR };
+      const counted = now();
+      calls.push(counted);
+      const job = tail.then(() => run(id, st.name, kind, key, counted)).finally(() => jobs.delete(id));
       tail = job;
       jobs.set(id, job);
       return { state: 'loading' };
@@ -201,5 +217,7 @@ export function getDustboyHistory() {
     key: () => process.env.DUSTBOY_API_KEY,
     repo: getDustboyRepo,
     station: (id) => getDustboyService().find(id),
+    startCall: callLogger(getDustboyRepo),
+    recentCalls: async () => ((await getDustboyRepo()?.listDustboyCalls(Date.now() - HOUR)) ?? []).filter((c) => c.kind !== 'stations' && c.result !== 'limit').map((c) => c.at),
   }));
 }
