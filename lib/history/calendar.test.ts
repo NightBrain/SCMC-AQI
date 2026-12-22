@@ -13,9 +13,6 @@ describe('parseMonth', () => {
     expect(parseMonth('2026-13', '2026-12-08')).toBe('2026-12');
     expect(parseMonth('2027-01', '2026-12-08')).toBe('2026-12');
     expect(parseMonth('2020-01', '2026-12-08')).toBe('2026-12');
-    // สถานี DustBoy ย้อนได้ 60 เดือน
-    expect(parseMonth('2021-12', '2026-12-08', 60)).toBe('2021-12');
-    expect(parseMonth('2021-11', '2026-12-08', 60)).toBe('2026-12');
   });
 });
 

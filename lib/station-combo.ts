@@ -1,6 +1,6 @@
 // ช่องเลือกสถานีแบบค้นหาได้ ใช้ร่วมกันระหว่างหน้าปฏิทิน (React) กับหน้ารายละเอียด (สคริปต์ ES5)
 // วางทับ <select> เดิมในกรอบ .station-picker: สคริปต์รันไม่ได้ = ยังใช้ select ของเครื่องได้
-// ใช้ XMLHttpRequest / textContent ตั้งใจ: เบราว์เซอร์ในแอปรุ่นเก่า และชื่อสถานีจากต้นทางไม่ถูกตีความเป็น HTML
+// เขียนแบบ ES5 และใส่ชื่อสถานีเป็นข้อความล้วน (ไม่ตีความเป็น HTML)
 import { filterStations } from './station-search';
 
 export type ComboLogo = { src: string; alt: string };
@@ -13,13 +13,9 @@ export type ComboOptions = {
   items: ComboItem[];
   /** href ของสถานีที่แสดงอยู่ */
   current: string;
-  /** ลิงก์ของสถานี DustBoy (null = ไม่มีรายการ DustBoy) โหลดรายชื่อเมื่อเปิดครั้งแรก */
-  dustboy: { href: (id: string) => string; logo: ComboLogo } | null;
   /** เลือกแล้วทำอะไร (ไม่ระบุ = ไปตามลิงก์) */
   pick?: (item: ComboItem) => void;
 };
-
-var MAX_ROWS = 60; // แสดงไม่เกินเท่านี้ ที่เหลือหาด้วยช่องค้นหา
 
 /** คืนฟังก์ชันถอดออก */
 export function attachStationCombo(o: ComboOptions): () => void {
@@ -31,8 +27,6 @@ export function attachStationCombo(o: ComboOptions): () => void {
   var note: HTMLElement;
   var rows: ComboItem[] = [];
   var active = 0;
-  var dust: ComboItem[] = [];
-  var dustState: 'none' | 'loading' | 'error' | 'ready' = o.dustboy ? 'none' : 'ready';
   var width = 0;
 
   function make(tag: string, attrs: Record<string, string>, text?: string): HTMLElement {
@@ -79,24 +73,14 @@ export function attachStationCombo(o: ComboOptions): () => void {
 
   function render() {
     if (!pop) return;
-    var all = filterStations(o.items.concat(dust), input.value);
-    rows = all.slice(0, MAX_ROWS);
+    rows = filterStations(o.items, input.value);
     // รายการที่ไม่มีโลโก้ (ใกล้ฉันที่สุด) ไม่ใช่สถานี ไม่นับ
-    var total = all.filter(function (x) { return !!x.logo; }).length;
+    var total = rows.filter(function (x) { return !!x.logo; }).length;
     list.innerHTML = '';
     for (var i = 0; i < rows.length; i++) list.appendChild(row(rows[i], i));
     setActive(0, false);
     list.scrollTop = 0;
-    note.textContent =
-      dustState === 'loading'
-        ? 'กำลังโหลดรายชื่อสถานี DustBoy…'
-        : dustState === 'error'
-          ? 'โหลดรายชื่อสถานี DustBoy ไม่ได้ ปิดแล้วเปิดใหม่เพื่อลองอีกครั้ง'
-          : !all.length
-            ? 'ไม่พบสถานีที่ตรงกับ “' + input.value.replace(/^\s+|\s+$/g, '') + '”'
-            : all.length > MAX_ROWS
-              ? 'แสดงบางส่วนจาก ' + total + ' สถานี พิมพ์เพื่อค้นหา'
-              : total + ' สถานี';
+    note.textContent = rows.length ? total + ' สถานี' : 'ไม่พบสถานีที่ตรงกับ “' + input.value.replace(/^\s+|\s+$/g, '') + '”';
   }
 
   function row(item: ComboItem, i: number): HTMLElement {
@@ -116,30 +100,6 @@ export function attachStationCombo(o: ComboOptions): () => void {
     return li;
   }
 
-  function loadDust() {
-    if (!o.dustboy || dustState === 'loading' || dustState === 'ready') return;
-    var d = o.dustboy;
-    dustState = 'loading';
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', '/api/dustboy', true);
-    xhr.timeout = 40000;
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4) return;
-      try {
-        if (xhr.status !== 200) throw new Error('HTTP ' + xhr.status);
-        var st = JSON.parse(xhr.responseText).stations as Array<{ id: string; name: string }>;
-        dust = st.map(function (s) {
-          return { name: s.name, href: d.href(s.id), logo: d.logo };
-        });
-        dustState = 'ready';
-      } catch (e) {
-        dustState = 'error';
-      }
-      render();
-    };
-    xhr.send();
-  }
-
   function open() {
     if (pop) return;
     width = window.innerWidth;
@@ -148,7 +108,7 @@ export function attachStationCombo(o: ComboOptions): () => void {
     search.appendChild(make('i', { class: 'fa-solid fa-magnifying-glass', 'aria-hidden': 'true' }));
     input = make('input', {
       type: 'search', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'station-combo-list',
-      'aria-label': 'ค้นหาสถานี', placeholder: 'ค้นหาสถานี อำเภอ หรือจังหวัด', autocomplete: 'off',
+      'aria-label': 'ค้นหาสถานี', placeholder: 'ค้นหาสถานี', autocomplete: 'off',
     }) as HTMLInputElement;
     search.appendChild(input);
     list = make('ul', { id: 'station-combo-list', class: 'station-combo-list', role: 'listbox', 'aria-label': 'สถานี' });
@@ -160,7 +120,6 @@ export function attachStationCombo(o: ComboOptions): () => void {
     input.addEventListener('input', render);
     input.addEventListener('keydown', onKey);
     place();
-    loadDust();
     render();
     box.setAttribute('aria-expanded', 'true');
     input.focus(); // ในจังหวะเดียวกับที่กด iOS จึงเปิดคีย์บอร์ดให้

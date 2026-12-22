@@ -3,9 +3,8 @@ import Countdown from '@/components/admin/Countdown';
 import QuotaCalls, { type CallRow } from '@/components/admin/QuotaCalls';
 import QuotaChart from '@/components/admin/QuotaChart';
 import { requireAdmin } from '@/lib/admin/auth';
-import { getDustboyService } from '@/lib/dustboy';
-import { getDustboyRepo } from '@/lib/dustboy-history';
-import { ACCOUNT_PER_HOUR, byHour, HISTORY_PER_HOUR, lastHour, nextFreeAt, STATIONS_PER_HOUR, type DustboyCall } from '@/lib/dustboy-quota';
+import { getDustboyRepo, getDustboyService } from '@/lib/dustboy';
+import { ACCOUNT_PER_HOUR, byHour, lastHour, nextFreeAt, type DustboyCall } from '@/lib/dustboy-quota';
 
 const HOUR = 3600_000;
 const thai = (t: number) => new Date(t + 7 * HOUR).toISOString();
@@ -32,14 +31,10 @@ export default async function DustboyQuotaPage() {
   const use = lastHour(calls, now);
   const left = Math.max(0, ACCOUNT_PER_HOUR - use.used);
   const freeAt = nextFreeAt(calls, now);
-  const names = new Map<string, string>();
-  for (const id of new Set(calls.map((c) => c.station))) if (id) names.set(id, (await svc.find(id))?.name ?? 'สถานี ' + id);
   const rows: CallRow[] = calls.map((c) => ({
     id: c.id,
     time: clock(c.at),
     day: thai(c.at).slice(0, 10).split('-').reverse().join('/'),
-    kind: c.kind,
-    station: c.station ? names.get(c.station)! : null,
     // แอปถูกปิดกลางคัน: ไม่มีใครมาบันทึกผลแล้ว (คำขอนานสุด 10 นาที)
     result: c.result === 'running' && now - c.at > 11 * 60_000 ? 'error' : c.result,
     detail: c.result === 'running' && now - c.at > 11 * 60_000 ? 'แอปปิดก่อนได้คำตอบ' : c.detail,
@@ -66,7 +61,7 @@ export default async function DustboyQuotaPage() {
           </b>
           <span className="quota-meter" aria-hidden="true">
             {Array.from({ length: ACCOUNT_PER_HOUR }, (_, i) => (
-              <i key={i} className={i < use.stations ? 'q-stations' : i < use.used ? 'q-history' : ''} />
+              <i key={i} className={i < use.used ? 'q-used' : ''} />
             ))}
           </span>
           <small>
@@ -77,24 +72,6 @@ export default async function DustboyQuotaPage() {
               </>
             ) : null}
           </small>
-        </section>
-        <section className="card tile" aria-label="การแบ่งโควตาต่อชั่วโมง">
-          <span>แบ่งโควตาต่อชั่วโมง</span>
-          <ul className="quota-split">
-            <li>
-              <i className="q-stations" aria-hidden="true" /> ค่าล่าสุดทุกสถานี
-              <b>
-                {use.stations} / {STATIONS_PER_HOUR}
-              </b>
-            </li>
-            <li>
-              <i className="q-history" aria-hidden="true" /> ข้อมูลย้อนหลัง
-              <b>
-                {use.history} / {HISTORY_PER_HOUR}
-              </b>
-            </li>
-          </ul>
-          <small>ปกติค่าล่าสุดใช้ชั่วโมงละ 1 ครั้ง</small>
         </section>
         <section className="card tile" aria-label="รอบดึงถัดไป">
           <span>ดึงค่าล่าสุดรอบถัดไปในอีก</span>
@@ -109,7 +86,7 @@ export default async function DustboyQuotaPage() {
 
       <h2>แต่ละครั้งที่เรียก</h2>
       <QuotaCalls rows={rows} />
-      <p className="hint">นับเฉพาะที่ระบบนี้เรียก ถ้ามีเครื่องอื่นใช้ key เดียวกันจะไม่เห็นที่นี่ · ครั้งที่ถูกปฏิเสธไม่นับว่าใช้โควตา · หน้านี้อัปเดตเองทุก 30 วินาที</p>
+      <p className="hint">DustBoy ใช้เฉพาะบนแผนที่ ดึงทุกสถานีพร้อมกันชั่วโมงละ 1 ครั้งที่นาทีที่ 10 (ไม่สำเร็จลองซ้ำนาทีที่ 20) จำนวนคนเข้าเว็บไม่มีผล · นับเฉพาะที่ระบบนี้เรียก ถ้ามีเครื่องอื่นใช้ key เดียวกันจะไม่เห็นที่นี่ · ครั้งที่ถูกปฏิเสธไม่นับว่าใช้โควตา · หน้านี้อัปเดตเองทุก 30 วินาที</p>
     </>
   );
 }

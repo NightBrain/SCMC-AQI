@@ -7,10 +7,9 @@ import type { ConfigRepo } from '../config/store';
 import type { Advice, AdviceTopic, LevelConfig, LevelHealth, Station } from '../config/types';
 import { MAX_DISPLAY_NAME } from '../admin/user-rules';
 import type { AdminUser, UserInput, UserRepo } from '../admin/users';
-import { ALL_STATIONS, type DustboyHour } from '../dustboy';
-import type { CallKind, CallRepo, CallResult } from '../dustboy-quota';
-import { aqiFromPm25, type DayStat } from '../history/daily';
-import { KEEP_HOURS, type DustboyRepo } from '../dustboy-history';
+import type { DustboyRepo } from '../dustboy';
+import type { CallRepo, CallResult } from '../dustboy-quota';
+import type { DayStat } from '../history/daily';
 import type { HistoryRepo } from '../history/store';
 
 const SCHEMA_SQL = `
@@ -68,27 +67,7 @@ CREATE TABLE IF NOT EXISTS air_daily (
 -- ลมและความกดอากาศ (เพิ่มภายหลัง)
 ALTER TABLE air_daily ADD COLUMN IF NOT EXISTS wind double precision;
 ALTER TABLE air_daily ADD COLUMN IF NOT EXISTS press double precision;
--- ค่ารายวันของสถานี DustBoy (station = รหัสสถานีของ CCDC, '*' = จำนวนชั่วโมงที่ระบบเก็บได้ในวันนั้น)
--- last_hour = ชั่วโมงล่าสุดที่เฉลี่ยเข้าไปแล้ว ใช้กันนับชั่วโมงเดิมซ้ำ
-CREATE TABLE IF NOT EXISTS dustboy_daily (
-  station text NOT NULL,
-  day date NOT NULL,
-  pm25 double precision,
-  n integer NOT NULL,
-  last_hour timestamp NOT NULL,
-  PRIMARY KEY (station, day)
-);
--- ค่ารายชั่วโมงล่าสุดของทุกสถานี DustBoy (กราฟ 24 ชม. หน้ารายละเอียด) เก็บ 48 ชั่วโมง
-CREATE TABLE IF NOT EXISTS dustboy_hourly (
-  station text NOT NULL,
-  hour timestamp NOT NULL,
-  pm25 double precision NOT NULL,
-  pm10 double precision,
-  temp double precision,
-  hum double precision,
-  PRIMARY KEY (station, hour)
-);
--- รายการสถานี DustBoy ล่าสุด และเวลาที่ดึงข้อมูลย้อนหลังของแต่ละสถานี (แยกจาก app_settings ที่ถูกอ่านทั้งตารางบ่อย)
+-- รายการสถานี DustBoy ล่าสุดของแผนที่ (แยกจาก app_settings ที่ถูกอ่านทั้งตารางบ่อย)
 CREATE TABLE IF NOT EXISTS dustboy_cache (
   key text PRIMARY KEY,
   value jsonb NOT NULL
@@ -221,18 +200,6 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
 
   const UPSERT_SQL = `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now())
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
-
-  async function insertHours(rows: DustboyHour[]) {
-    const real = rows.filter((x) => x.station !== ALL_STATIONS && x.pm25 !== null);
-    if (!real.length) return;
-    await pool.query(
-      `INSERT INTO dustboy_hourly (station, hour, pm25, pm10, temp, hum)
-       SELECT x.station, x.hour, x.pm25, x.pm10, x.temp, x.hum
-       FROM jsonb_to_recordset($1::jsonb) AS x(station text, hour timestamp, pm25 double precision, pm10 double precision, temp double precision, hum double precision)
-       ON CONFLICT (station, hour) DO NOTHING`,
-      [JSON.stringify(real)],
-    );
-  }
 
   return {
     async load() {
@@ -393,79 +360,6 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
       return r.rows[0]?.d ?? null;
     },
 
-    async saveDustboyDays(station: string, days: Array<Pick<DayStat, 'day' | 'pm25' | 'n'>>) {
-      await migrate();
-      // 5 ปี = ราว 1,800 แถว แบ่งชุดให้แต่ละคำสั่งจบเร็ว
-      for (let i = 0; i < days.length; i += 500) {
-        await pool.query(
-          `INSERT INTO dustboy_daily (station, day, pm25, n, last_hour)
-           SELECT $1, x.day, x.pm25, x.n, x.day + time '07:00'
-           FROM jsonb_to_recordset($2::jsonb) AS x(day date, pm25 double precision, n integer)
-           ON CONFLICT (station, day) DO UPDATE SET pm25 = EXCLUDED.pm25, n = EXCLUDED.n, last_hour = EXCLUDED.last_hour
-           WHERE EXCLUDED.n >= dustboy_daily.n`,
-          [station, JSON.stringify(days.slice(i, i + 500))],
-        );
-      }
-    },
-
-    async saveDustboyHours(rows: DustboyHour[]) {
-      if (!rows.length) return;
-      await migrate();
-      await pool.query(
-        `INSERT INTO dustboy_daily AS d (station, day, pm25, n, last_hour)
-         SELECT x.station, x.day, x.pm25, 1, x.hour
-         FROM jsonb_to_recordset($1::jsonb) AS x(station text, day date, pm25 double precision, hour timestamp)
-         ON CONFLICT (station, day) DO UPDATE SET pm25 = (d.pm25 * d.n + EXCLUDED.pm25) / (d.n + 1), n = d.n + 1, last_hour = EXCLUDED.last_hour
-         WHERE d.last_hour < EXCLUDED.last_hour`,
-        [JSON.stringify(rows)],
-      );
-      await insertHours(rows);
-      await pool.query(`DELETE FROM dustboy_hourly WHERE hour < (now() AT TIME ZONE 'Asia/Bangkok') - make_interval(hours => $1)`, [KEEP_HOURS]);
-    },
-
-    async saveDustboyRecent(rows: DustboyHour[]) {
-      await migrate();
-      await insertHours(rows);
-    },
-
-    async listDustboyHours(station: string, from: string) {
-      await migrate();
-      const r = await pool.query<DustboyHour>(
-        `SELECT station, to_char(hour, 'YYYY-MM-DD HH24:MI') AS hour, '' AS day, pm25, pm10, temp, hum
-         FROM dustboy_hourly WHERE station = $1 AND hour >= $2::timestamp ORDER BY hour`,
-        [station, from],
-      );
-      return r.rows;
-    },
-
-    async dustboyGap(from: string, to: string) {
-      await migrate();
-      const r = await pool.query<{ d: string | null }>(
-        `SELECT to_char(min(g.day), 'YYYY-MM-DD') AS d
-         FROM generate_series($1::date, $2::date, interval '1 day') AS g(day)
-         LEFT JOIN dustboy_daily c ON c.station = $3 AND c.day = g.day::date
-         WHERE COALESCE(c.n, 0) < 24`,
-        [from, to, ALL_STATIONS],
-      );
-      return r.rows[0]?.d ?? null;
-    },
-
-    async listDustboyDays(station: string, from: string, to: string) {
-      await migrate();
-      const r = await pool.query<{ day: string; pm25: number; n: number }>(
-        `SELECT to_char(day, 'YYYY-MM-DD') AS day, round(pm25::numeric, 2)::float8 AS pm25, n
-         FROM dustboy_daily WHERE station = $1 AND pm25 IS NOT NULL AND day BETWEEN $2::date AND $3::date ORDER BY day`,
-        [station, from, to],
-      );
-      return r.rows.map((x) => ({ ...x, aqi: aqiFromPm25(x.pm25), pm10: null, o3: null, co: null, no2: null, so2: null, temp: null, hum: null, wind: null, press: null }));
-    },
-
-    async firstDustboyDay(station: string, to: string) {
-      await migrate();
-      const r = await pool.query<{ d: string | null }>(`SELECT to_char(min(day), 'YYYY-MM-DD') AS d FROM dustboy_daily WHERE station = $1 AND pm25 IS NOT NULL AND day <= $2::date`, [station, to]);
-      return r.rows[0]?.d ?? null;
-    },
-
     async getDustboyCache(key: string) {
       await migrate();
       const r = await pool.query<{ value: unknown }>('SELECT value FROM dustboy_cache WHERE key = $1', [key]);
@@ -477,10 +371,10 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
       await pool.query('INSERT INTO dustboy_cache (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, JSON.stringify(value)]);
     },
 
-    async addDustboyCall(kind: CallKind, station: string | null) {
+    async addDustboyCall() {
       await migrate();
       await pool.query(`DELETE FROM dustboy_calls WHERE at < now() - interval '30 days'`);
-      const r = await pool.query<{ id: number }>('INSERT INTO dustboy_calls (kind, station) VALUES ($1, $2) RETURNING id', [kind, station]);
+      const r = await pool.query<{ id: number }>(`INSERT INTO dustboy_calls (kind) VALUES ('stations') RETURNING id`);
       return r.rows[0].id;
     },
 
@@ -490,8 +384,8 @@ export function createPgRepo(connectionString: string): ConfigRepo & UserRepo & 
 
     async listDustboyCalls(sinceMs: number) {
       await migrate();
-      const r = await pool.query<{ id: number; at: Date; kind: CallKind; station: string | null; result: CallResult; detail: string | null; ms: number | null }>(
-        'SELECT id, at, kind, station, result, detail, ms FROM dustboy_calls WHERE at >= $1 ORDER BY at DESC, id DESC',
+      const r = await pool.query<{ id: number; at: Date; result: CallResult; detail: string | null; ms: number | null }>(
+        'SELECT id, at, result, detail, ms FROM dustboy_calls WHERE at >= $1 ORDER BY at DESC, id DESC',
         [new Date(sinceMs)],
       );
       return r.rows.map((x) => ({ ...x, at: x.at.getTime() }));

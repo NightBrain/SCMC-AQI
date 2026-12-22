@@ -34,7 +34,7 @@ describe('source credit', () => {
 const HEADER = '<div><h1 class="brand-title">Air Quality Check <span class="brand-by">by SCMC</span> <span class="brand-sub"><i></i> <span id="station-name">x</span></span></h1></div><a href="/detail">d</a>';
 const picks = [
   { slug: 'cmu', name: 'CMU', lat: 18.8, lng: 98.95, isDefault: true },
-  { slug: 'a-b', name: 'สถานี <A>', lat: null, lng: null, isDefault: false },
+  { slug: 'a-b', name: 'สถานี <A>', lat: null, lng: null, isDefault: false, logo: { src: '/source-logos/waqi.png', alt: 'WAQI' } },
 ];
 
 describe('source logo', () => {
@@ -50,22 +50,11 @@ describe('source logo', () => {
 });
 
 describe('station picker', () => {
-  test('DustBoy page: its own option, calendar link and search enabled even with one admin station', () => {
-    const page = HEADER + '<a href="/calendar">c</a><a href="/map">m</a>';
-    const html = renderStationMarkup(page, { ...base, slug: undefined, stationName: 'ร้าน <B>', stations: picks.slice(0, 1), currentSlug: 'dustboy-12', dustboy: '12', searchDustboy: true, logo: 'dustboy' });
-    expect(html).toContain('data-search="/source-logos/dustboy.png"');
-    expect(html).toContain('<option value="dustboy-12" data-url="/dustboy/12/detail" data-dustboy="1" selected>ร้าน &lt;B&gt;</option>');
-    expect(html).toContain('href="/dustboy/12/calendar"');
-    expect(html).toContain('href="/map"');
-    expect(html).toContain('class="station-logo logo-dustboy"');
-    expect(renderStationMarkup(page, { ...base, stations: picks.slice(0, 1), currentSlug: 'cmu' })).not.toContain('station-select');
-  });
-
   test('renders options with urls, coordinates and the current station selected', () => {
     const html = renderStationMarkup(HEADER, { ...base, slug: undefined, stationName: 'CMU', stations: picks, currentSlug: 'cmu' });
     expect(html).toContain('<select id="station-select"');
     expect(html).toContain('<option value="cmu" data-url="/detail" data-lat="18.8" data-lng="98.95" selected>CMU</option>');
-    expect(html).toContain('<option value="a-b" data-url="/s/a-b/detail">สถานี &lt;A&gt;</option>');
+    expect(html).toContain('<option value="a-b" data-url="/s/a-b/detail" data-logo="/source-logos/waqi.png" data-logo-alt="WAQI">สถานี &lt;A&gt;</option>');
     expect(html).toContain('data-auto="1"');
     expect(html).toContain('id="station-note"');
   });
@@ -85,7 +74,7 @@ describe('station picker', () => {
   test('keeps internal link rewriting working (picker uses data-url, not href)', () => {
     const html = renderStationMarkup(HEADER, { ...base, slug: 'a-b', stations: picks, currentSlug: 'a-b' });
     expect(html).toContain('href="/s/a-b/detail"');
-    expect(html).toContain('<option value="a-b" data-url="/s/a-b/detail" selected>');
+    expect(html).toContain('<option value="a-b" data-url="/s/a-b/detail" data-logo="/source-logos/waqi.png" data-logo-alt="WAQI" selected>');
   });
   test('calendar link follows the station: /calendar for the default, /s/<slug>/calendar otherwise', () => {
     const m = '<a href="/calendar">c</a>';

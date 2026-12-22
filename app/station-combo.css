@@ -1,6 +1,5 @@
 /* ช่องเลือกสถานีแบบค้นหาได้ (lib/station-combo.ts) ใช้ทั้งหน้าปฏิทินและหน้ารายละเอียด */
 .station-picker[role='button']:focus-visible { outline: 2px solid var(--theme-text, #0099cc); outline-offset: 2px; }
-:is(.brand-sub, .cal-brand-sub) .station-logo[src$='/dustboy.png'] { height: 2.1em; }
 .station-combo {
   position: fixed; z-index: 2000; display: flex; flex-direction: column; box-sizing: border-box;
   width: min(420px, calc(100vw - 16px));
@@ -22,12 +21,11 @@
 }
 .station-combo-list a span { flex: 1; min-width: 0; }
 .station-combo-list a img { flex: none; height: 17px; max-width: 51px; object-fit: contain; }
-.station-combo-list a img[src$='/dustboy.png'] { height: 27px; }
 .station-combo-list a i { flex: none; width: 51px; text-align: center; color: #0099cc; font-size: 17px; }
 .station-combo-list a:hover, .station-combo-list a.is-active { background: rgba(15, 23, 42, 0.07); }
 .station-combo-list a.is-current { font-weight: 700; }
 .station-combo-note { margin: 8px 11px 0; font-size: 12.5px; color: #64748b; }
-/* จอแคบ: ชื่อสถานี DustBoy ยาว (มีตำบล อำเภอ จังหวัด) ขึ้นบรรทัดใหม่ได้ ไม่ตัดเป็น ... */
+/* จอแคบ: ชื่อสถานีที่ยาวขึ้นบรรทัดใหม่ได้ ไม่ตัดเป็น ... */
 @media (max-width: 560px) {
   :is(.brand-sub, .cal-brand-sub) .station-picker[role='button'] { border-radius: 1rem; }
   :is(.brand-sub, .cal-brand-sub) .station-picker[role='button'] :is(.station-name, #station-name) { white-space: normal; line-height: 1.3; }

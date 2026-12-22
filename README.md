@@ -6,11 +6,9 @@
 |---|---|
 | `/` | จอ signage แสดง AQI + อุณหภูมิ |
 | `/detail` | dashboard รายละเอียด (มลพิษ, สภาพอากาศ, กราฟ 24 ชม., สลับธีมสว่าง/มืด) |
-| `/api/air` | ข้อมูลของสถานี (server เรียกต้นทางให้ แล้ว cache ไว้ 5 นาที และ nginx เก็บคำตอบไว้อีก 5 วินาทีต่อสถานี) พร้อม config จากหลังบ้าน; `?station=<slug>` เลือกสถานี (`dustboy-<id>` = สถานี DustBoy) |
+| `/api/air` | ข้อมูลของสถานี (server เรียกต้นทางให้ แล้ว cache ไว้ 5 นาที และ nginx เก็บคำตอบไว้อีก 5 วินาทีต่อสถานี) พร้อม config จากหลังบ้าน; `?station=<slug>` เลือกสถานี |
 | `/map` | แผนที่สถานีในหลังบ้าน และสถานี DustBoy ทั้งหมด (จุดสีเล็ก) เมื่อตั้ง `DUSTBOY_API_KEY` |
-| `/calendar`, `/s/<slug>/calendar` | ปฏิทินคุณภาพอากาศรายวัน เลือกสถานีจาก dropdown ที่ค้นหาได้ (สถานีในหลังบ้าน และสถานี DustBoy ทั้งหมด) |
-| `/dustboy/<id>/detail` | หน้ารายละเอียดของสถานี DustBoy (PM2.5, PM10, อุณหภูมิ, ความชื้น, กราฟ 24 ชม.) เปิดจากช่องค้นหาสถานีที่หัวหน้า `/detail` |
-| `/dustboy/<id>/calendar` | ปฏิทินของสถานี DustBoy ย้อนหลังสูงสุด 5 ปี ดึงจาก CCDC เมื่อมีคนเลือกสถานีนั้นครั้งแรก แล้วเก็บเป็นค่ารายวันในฐานข้อมูล วันต่อ ๆ ไปใช้ค่ารายชั่วโมงที่ระบบสะสมเอง (เรียก CCDC รวมทุกสถานีไม่เกิน 8 ครั้งต่อชั่วโมง) |
+| `/calendar`, `/s/<slug>/calendar` | ปฏิทินคุณภาพอากาศรายวัน เลือกสถานีในหลังบ้านจาก dropdown ที่ค้นหาได้ |
 | `/api/dustboy` | สถานี DustBoy ทั้งหมดพร้อมค่าล่าสุด (server ดึงจาก CCDC มช. เบื้องหลังชั่วโมงละครั้งที่นาทีที่ 10 แล้วแจกจากแคช ต้นทางล่มใช้ค่าเดิมได้ไม่เกิน 3 ชม.) |
 | `/s/<slug>`, `/s/<slug>/detail` | หน้าแรก / หน้ารายละเอียดของสถานีอื่น (`/` และ `/detail` แสดงสถานีหลัก) |
 | `/admin/dustboy` | หลังบ้าน: การใช้โควตา API ของ CCDC รายชั่วโมง (10 ครั้ง/ชม. ต่อ key) และผลของแต่ละครั้งที่เรียก |
@@ -40,7 +38,7 @@ compose มี 3 container: `scmc-aqi` (เว็บ), `scmc-aqi-db` (PostgreSQL
 | `DB_PASSWORD` | (ต้องตั้ง) | รหัสของ PostgreSQL ใน service `db` (`openssl rand -hex 24`) ห้ามเปลี่ยนหลังรันครั้งแรก |
 | `DATABASE_URL` | service `db` | ใช้ PostgreSQL อื่นแทน เช่น `postgres://scmc:รหัส@host.docker.internal:5432/scmc_aqi` |
 | `DB_MEM_LIMIT` / `DB_CPU_LIMIT` | `128m` / `0.25` | เพดานทรัพยากรของ `scmc-aqi-db` |
-| `DUSTBOY_API_KEY` | (ว่าง) | key ของ [CCDC Open API](https://open-api.cmuccdc.org) ใช้แสดงสถานี DustBoy ทั้งหมดบน `/map` และในปฏิทิน (เฉพาะตัว key ไม่ต้องมี `Bearer`) |
+| `DUSTBOY_API_KEY` | (ว่าง) | key ของ [CCDC Open API](https://open-api.cmuccdc.org) ใช้แสดงสถานี DustBoy ทั้งหมดบน `/map` (เฉพาะตัว key ไม่ต้องมี `Bearer`) |
 | `SESSION_SECRET` | (สุ่มทุกครั้งที่เริ่ม) | กุญแจเซ็น cookie ของหลังบ้าน ตั้งเป็นค่าสุ่มยาว ๆ (`openssl rand -hex 32`) ไม่ตั้ง = ต้องล็อกอินใหม่หลัง restart |
 
 ตัวอย่าง: `HOST_PORT=8080 docker compose up -d` — อย่าใช้ port ที่เบราว์เซอร์บล็อก (เช่น 101, 6000, 6665–6669) และ

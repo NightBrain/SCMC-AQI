@@ -20,7 +20,7 @@ export function sourceKindForLogo(url: string | undefined): SourceKind {
 }
 
 /** <img> โลโก้สำหรับ markup ดิบ (ค่าทั้งหมดมาจากตารางด้านบน ไม่ได้มาจากผู้ใช้) */
-export function sourceLogoHtml(kind: SourceKind | 'dustboy'): string {
-  const l = kind === 'dustboy' ? DUSTBOY_LOGO : SOURCE_LOGOS[kind];
+export function sourceLogoHtml(kind: SourceKind): string {
+  const l = SOURCE_LOGOS[kind];
   return '<img class="station-logo logo-' + kind + '" src="' + l.src + '" alt="' + l.alt + '">';
 }

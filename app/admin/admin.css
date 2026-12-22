@@ -667,9 +667,7 @@ p.form-errors { list-style: none; }
 .finder-item small { color: #64748b; }
 
 /* ---------- โควตา DustBoy (CCDC) ---------- */
-/* สีสองชุดผ่านการตรวจตาบอดสีและ contrast บนพื้นขาวแล้ว */
-.q-stations { background: #2a78d6; }
-.q-history { background: #eb6834; }
+.q-used { background: #2a78d6; }
 .tile .quota-of { display: inline; font-size: 1rem; font-weight: 500; }
 .countdown { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .countdown-roll { display: inline-flex; line-height: 1.25; }
@@ -683,12 +681,6 @@ p.form-errors { list-style: none; }
 .quota-meter { display: flex; gap: 3px; height: 10px; }
 .quota-meter i { flex: 1; border-radius: 3px; }
 .quota-meter i:not([class^="q-"]) { background: #e2e8f0; }
-.quota-split { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
-.quota-split li { display: flex; align-items: center; gap: 0.5rem; }
-.quota-split b { margin-left: auto; font-size: 1.05rem; line-height: 1.3; }
-.quota-split i, .quota-legend i { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; }
-.quota-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; list-style: none; margin: 0 0 0.75rem; padding: 0; font-size: 0.88rem; }
-.quota-legend li { display: flex; align-items: center; gap: 0.45rem; }
 .quota-plot { position: relative; height: 220px; margin: 0 0 1.75rem 1.75rem; }
 .quota-grid, .quota-limit { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); pointer-events: none; }
 .quota-grid em { position: absolute; right: 100%; top: -0.7em; margin-right: 0.5rem; font-style: normal; font-size: 0.78rem; color: var(--muted); }
@@ -697,7 +689,7 @@ p.form-errors { list-style: none; }
 .quota-bars { position: absolute; inset: 0; display: flex; list-style: none; margin: 0; padding: 0; }
 .quota-bars li { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
 .quota-bars li:hover, .quota-bars li:focus-visible { background: rgba(15, 23, 42, 0.05); outline: none; }
-.quota-bar { width: min(24px, 70%); height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.quota-bar { width: min(24px, 70%); height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
 .quota-bar i:first-child { border-radius: 4px 4px 0 0; }
 .quota-bars time { position: absolute; top: 100%; margin-top: 0.4rem; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
 .quota-table td:first-child, .quota-table td:last-child { white-space: nowrap; }

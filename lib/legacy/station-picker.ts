@@ -40,7 +40,7 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
   var stations: Opt[] = [];
   for (var i = 0; i < select.options.length; i++) {
     var o = select.options[i];
-    if (o.getAttribute('data-auto') || o.getAttribute('data-dustboy')) continue;
+    if (o.getAttribute('data-auto')) continue;
     var la = o.getAttribute('data-lat');
     var ln = o.getAttribute('data-lng');
     stations.push({
@@ -136,25 +136,20 @@ export function setupStationPicker(on: (el: EventTarget, type: string, fn: Event
     choose(select.value);
   });
 
-  // ช่องค้นหาสถานีแทนตัวเลือกของเครื่อง (มีสถานี DustBoy ทั้งหมดเมื่อตั้ง DUSTBOY_API_KEY)
-  // เลือกสถานี DustBoy = ไปหน้าของสถานีนั้น ไม่จำเป็นสถานีประจำ (/detail ยังเปิดสถานีที่เคยเลือกไว้)
+  // ช่องค้นหาสถานีแทนตัวเลือกของเครื่อง
   var AUTO = '#auto';
   var items: ComboItem[] = [{ name: 'ใกล้ฉันที่สุด (ตามตำแหน่ง GPS)', href: AUTO, logo: null, icon: 'fa-solid fa-location-crosshairs' }];
   stations.forEach(function (s) {
     items.push({ name: s.name, href: s.url, logo: s.logo });
   });
-  var cur = select.options[select.selectedIndex];
-  var dustLogo = select.getAttribute('data-search'); // โลโก้ DustBoy (มี = ค้นสถานี DustBoy ได้)
   attachStationCombo({
     box: select.parentNode as HTMLElement,
     select: select,
     items: items,
-    current: (find(current) || { url: (cur && cur.getAttribute('data-url')) || '' }).url,
-    dustboy: dustLogo ? { href: function (id) { return '/dustboy/' + id + '/detail'; }, logo: { src: dustLogo, alt: 'DustBoy' } } : null,
+    current: (find(current) || { url: '' }).url,
     pick: function (item) {
       if (item.href === AUTO) return choose('auto');
       for (var k = 0; k < stations.length; k++) if (stations[k].url === item.href) return choose(stations[k].slug);
-      go(item.href, false);
     },
   });
 

@@ -1,9 +1,9 @@
-// สถานี DustBoy ทั้งหมดจาก Open API ของศูนย์ CCDC มช. (https://open-api.cmuccdc.org) สำหรับหน้าแผนที่และช่องเลือกสถานีของปฏิทิน
+// สถานี DustBoy ทั้งหมดจาก Open API ของศูนย์ CCDC มช. (https://open-api.cmuccdc.org) สำหรับหน้าแผนที่เท่านั้น
+// หน้าอื่นแสดงเฉพาะสถานีที่เพิ่มในหลังบ้าน: ข้อมูลย้อนหลังของ CCDC ต้องเรียกทีละสถานี ใช้โควตาตามจำนวนคนที่เลือกดู คุมไม่ได้
 // key อยู่ใน .env (DUSTBOY_API_KEY) ใช้เฉพาะฝั่ง server ไม่ส่งไปที่ browser
-import type { DustboyRepo } from './dustboy-history';
 import { getRepo } from './config/store';
 import { callLogger, type CallRepo, type StartCall } from './dustboy-quota';
-import { aqiFromPm25, windowDay } from './history/daily';
+import { aqiFromPm25 } from './history/daily';
 
 export const DUSTBOY_URL = 'https://open-api.cmuccdc.org/api/dustboy/stations';
 
@@ -107,33 +107,12 @@ export async function failureOf(res: Response, key: string): Promise<{ text: str
   return { text: 'HTTP ' + res.status + (msg ? ' ' + msg : '') + hint, limit };
 }
 
-/** ค่ารายชั่วโมงหนึ่งค่าของสถานี: day = วันในปฏิทินที่ค่านี้ถูกเฉลี่ยเข้า (รอบ 07:00), hour = "YYYY-MM-DD HH:00" เวลาไทย */
-export type DustboyHour = { station: string; day: string; hour: string; pm25: number | null; pm10: number | null; temp: number | null; hum: number | null };
-
-/** station ของแถวที่นับว่าระบบเก็บครบกี่ชั่วโมงในแต่ละวัน (แยก "เราพลาดเอง" ออกจาก "สถานีไม่ส่งค่า") */
-export const ALL_STATIONS = '*';
-
 const HOUR = 3600_000;
-const thai = (t: number) => new Date(t + 7 * HOUR).toISOString();
 
 // "22/12/2026 08:05" (เวลาไทย) -> ต้นชั่วโมงนั้นเป็น ms
 function hourMs(stamp: string | null): number | null {
   const m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):/.exec(stamp ?? '');
   return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4]) - 7 * HOUR : null;
-}
-
-/** เวลาจบชั่วโมง (ms) -> ป้ายชั่วโมงและวันในปฏิทิน (เวลาไทย) */
-export function hourLabel(t: number): Pick<DustboyHour, 'hour' | 'day'> {
-  const s = thai(t);
-  const hour = s.slice(0, 10) + ' ' + s.slice(11, 13) + ':00';
-  return { hour, day: windowDay(`${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 13)}:00`)! };
-}
-
-/** PM10 และสภาพอากาศของแถว: เครื่องที่ไม่มีเซนเซอร์สภาพอากาศส่ง null หรือความชื้น 0 (เป็นไปไม่ได้จริง) */
-export function extrasOf(r: Record<string, unknown>): Pick<DustboyHour, 'pm10' | 'temp' | 'hum'> {
-  const hum = number(r, ['humid']);
-  const sensor = hum !== null && hum > 0;
-  return { pm10: dust(r, ['pm10']), temp: sensor ? number(r, ['temp']) : null, hum: sensor ? hum : null };
 }
 
 /** ชั่วโมงล่าสุดที่มีในรายการ (ไม่นับสถานีที่นาฬิกาเดินล่วงหน้า) */
@@ -146,29 +125,11 @@ function newestHour(stations: DustboyStation[], now: number): number | null {
   return max;
 }
 
-// สถานีที่ส่งค่าช้ากว่านี้ถือว่าออฟไลน์ ไม่เอาค่าค้างไปนับ
-const MAX_LATE_MS = 6 * HOUR;
-
-/** ค่ารายชั่วโมงของทุกสถานีในคำตอบ /stations (พร้อมแถว ALL_STATIONS) สำหรับสะสมเป็นค่ารายวัน */
-export function hoursOf(json: unknown, now: number): DustboyHour[] {
-  const out = new Map<string, DustboyHour>();
-  let newest = 0;
-  for (const r of rowsOf(json) ?? []) {
-    const station = text(r, KEYS.id);
-    const pm25 = dust(r, KEYS.hour);
-    const t = hourMs(stampOf(text(r, KEYS.time)));
-    if (!station || t === null || t > now || now - t > MAX_LATE_MS) continue;
-    newest = Math.max(newest, t);
-    if (pm25 !== null) out.set(station, { station, ...hourLabel(t), pm25, ...extrasOf(r) });
-  }
-  return newest ? [...out.values(), { station: ALL_STATIONS, ...hourLabel(newest), pm25: null, pm10: null, temp: null, hum: null }] : [];
-}
-
 export type DustboyResult = { state: 'off' } | { state: 'error' } | { state: 'ok'; stations: DustboyStation[]; stale: boolean };
 
 // ค่าของ DustBoy เป็นค่าเฉลี่ยรายชั่วโมง: ดึงชั่วโมงละครั้งที่นาทีที่ 10
 // (วัดจริง 22/12/2026: ตรงต้นชั่วโมง CCDC ยังให้ค่าของชั่วโมงก่อน นาทีที่ 10 ได้ค่าใหม่ครบทุกสถานี)
-// ดึงไม่ได้หรือค่าใหม่ยังไม่มา ลองอีกครั้งนาทีที่ 20 = ไม่เกิน 2 ครั้ง/ชั่วโมง (STATIONS_PER_HOUR) ที่เหลือให้ข้อมูลย้อนหลัง
+// ดึงไม่ได้หรือค่าใหม่ยังไม่มา ลองอีกครั้งนาทีที่ 20 = ไม่เกิน 2 ครั้ง/ชั่วโมง ไม่ว่าคนเข้าเว็บกี่คน
 const FETCH_AT_MS = 10 * 60_000;
 const RETRY_AT_MS = 20 * 60_000;
 /** รอบดึงถัดจากเวลา t: นาทีที่ 10 หรือ 20 */
@@ -180,6 +141,12 @@ function slotAfter(t: number): number {
 // ต้นทางล่มนานกว่านี้ไม่แสดงค่าเก่า
 const MAX_STALE_MS = 3 * HOUR;
 
+/** ที่เก็บรายการล่าสุดในฐานข้อมูล (ตาราง dustboy_cache) */
+export interface DustboyRepo {
+  getDustboyCache(key: string): Promise<unknown>;
+  setDustboyCache(key: string, value: unknown): Promise<void>;
+}
+
 type Saved = { at: number; stations: DustboyStation[] };
 
 export function createDustboyService(opts: {
@@ -189,8 +156,6 @@ export function createDustboyService(opts: {
   timeoutMs?: number;
   /** ที่เก็บรายการล่าสุด เปิดเว็บใหม่จึงไม่ต้องเสียโควตาดึงซ้ำ */
   store?: { load(): Promise<Saved | null>; save(v: Saved): Promise<void> };
-  /** เก็บค่ารายชั่วโมงของทุกสถานีไว้ทำปฏิทิน */
-  saveHours?: (rows: DustboyHour[]) => Promise<void>;
   /** บันทึกการใช้โควตา */
   startCall?: StartCall;
 }) {
@@ -201,7 +166,7 @@ export function createDustboyService(opts: {
   let inflight: Promise<void> | null = null;
 
   async function load(key: string): Promise<void> {
-    const end = await opts.startCall?.('stations', null);
+    const end = await opts.startCall?.();
     try {
       const res = await (opts.fetchFn ?? fetch)(DUSTBOY_URL, {
         headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
@@ -226,9 +191,7 @@ export function createDustboyService(opts: {
       await end?.('ok', stations.length + ' สถานี');
       cache = { at: now(), stations };
       // เก็บลงฐานข้อมูลไม่ได้ = แผนที่ยังใช้จากหน่วยความจำได้
-      const warn = (e: unknown) => console.warn('[dustboy] เก็บลงฐานข้อมูลไม่ได้: ' + (e instanceof Error ? e.message : 'unknown'));
-      await opts.store?.save(cache).catch(warn);
-      await opts.saveHours?.(hoursOf(json, now())).catch(warn);
+      await opts.store?.save(cache).catch((e: unknown) => console.warn('[dustboy] เก็บลงฐานข้อมูลไม่ได้: ' + (e instanceof Error ? e.message : 'unknown')));
     } catch (e) {
       const why = e instanceof Error ? e.name : 'unknown';
       console.warn('[dustboy] ดึงข้อมูลไม่ได้: ' + why);
@@ -281,31 +244,23 @@ export function createDustboyService(opts: {
       if (!cache || !usable()) return { state: 'error' };
       return { state: 'ok', stations: cache.stations, stale: now() - cache.at > HOUR + RETRY_AT_MS };
     },
-    /** สถานีตามรหัส จากรายการที่มีอยู่ไม่ว่าเก่าแค่ไหน (ชื่อแทบไม่เปลี่ยน) */
-    async find(id: string): Promise<DustboyStation | null> {
-      if (!opts.key()?.trim()) return null;
-      await restore();
-      if (!cache) await refresh();
-      return cache?.stations.find((s) => s.id === id) ?? null;
-    },
   };
 }
 
 // ตัวเดียวทั้ง process (Next อาจโหลดโมดูลซ้ำ จึงผูกกับ globalThis เหมือน air-service)
 const g = globalThis as unknown as { __dustboy?: ReturnType<typeof createDustboyService> };
-const repo = () => {
+export function getDustboyRepo(): (DustboyRepo & CallRepo) | null {
   const r = getRepo() as unknown as Partial<DustboyRepo & CallRepo> | null;
   return r && typeof r.getDustboyCache === 'function' ? (r as DustboyRepo & CallRepo) : null;
-};
+}
 export function getDustboyService() {
   return (g.__dustboy ??= createDustboyService({
     key: () => process.env.DUSTBOY_API_KEY,
     store: {
-      load: async () => ((await repo()?.getDustboyCache('stations')) as Saved | null) ?? null,
-      save: async (v) => repo()?.setDustboyCache('stations', v),
+      load: async () => ((await getDustboyRepo()?.getDustboyCache('stations')) as Saved | null) ?? null,
+      save: async (v) => getDustboyRepo()?.setDustboyCache('stations', v),
     },
-    saveHours: async (rows) => repo()?.saveDustboyHours(rows),
-    startCall: callLogger(repo),
+    startCall: callLogger(getDustboyRepo),
   }));
 }
 

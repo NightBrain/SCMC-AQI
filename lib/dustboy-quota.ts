@@ -3,32 +3,27 @@
 
 /** บัญชีทั่วไปของ CCDC เรียกได้กี่ครั้งต่อชั่วโมง */
 export const ACCOUNT_PER_HOUR = 10;
-/** ค่าล่าสุดของทุกสถานี: ปกติชั่วโมงละครั้ง ลองใหม่ได้อีกครั้ง */
-export const STATIONS_PER_HOUR = 2;
-/** ข้อมูลย้อนหลังของสถานีที่มีคนเลือก */
-export const HISTORY_PER_HOUR = ACCOUNT_PER_HOUR - STATIONS_PER_HOUR;
 
 const HOUR = 3600_000;
 
-export type CallKind = 'stations' | 'data5year' | 'data30day';
 /** running = ยังไม่จบ, limit = CCDC ปฏิเสธเพราะโควตาเต็ม */
 export type CallResult = 'running' | 'ok' | 'limit' | 'error';
-export type DustboyCall = { id: number; at: number; kind: CallKind; station: string | null; result: CallResult; detail: string | null; ms: number | null };
+export type DustboyCall = { id: number; at: number; result: CallResult; detail: string | null; ms: number | null };
 
 export interface CallRepo {
-  addDustboyCall(kind: CallKind, station: string | null): Promise<number>;
+  addDustboyCall(): Promise<number>;
   endDustboyCall(id: number, result: CallResult, detail: string | null, ms: number): Promise<void>;
   listDustboyCalls(sinceMs: number): Promise<DustboyCall[]>;
 }
 
 export type EndCall = (result: Exclude<CallResult, 'running'>, detail?: string) => Promise<void>;
-export type StartCall = (kind: CallKind, station: string | null) => Promise<EndCall>;
+export type StartCall = () => Promise<EndCall>;
 
 /** บันทึกไม่ได้ (ไม่มีฐานข้อมูล/ฐานข้อมูลล่ม) = ดึงข้อมูลต่อตามปกติ */
 export function callLogger(repo: () => CallRepo | null): StartCall {
-  return async (kind, station) => {
+  return async () => {
     const t = Date.now();
-    const id = await repo()?.addDustboyCall(kind, station).catch(() => null);
+    const id = await repo()?.addDustboyCall().catch(() => null);
     return async (result, detail) => {
       if (id != null) await repo()?.endDustboyCall(id, result, detail ?? null, Date.now() - t).catch(() => {});
     };
@@ -38,11 +33,10 @@ export function callLogger(repo: () => CallRepo | null): StartCall {
 /** ครั้งที่ CCDC ปฏิเสธไม่นับว่าใช้โควตา */
 const counts = (c: Pick<DustboyCall, 'result'>) => c.result !== 'limit';
 
-export type Usage = { stations: number; history: number; used: number; refused: number };
+export type Usage = { used: number; refused: number };
 function tally(calls: DustboyCall[]): Usage {
-  const used = calls.filter(counts);
-  const stations = used.filter((c) => c.kind === 'stations').length;
-  return { stations, history: used.length - stations, used: used.length, refused: calls.length - used.length };
+  const used = calls.filter(counts).length;
+  return { used, refused: calls.length - used };
 }
 
 /** การใช้ใน 60 นาทีล่าสุด */

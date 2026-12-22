@@ -1,23 +1,20 @@
 import { notFound } from 'next/navigation';
 import { getAirSnapshot } from '@/lib/air-service';
 import { sourceCredit } from '@/lib/air-sources';
-import DustboyHistory from '@/components/DustboyHistory';
 import StationCombo from '@/components/StationCombo';
-import { DUSTBOY_MONTHS_BACK, monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
+import { monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
 import type { DayStat } from '@/lib/history/daily';
 import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, metricOf, paintFor, parseMetric, type Metric } from '@/lib/history/metrics';
-import { loadDustboyMonth, loadMonth } from '@/lib/history/month';
-import { DUSTBOY_CREDIT, DUSTBOY_LOGO, SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
+import { loadMonth } from '@/lib/history/month';
+import { SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
 import { dayTicks, defaultOn, layoutTrend, trendCharts, trendStats, type Box, type TrendChart } from '@/lib/history/trend';
 
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 
-// หน้า /calendar, /s/<slug>/calendar และ /dustboy/<id>/calendar (สถานี DustBoy ย้อนหลัง 5 ปี): ปฏิทินรายเดือน แต่ละวันมีสีตามระดับ AQI
-// render ฝั่งเซิร์ฟเวอร์ ใช้ React ฝั่งเบราว์เซอร์แค่ช่องค้นหาสถานี (StationCombo) กับการรอข้อมูล DustBoy (DustboyHistory)
+// หน้า /calendar และ /s/<slug>/calendar: ปฏิทินรายเดือน แต่ละวันมีสีตามระดับ AQI (render ฝั่งเซิร์ฟเวอร์ ใช้ JS ฝั่งเบราว์เซอร์แค่ช่องค้นหาสถานี ไม่มีก็ใช้ select ของเครื่อง)
 // เปลี่ยนสถานี/เดือนเป็นลิงก์ธรรมดา จึงใช้ได้ในเบราว์เซอร์ในแอปรุ่นเก่า
-export default async function CalendarView({ slug, dustboy, month: monthParam, metric: metricParam, day: dayParam }: { slug?: string; dustboy?: string; month?: string; metric?: string; day?: string }) {
-  const [own, dust] = await Promise.all([dustboy ? null : loadMonth(slug, monthParam), dustboy ? loadDustboyMonth(dustboy, monthParam) : null]).catch(() => ['error', null] as const);
-  const data = own ?? dust;
+export default async function CalendarView({ slug, month: monthParam, metric: metricParam, day: dayParam }: { slug?: string; month?: string; metric?: string; day?: string }) {
+  const data = await loadMonth(slug, monthParam).catch(() => 'error' as const);
   if (data === null) notFound();
   if (data === 'error') {
     return (
@@ -26,15 +23,11 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
       </main>
     );
   }
-  const { cfg, month, firstDay, noDb } = data;
-  const st = own && own !== 'error' ? own.station : null; // สถานีในหลังบ้าน (null = DustBoy)
-  const name = data.station.name;
-  const logo = st ? SOURCE_LOGOS[sourceKindForLogo(st.sourceUrl)] : DUSTBOY_LOGO;
-  const maxBack = st ? MAX_MONTHS_BACK : DUSTBOY_MONTHS_BACK;
+  const { cfg, station, month, firstDay, noDb } = data;
   const today = todayThai();
   const curMonth = today.slice(0, 7);
   // ช่องวันนี้ = ค่าที่หน้าแรกแสดงอยู่ตอนนี้ (ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 ที่คงไว้ทั้งวัน) ไม่ใช่ค่าที่ยังสะสมไม่ครบในฐานข้อมูล
-  const days = st && month === curMonth ? withToday(data.days, today, await getAirSnapshot(st, 1000)) : data.days;
+  const days = month === curMonth ? withToday(data.days, today, await getAirSnapshot(station, 1000)) : data.days;
   const levels = cfg.levels;
   const byDay = new Map(days.map((d) => [d.day, d]));
   const metricKey = parseMetric(metricParam, CALENDAR_METRICS);
@@ -49,9 +42,8 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
 
   const base = slug ? '/s/' + encodeURIComponent(slug) : '';
   // ลิงก์ของหน้านี้ (สถานี/เดือน/ค่า/วัน) ค่าเริ่มต้นไม่ใส่ใน query
-  const pathOf = (stationSlug?: string) => (stationSlug ? '/s/' + encodeURIComponent(stationSlug) + '/calendar' : '/calendar');
-  const here = dustboy ? '/dustboy/' + dustboy + '/calendar' : pathOf(slug);
-  const hrefFor = (path: string, m: string, opts: { metric?: string; day?: string | null } = {}) => {
+  const hrefFor = (stationSlug: string | undefined, m: string, opts: { metric?: string; day?: string | null } = {}) => {
+    const path = stationSlug ? '/s/' + encodeURIComponent(stationSlug) + '/calendar' : '/calendar';
     const q: string[] = [];
     if (m !== curMonth) q.push('month=' + m);
     const mk = opts.metric ?? metricKey;
@@ -59,13 +51,12 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
     if (opts.day) q.push('day=' + opts.day);
     return q.length ? path + '?' + q.join('&') : path;
   };
-  const stationHref = (s: { slug: string; isDefault: boolean }) => hrefFor(pathOf(s.isDefault ? undefined : s.slug), month);
+  const stationHref = (s: { slug: string; isDefault: boolean }) => hrefFor(s.isDefault ? undefined : s.slug, month);
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
-  const canPrev = parseMonth(prev, today, maxBack) === prev;
+  const canPrev = parseMonth(prev, today) === prev;
   const canNext = next <= curMonth;
-  const credit = st ? sourceCredit(st.sourceUrl) : { text: DUSTBOY_CREDIT, href: 'https://www.cmuccdc.org' };
-  const enabled = cfg.stations.filter((s) => s.enabled);
+  const credit = sourceCredit(station.sourceUrl);
 
   return (
     <main className="cal-page cal-glass">
@@ -76,12 +67,10 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
             <h1 className="cal-brand-title">Air Quality Check <span className="cal-brand-by">by SCMC</span></h1>
             <div className="cal-brand-sub">
               <StationCombo
-                name={name}
-                logo={logo}
-                current={st ? stationHref(st) : hrefFor(here, month)}
-                stations={enabled.map((s) => ({ name: s.name, href: stationHref(s), logo: SOURCE_LOGOS[sourceKindForLogo(s.sourceUrl)] }))}
-                dustboyLogo={DUSTBOY_LOGO}
-                query={hrefFor('', month)}
+                name={station.name}
+                logo={SOURCE_LOGOS[sourceKindForLogo(station.sourceUrl)]}
+                current={stationHref(station)}
+                stations={cfg.stations.filter((s) => s.enabled).map((s) => ({ name: s.name, href: stationHref(s), logo: SOURCE_LOGOS[sourceKindForLogo(s.sourceUrl)] }))}
               />
             </div>
           </div>
@@ -90,7 +79,7 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           <a className="cal-btn" href={base || '/'} aria-label="กลับหน้าแรก" title="กลับหน้าแรก">
             <i className="fa-solid fa-house" aria-hidden="true"></i>
           </a>
-          <a className="cal-btn" href={(dustboy ? '/dustboy/' + dustboy : base) + '/detail'} aria-label="รายละเอียดคุณภาพอากาศ" title="รายละเอียดคุณภาพอากาศ">
+          <a className="cal-btn" href={base + '/detail'} aria-label="รายละเอียดคุณภาพอากาศ" title="รายละเอียดคุณภาพอากาศ">
             <i className="fa-solid fa-chart-pie" aria-hidden="true"></i>
           </a>
           <a className="cal-btn" href={base + '/map'} aria-label="แผนที่สถานี" title="แผนที่สถานี">
@@ -98,15 +87,17 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           </a>
         </div>
       </header>
-      {/* dropdown ธรรมดา (สถานีก่อน React เริ่มทำงาน และเดือน): ไปที่ลิงก์ที่เลือก (ES5 ไม่ต้องรอ React) */}
-      <script dangerouslySetInnerHTML={{ __html: "document.addEventListener('change',function(e){var t=e.target;if(t.id==='cal-station'||t.id==='cal-month-jump')location.href=t.value;},false);" }} />
+      {/* เลือกสถานีจาก dropdown: ไปที่ลิงก์ของสถานีนั้น (ES5 ธรรมดา ไม่ต้องรอ React) */}
+      <script dangerouslySetInnerHTML={{ __html: "var s=document.getElementById('cal-station');if(s){s.onchange=function(){location.href=s.value;};}" }} />
       <noscript>
         <nav className="cal-noscript" aria-label="เลือกสถานี">
-          {enabled.map((s) => (
-            <a key={s.slug} href={stationHref(s)}>
-              {s.name}
-            </a>
-          ))}
+          {cfg.stations
+            .filter((s) => s.enabled)
+            .map((s) => (
+              <a key={s.slug} href={stationHref(s)}>
+                {s.name}
+              </a>
+            ))}
         </nav>
       </noscript>
 
@@ -117,7 +108,7 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
       <section className="cal-card" aria-labelledby="cal-month">
         <div className="cal-nav">
           {canPrev ? (
-            <a className="cal-step" href={hrefFor(here, prev)} aria-label={'เดือนก่อนหน้า ' + thaiMonthTitle(prev)} rel="prev">
+            <a className="cal-step" href={hrefFor(slug, prev)} aria-label={'เดือนก่อนหน้า ' + thaiMonthTitle(prev)} rel="prev">
               <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </a>
           ) : (
@@ -125,26 +116,11 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
               <i className="fa-solid fa-chevron-left"></i>
             </span>
           )}
-          <div className="cal-month-wrap">
-            <h2 id="cal-month" className="cal-month">
-              {thaiMonthTitle(month)}
-              {st ? null : <i className="fa-solid fa-chevron-down station-caret" aria-hidden="true"></i>}
-            </h2>
-            {/* ย้อนได้ 5 ปี: เลือกเดือนตรง ๆ ไม่ต้องกดย้อนทีละเดือน */}
-            {st ? null : (
-              <select id="cal-month-jump" className="station-select" aria-label="เลือกเดือน" defaultValue={hrefFor(here, month)}>
-                {Array.from({ length: maxBack + 1 }, (_, i) => shiftMonth(curMonth, -i))
-                  .filter((m) => m === month || !firstDay || m >= firstDay.slice(0, 7))
-                  .map((m) => (
-                    <option key={m} value={hrefFor(here, m)}>
-                      {thaiMonthTitle(m)}
-                    </option>
-                  ))}
-              </select>
-            )}
-          </div>
+          <h2 id="cal-month" className="cal-month">
+            {thaiMonthTitle(month)}
+          </h2>
           {canNext ? (
-            <a className="cal-step" href={hrefFor(here, next)} aria-label={'เดือนถัดไป ' + thaiMonthTitle(next)} rel="next">
+            <a className="cal-step" href={hrefFor(slug, next)} aria-label={'เดือนถัดไป ' + thaiMonthTitle(next)} rel="next">
               <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </a>
           ) : (
@@ -158,7 +134,7 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           {chips.map((k) => {
             const m = metricOf(k);
             return (
-              <a key={k} className={'cal-chip' + (k === metricKey ? ' is-current' : '')} href={hrefFor(here, month, { metric: k })} aria-current={k === metricKey ? 'true' : undefined}>
+              <a key={k} className={'cal-chip' + (k === metricKey ? ' is-current' : '')} href={hrefFor(slug, month, { metric: k })} aria-current={k === metricKey ? 'true' : undefined}>
                 {m.label}
               </a>
             );
@@ -166,9 +142,8 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
         </nav>
 
         <p className="cal-warn">
-          <i className="fa-solid fa-circle-info" aria-hidden="true"></i> ค่าของแต่ละวันคือค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น{st ? ' (ช่องวันนี้แสดงค่าเดียวกับหน้าแรก)' : ''}
+          <i className="fa-solid fa-circle-info" aria-hidden="true"></i> ค่าของแต่ละวันคือค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น (ช่องวันนี้แสดงค่าเดียวกับหน้าแรก)
         </p>
-        {dustboy && dust && !noDb ? <DustboyHistory id={dustboy} initial={dust.history} fetched={dust.fetched} /> : null}
 
         <div className="cal-grid" role="table" aria-label={`${metric.label} รายวัน ${thaiMonthTitle(month)}`}>
           <div className="cal-row cal-weekdays" role="row">
@@ -194,7 +169,7 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
                     <a
                       key={di}
                       role="cell"
-                      href={hrefFor(here, month, { day })}
+                      href={hrefFor(slug, month, { day })}
                       className={'cal-cell has-data' + (isToday ? ' is-today' : '') + (day === selDay ? ' is-selected' : '')}
                       style={{ background: paint.background, color: paint.color }}
                       title={label}
@@ -228,13 +203,11 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           <p className="cal-summary is-empty">
             {noDb
               ? 'ยังไม่ได้เชื่อมต่อฐานข้อมูล จึงยังไม่มีข้อมูลสะสม'
-              : !st && !firstDay
-                ? 'ยังไม่มีข้อมูลย้อนหลังของสถานีนี้ในระบบ'
-                : days.length === 0 && firstDay && firstDay > month + '-31'
-                  ? (st ? 'ระบบเริ่มเก็บข้อมูลของสถานีนี้ตั้งแต่ ' : 'ข้อมูลของสถานีนี้เริ่มตั้งแต่ ') + firstDay.split('-').reverse().join('/')
-                  : days.length === 0
-                    ? 'ยังไม่มีข้อมูลในเดือนนี้'
-                    : `สถานีนี้ไม่มีค่า ${metric.label} ในเดือนนี้`}
+              : days.length === 0 && firstDay && firstDay > month + '-31'
+                ? 'ระบบเริ่มเก็บข้อมูลของสถานีนี้ตั้งแต่ ' + firstDay.split('-').reverse().join('/')
+                : days.length === 0
+                  ? 'ยังไม่มีข้อมูลในเดือนนี้'
+                  : `สถานีนี้ไม่มีค่า ${metric.label} ในเดือนนี้`}
           </p>
         )}
 
@@ -249,15 +222,15 @@ export default async function CalendarView({ slug, dustboy, month: monthParam, m
           </ul>
         ) : null}
 
-        {selDay ? <DayPanel day={selDay} stat={byDay.get(selDay)!} ctx={ctx} closeHref={hrefFor(here, month)} /> : null}
+        {selDay ? <DayPanel day={selDay} stat={byDay.get(selDay)!} ctx={ctx} closeHref={hrefFor(slug, month)} /> : null}
       </section>
 
       {charts.length > 0 ? <MultiChart charts={charts} month={month} sel={selDay ? +selDay.slice(8) : 0} /> : null}
       </div>
 
       <p className="cal-note">
-        ค่าของแต่ละวันคือค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น (08:00 ของวันก่อนหน้า ถึง 07:00) · AQI คิดจากค่าเฉลี่ยนั้นตามเกณฑ์กรมควบคุมมลพิษ · ย้อนดูได้สูงสุด {maxBack} เดือน
-        {firstDay ? ' · มีข้อมูลตั้งแต่ ' + firstDay.split('-').reverse().join('/') : ''}
+        ค่าของแต่ละวันคือค่าเฉลี่ย PM2.5 ย้อนหลัง 24 ชม. ณ เวลา 07:00 น. ของวันนั้น (08:00 ของวันก่อนหน้า ถึง 07:00) · AQI คิดจากค่าเฉลี่ยนั้นตามเกณฑ์กรมควบคุมมลพิษ · ย้อนดูได้สูงสุด {MAX_MONTHS_BACK} เดือน
+        {firstDay ? ' · ระบบมีข้อมูลตั้งแต่ ' + firstDay.split('-').reverse().join('/') : ''}
         {credit ? (
           <>
             {' '}

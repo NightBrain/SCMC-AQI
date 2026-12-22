@@ -669,17 +669,3 @@
     .v3 .weather-val-box { gap: 0.35rem; font-size: calc((1.9rem) / var(--tz, 1)); }
     .v3 .weather-val-box > span + span { font-size: calc((0.9rem) / var(--tz, 1)) !important; }
 }
-
-/* ==========================================================
-   สถานี DustBoy (/dustboy/<id>/detail): แสดงเฉพาะค่าที่เครื่องวัดได้ คือ PM2.5 | PM10 และอุณหภูมิ | ความชื้น
-   ========================================================== */
-.v3.is-dustboy [data-metric='o3'],
-.v3.is-dustboy [data-metric='co'],
-.v3.is-dustboy [data-metric='no2'],
-.v3.is-dustboy [data-metric='so2'],
-.v3.is-dustboy [data-metric='wind_speed'],
-.v3.is-dustboy [data-metric='press'],
-.v3.is-dustboy.no-weather .v3-weather { display: none; }
-.v3.is-dustboy .pollutants-grid,
-.v3.is-dustboy .weather-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.v3.is-dustboy .stat-card { grid-column: auto; }

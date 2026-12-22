@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adaptDustboy, createDustboyService, DUSTBOY_URL, failureOf, hoursOf } from './dustboy';
+import { adaptDustboy, createDustboyService, DUSTBOY_URL, failureOf } from './dustboy';
 
 const row = (over: object = {}) => ({ id: '5', dustboy_name: 'รพ.สต.ทดสอบ', dustboy_lat: '18.79', dustboy_lng: '98.95', pm25: '30', daily_pm25: '20', log_datetime: '2026-12-22 08:00:00', ...over });
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-const none = { pm10: null, temp: null, hum: null };
 
 describe('adaptDustboy', () => {
   it('อ่านสถานี ใช้ค่าเฉลี่ย 24 ชม. ก่อน และคิด AQI ตามเกณฑ์ คพ.', () => {
@@ -50,13 +49,12 @@ describe('createDustboyService', () => {
     const { svc, fetchFn } = setup(' ');
     await svc.refresh();
     expect(await svc.get()).toEqual({ state: 'off' });
-    expect(await svc.find('5')).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('ส่ง key ทาง Authorization และคนเปิดพร้อมกันเรียกต้นทางครั้งเดียว', async () => {
     const { svc, fetchFn } = setup();
-    await Promise.all([svc.get(), svc.get(), svc.find('5')]);
+    await Promise.all([svc.get(), svc.get()]);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(DUSTBOY_URL);
@@ -92,7 +90,7 @@ describe('createDustboyService', () => {
     expect(await svc.get()).toEqual({ state: 'error' });
   });
 
-  it('เปิดเว็บใหม่: ใช้รายการที่เก็บไว้ ไม่ดึงซ้ำในชั่วโมงเดิม และหาชื่อจากรายการเก่าได้', async () => {
+  it('เปิดเว็บใหม่: ใช้รายการที่เก็บไว้ ไม่ดึงซ้ำในชั่วโมงเดิม', async () => {
     let saved: Awaited<ReturnType<NonNullable<Opts['store']>['load']>> = null;
     const { make, fetchFn, t } = setup('k', { store: { load: async () => saved, save: async (v) => void (saved = v) } });
     const first = await make().get();
@@ -100,15 +98,12 @@ describe('createDustboyService', () => {
     const again = make();
     await again.refresh();
     expect(await again.get()).toEqual(first);
-    t.now += 200 * MIN;
-    expect((await make().find('5'))?.name).toBe('รพ.สต.ทดสอบ');
-    expect(await make().find('999')).toBeNull();
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it('บอกรอบถัดไปและบันทึกการใช้โควตา', async () => {
     const log: string[] = [];
-    const { svc, fetchFn, t } = setup('k', { startCall: async (kind) => async (result, detail) => void log.push(kind + '|' + result + '|' + detail) });
+    const { svc, fetchFn, t } = setup('k', { startCall: async () => async (result, detail) => void log.push(result + '|' + detail) });
     expect(await svc.status()).toEqual({ on: true, at: null, hour: null, nextAt: T0 });
     await svc.refresh();
     expect(await svc.status()).toEqual({ on: true, at: T0, hour: T0 - 20 * MIN, nextAt: T0 + 50 * MIN });
@@ -116,36 +111,12 @@ describe('createDustboyService', () => {
     t.now = T0 + 50 * MIN;
     await svc.refresh();
     expect((await svc.status()).nextAt).toBe(T0 + 60 * MIN);
-    expect(log).toEqual(['stations|ok|1 สถานี', 'stations|error|HTTP 503']);
+    expect(log).toEqual(['ok|1 สถานี', 'error|HTTP 503']);
   });
 
-  it('ส่งค่ารายชั่วโมงไปเก็บ ฐานข้อมูลล่มแผนที่ยังใช้ได้', async () => {
-    const saveHours = vi.fn(async () => Promise.reject(new Error('db')));
-    const { svc } = setup('k', { saveHours });
+  it('ฐานข้อมูลล่ม: แผนที่ยังใช้ได้จากหน่วยความจำ', async () => {
+    const { svc } = setup('k', { store: { load: async () => Promise.reject(new Error('db')), save: async () => Promise.reject(new Error('db')) } });
     expect(await svc.get()).toMatchObject({ state: 'ok' });
-    expect(saveHours).toHaveBeenCalledWith([
-      { station: '5', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: 30, ...none },
-      { station: '*', day: '2026-12-23', hour: '2026-12-22 08:00', pm25: null, ...none },
-    ]);
-  });
-});
-
-describe('hoursOf', () => {
-  const now = Date.parse('2026-12-22T07:20:00+07:00');
-  it('07:00 นับเข้าวันนั้น ข้ามสถานีที่ค้างนาน นาฬิกาล่วงหน้า หรือไม่มีค่า', () => {
-    const rows = [
-      row({ log_datetime: '2026-12-22 07:00:00', pm10: 41, temp: 25.5, humid: 60 }),
-      row({ id: '6', log_datetime: '2026-12-22 06:00:00', pm25: 8, temp: 0, humid: 0 }),
-      row({ id: '7', log_datetime: '2026-12-20 07:00:00' }),
-      row({ id: '8', log_datetime: '2026-12-22 09:00:00' }),
-      row({ id: '9', log_datetime: '2026-12-22 07:00:00', pm25: '-1' }),
-    ];
-    expect(hoursOf(rows, now)).toEqual([
-      { station: '5', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: 30, pm10: 41, temp: 25.5, hum: 60 },
-      { station: '6', day: '2026-12-22', hour: '2026-12-22 06:00', pm25: 8, ...none },
-      { station: '*', day: '2026-12-22', hour: '2026-12-22 07:00', pm25: null, ...none },
-    ]);
-    expect(hoursOf({ status: false }, now)).toEqual([]);
   });
 });
 
