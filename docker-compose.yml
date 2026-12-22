@@ -27,6 +27,8 @@ services:
       # token ของ WAQI / API key ของ OpenAQ สำหรับสถานีที่เลือกแหล่งข้อมูลนั้น ไม่ตั้ง = ตั้งในหลังบ้านแทน (ปุ่ม WAQI key / OpenAQ key หน้ารายการสถานี)
       WAQI_API_TOKEN: ${WAQI_API_TOKEN:-}
       OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
+      # API key ของ DustBoy (CCDC มช.) สำหรับแสดงสถานี DustBoy ทั้งหมดบนแผนที่ ไม่ตั้ง = ไม่แสดง
+      DUSTBOY_API_KEY: ${DUSTBOY_API_KEY:-}
       # Google Maps JavaScript API key สำหรับหน้าแผนที่ ไม่ตั้ง = ใช้แผนที่ OpenStreetMap
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       # ให้ Node เก็บ memory เองก่อนจะชนเพดาน RAM ของ container (ไม่ให้ถูก OOM-kill)

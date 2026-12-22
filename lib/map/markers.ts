@@ -2,6 +2,7 @@
 import { getAqiLevelIndex } from '../aqi-levels';
 import { DEFAULT_TOPICS, TOPIC_ICONS } from '../advice-topics';
 import type { Advice, AdviceTopic, LevelConfig, Station } from '../config/types';
+import type { DustboyStation } from '../dustboy';
 import { buildTiers } from '../tiers';
 import { avgNoteFor } from '../avg-note';
 import { SOURCE_LOGOS, sourceKindForLogo } from '../source-logo';
@@ -85,7 +86,49 @@ export function stationBase(s: { slug: string; isDefault: boolean }): string {
 
 export { avgNoteFor };
 
+// DustBoy เป็นเครื่องวัดของศูนย์ CCDC มช.
+const DUSTBOY_LOGO = { src: '/source-logos/cmu.png', alt: 'DustBoy' };
+
 export type MapConfig = { levels: LevelConfig[]; advice: Advice[]; topics?: AdviceTopic[] };
+
+/** ส่วนของการ์ดที่ขึ้นกับระดับ AQI อย่างเดียว */
+export type LevelCard = Omit<MapCard, 'pm25Avg' | 'avgNote'>;
+
+/** การ์ดของแต่ละระดับ (ลำดับเดียวกับ levels) */
+export function levelCards(cfg: MapConfig): LevelCard[] {
+  const topics = cfg.topics && cfg.topics.length ? cfg.topics : DEFAULT_TOPICS;
+  return buildTiers(cfg.levels, cfg.advice, topics).map((tier) => ({
+    face: tier.face,
+    color: tier.color,
+    ink: tier.light,
+    onColor: tier.onColor,
+    text: tier.text,
+    advice: topics.map((t, k) => ({ title: t.title, fa: 'fa-solid ' + (TOPIC_ICONS[t.icon] || TOPIC_ICONS.run).fa, text: tier.advice[k] || '' })),
+  }));
+}
+
+/** จุดของสถานี DustBoy: การ์ดแบบเดียวกับสถานีของเรา แต่ไม่มีหน้ารายละเอียด/ปฏิทินของตัวเอง */
+export type DustMarker = Omit<MapMarker, 'hrefs' | 'isDefault'>;
+
+/** สถานี DustBoy จาก /api/dustboy -> จุดบนแผนที่ (levels กับ cards ลำดับเดียวกัน) */
+export function dustboyMarkers(stations: DustboyStation[], levels: Array<{ max: number }>, cards: LevelCard[]): DustMarker[] {
+  return stations.map((s) => {
+    const lv = s.aqi !== null && cards.length ? cards[getAqiLevelIndex(s.aqi, levels)] : null;
+    return {
+      slug: 'dustboy:' + s.id, // ':' ใช้ใน slug ของหลังบ้านไม่ได้ จึงไม่ชนกัน
+      name: s.name,
+      lat: s.lat,
+      lng: s.lng,
+      aqi: s.aqi,
+      pm25: s.pm25,
+      stamp: s.stamp,
+      stale: false,
+      level: lv ? { color: lv.color, onColor: lv.onColor, text: lv.text } : null,
+      card: lv ? { ...lv, pm25Avg: s.pm25, avgNote: avgNoteFor(s.stamp, null, !s.avg) } : null,
+      logo: DUSTBOY_LOGO,
+    };
+  });
+}
 
 export function buildMarkers(stations: Station[], readings: StationReading[], cfg: MapConfig): MapData {
   const levels = cfg.levels;
@@ -99,16 +142,10 @@ export function buildMarkers(stations: Station[], readings: StationReading[], cf
     const base = stationBase(s);
     let card: MapCard | null = null;
     if (aqi !== null && lv && r) {
-      const tier = buildTiers(levels, s.advice ?? cfg.advice, topics)[getAqiLevelIndex(aqi, levels)];
       card = {
-        face: tier.face,
-        color: tier.color,
-        ink: tier.light,
-        onColor: tier.onColor,
-        text: tier.text,
+        ...levelCards({ levels, advice: s.advice ?? cfg.advice, topics })[getAqiLevelIndex(aqi, levels)],
         pm25Avg: num(r.pm25Avg24h) ?? num(r.pm25),
         avgNote: avgNoteFor(r.timestamp, r.pm25AvgAt, r.avgNone === true),
-        advice: topics.map((t, k) => ({ title: t.title, fa: 'fa-solid ' + (TOPIC_ICONS[t.icon] || TOPIC_ICONS.run).fa, text: tier.advice[k] || '' })),
       };
     }
     const stamp = r && typeof r.timestamp === 'string' ? (/^(\d\d\/\d\d\/\d{4})(?: (\d\d:\d\d))?/.exec(r.timestamp)?.slice(1).filter(Boolean).join(' ') ?? null) : null;

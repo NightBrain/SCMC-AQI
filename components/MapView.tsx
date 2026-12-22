@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import StationMap from '@/components/StationMap';
 import { findStation, getSiteConfig } from '@/lib/config/store';
 import { loadReadings } from '@/lib/map/load';
-import { buildMarkers, stationBase } from '@/lib/map/markers';
+import { buildMarkers, levelCards, stationBase } from '@/lib/map/markers';
 
 // หน้า /map และ /s/<slug>/map: แผนที่ทุกสถานีที่เปิดอยู่ หมุดสีตาม AQI ล่าสุด (slug = เปิดมาที่หมุดของสถานีนั้น)
 export default async function MapView({ slug }: { slug?: string }) {
@@ -47,7 +47,7 @@ export default async function MapView({ slug }: { slug?: string }) {
       </header>
 
       <h2 className="map-sr">แผนที่สถานี</h2>
-      <StationMap markers={onMap} noCoords={noCoords} focus={current?.slug} googleKey={googleKey} />
+      <StationMap markers={onMap} noCoords={noCoords} focus={current?.slug} googleKey={googleKey} levels={cfg.levels.map((l) => ({ max: l.max }))} cards={levelCards(cfg)} />
 
       <ul className="cal-legend map-legend" aria-label="คำอธิบายสีของหมุด">
         {cfg.levels.map((l) => (

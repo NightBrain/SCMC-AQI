@@ -1,7 +1,7 @@
 // แผนที่แบบ Leaflet + พื้นแผนที่ OpenStreetMap (ใช้เมื่อไม่ได้ตั้ง GOOGLE_MAPS_API_KEY)
 import type { Marker } from 'leaflet';
 import { THAILAND_RINGS } from '@/lib/map/thailand';
-import { LOCATE_ZOOM, START_MAX_ZOOM, ZOOM_IN, panelOffset, startPadding, type EngineOptions, type MapEngine } from './types';
+import { DOT_NUM_ZOOM, LOCATE_ZOOM, ZOOM_IN, panelOffset, startPadding, type EngineOptions, type MapEngine } from './types';
 
 export async function createLeafletMap(box: HTMLElement, { pins, onPin }: EngineOptions): Promise<MapEngine> {
   const L = (await import('leaflet')).default;
@@ -14,17 +14,12 @@ export async function createLeafletMap(box: HTMLElement, { pins, onPin }: Engine
     markerZoomAnimation: !mobile,
   });
 
-  // เลือกขอบเขตสถานีก่อนเพิ่มชั้นแผนที่ เพื่อโหลดภาพเฉพาะพื้นที่แรกที่เห็น
-  const size = map.getSize();
-  if (pins.length > 1) {
-    const pad = startPadding(size.x);
-    map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), {
-      paddingTopLeft: [pad.left, pad.top],
-      paddingBottomRight: [pad.right, pad.bottom],
-      maxZoom: START_MAX_ZOOM,
-    });
-  } else if (pins.length === 1) map.setView([pins[0].lat, pins[0].lng], START_MAX_ZOOM);
-  else map.setView([13, 101], 6);
+  // เปิดหน้ามาเห็นทั้งประเทศไทย (ตั้งมุมก่อนเพิ่มชั้นแผนที่ เพื่อโหลดภาพเฉพาะพื้นที่แรกที่เห็น)
+  const pad = startPadding(map.getSize().x);
+  map.fitBounds(L.latLngBounds(THAILAND_RINGS.flat()), {
+    paddingTopLeft: [pad.left, pad.top],
+    paddingBottomRight: [pad.right, pad.bottom],
+  });
 
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
@@ -47,6 +42,16 @@ export async function createLeafletMap(box: HTMLElement, { pins, onPin }: Engine
 
   let me: Marker | null = null;
   return {
+    addDots(dots, onDot) {
+      map.createPane('dots').style.zIndex = '590'; // ใต้หมุดหลัก (markerPane = 600)
+      for (const d of dots) {
+        const icon = L.divIcon({ className: 'map-dot-wrap', html: d.el, iconSize: [0, 0] });
+        L.marker([d.lat, d.lng], { icon, pane: 'dots', title: d.name, keyboard: false }).addTo(map).on('click', () => onDot(d.slug));
+      }
+      const size = () => box.classList.toggle('dots-num', map.getZoom() >= DOT_NUM_ZOOM);
+      map.on('zoomend', size);
+      size();
+    },
     // ยังอยู่มุมกว้าง = บินเข้าไป, ซูมเข้าอยู่แล้ว = เลื่อนกล้องเฉย ๆ (ไม่ซูมออกแล้วซูมเข้า เพราะเวียนหัว)
     focus(lat, lng, animate) {
       const s = map.getSize();

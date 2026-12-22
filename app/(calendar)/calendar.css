@@ -774,6 +774,46 @@ a.cal-cell.is-selected {
 .map-pin.is-empty {
   font-weight: 500;
 }
+/* สถานี DustBoy: มุมกว้างเป็นจุดสีเล็ก (ไม่มีตัวเลข) ซูมเข้าแล้ว (.dots-num) ขยายและแสดงค่า AQI */
+.map-dot-wrap {
+  width: 0;
+  height: 0;
+}
+.map-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.4);
+  font: 700 0/1 var(--font-main);
+  cursor: pointer;
+}
+.dots-num .map-dot {
+  width: 28px;
+  height: 28px;
+  border-width: 2px;
+  font-size: 11px;
+}
+.map-dot.is-focus {
+  outline: 3px solid var(--text-1);
+}
+.map-st-btn {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.map-dust-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-3);
+}
 /* การ์ด AQI ของสถานีที่เลือก (ซ้อนบนแผนที่) */
 .map-card {
   position: absolute;

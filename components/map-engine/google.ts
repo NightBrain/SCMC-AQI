@@ -1,7 +1,7 @@
 // แผนที่แบบ Google Maps JavaScript API (ใช้เมื่อตั้ง GOOGLE_MAPS_API_KEY)
 // หมุด/ตัวการ์ตูนเป็น HTML เดิมของเรา วางด้วย OverlayView จึงไม่ต้องมี Map ID
 import { THAILAND_RINGS } from '@/lib/map/thailand';
-import { LOCATE_ZOOM, START_MAX_ZOOM, ZOOM_IN, panelOffset, startPadding, type EngineOptions, type MapEngine } from './types';
+import { DOT_NUM_ZOOM, LOCATE_ZOOM, ZOOM_IN, panelOffset, startPadding, type EngineOptions, type MapEngine } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- ไม่ลง @types/google.maps ทั้งชุดเพื่อใช้ไม่กี่ตัว */
 type G = any;
@@ -98,6 +98,47 @@ export async function createGoogleMap(box: HTMLElement, key: string, { pins, onP
     }
   }
 
+  // จุด DustBoy ทั้งหมดอยู่ใน overlay เดียว (overlay ละจุดหนักเกินไปเมื่อมีเป็นพันจุด)
+  class DotLayer extends OverlayView {
+    box = document.createElement('div');
+    items: { pos: G; wrap: HTMLDivElement }[];
+    constructor(dots: EngineOptions['pins'], onDot: (slug: string) => void) {
+      super();
+      Object.assign(this.box.style, { position: 'absolute', left: '0', top: '0', zIndex: '1' });
+      this.items = dots.map((d) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'map-dot-wrap';
+        wrap.style.position = 'absolute';
+        wrap.title = d.name;
+        wrap.appendChild(d.el);
+        // ลากแผนที่โดยเริ่มจับบนจุด ไม่ถือว่ากดจุด
+        let down = [0, 0];
+        wrap.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+        wrap.addEventListener('click', (e) => {
+          if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) onDot(d.slug);
+        });
+        this.box.appendChild(wrap);
+        return { pos: new gm.LatLng(d.lat, d.lng), wrap };
+      });
+      OverlayView.preventMapHitsFrom(this.box);
+    }
+    onAdd() {
+      this.getPanes().overlayMouseTarget.appendChild(this.box);
+    }
+    draw() {
+      const proj = this.getProjection();
+      if (!proj) return;
+      box.classList.toggle('dots-num', map.getZoom() >= DOT_NUM_ZOOM);
+      for (const { pos, wrap } of this.items) {
+        const p = proj.fromLatLngToDivPixel(pos);
+        if (p) wrap.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      }
+    }
+    onRemove() {
+      this.box.remove();
+    }
+  }
+
   for (const p of pins) {
     const m = new HtmlMarker(p.lat, p.lng, p.el, 'map-pin-wrap map-pin-g', [40, 40], [20, 20], 10);
     // กดได้ทั้งเมาส์และคีย์บอร์ด (Tab มาที่หมุดแล้ว Enter / Space)
@@ -118,14 +159,10 @@ export async function createGoogleMap(box: HTMLElement, key: string, { pins, onP
   await new Promise<void>((res) => gm.event.addListenerOnce(map, 'idle', () => res()));
 
   const div = map.getDiv() as HTMLElement;
-  if (pins.length > 1) {
-    const b = new gm.LatLngBounds();
-    for (const p of pins) b.extend({ lat: p.lat, lng: p.lng });
-    map.fitBounds(b, startPadding(div.clientWidth));
-    gm.event.addListenerOnce(map, 'idle', () => {
-      if (map.getZoom() > START_MAX_ZOOM) map.setZoom(START_MAX_ZOOM);
-    });
-  } else if (pins.length === 1) map.moveCamera({ center: { lat: pins[0].lat, lng: pins[0].lng }, zoom: START_MAX_ZOOM });
+  // เปิดหน้ามาเห็นทั้งประเทศไทย
+  const country = new gm.LatLngBounds();
+  for (const p of thai.flat()) country.extend(p);
+  map.fitBounds(country, startPadding(div.clientWidth));
 
   // จุดศูนย์กลางที่ระดับซูม z ให้พิกัดนี้ไปอยู่กลางพื้นที่ที่ไม่ถูกแผงบัง
   const centerFor = (lat: number, lng: number, z: number) => {
@@ -190,6 +227,9 @@ export async function createGoogleMap(box: HTMLElement, key: string, { pins, onP
 
   let me: InstanceType<typeof HtmlMarker> | null = null;
   return {
+    addDots(dots, onDot) {
+      new DotLayer(dots, onDot).setMap(map);
+    },
     focus(lat, lng, animate) {
       const zoomedIn = map.getZoom() >= ZOOM_IN - 1;
       const z = zoomedIn ? map.getZoom() : ZOOM_IN;

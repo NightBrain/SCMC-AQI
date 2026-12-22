@@ -4,7 +4,7 @@
 export const WIDE = 700; // กล่องแผนที่กว้างเท่านี้ขึ้นไป: แผงอยู่ซ้ายของแผนที่ ไม่งั้นอยู่ล่าง
 export const ZOOM_IN = 13;
 export const LOCATE_ZOOM = 17; // ตำแหน่งของฉัน: ซูมระดับถนน/ซอย เห็นรอบตัวชัด
-export const START_MAX_ZOOM = 11; // เปิดหน้า: ซูมพอดีทุกสถานี แต่ไม่ลึกกว่านี้
+export const DOT_NUM_ZOOM = 10; // สถานี DustBoy: มุมกว้างเป็นจุดสีเล็ก ซูมถึงระดับนี้จึงขยายและแสดงตัวเลข
 
 export type PinSpec = {
   slug: string;
@@ -20,6 +20,8 @@ export type EngineOptions = {
 };
 
 export interface MapEngine {
+  // วางจุดของสถานี DustBoy (หลักร้อยถึงพันจุด) ไว้ใต้หมุดหลัก เรียกครั้งเดียว
+  addDots(dots: PinSpec[], onDot: (slug: string) => void): void;
   // เลื่อนกล้องไปที่สถานี (ซูมเข้าถ้ายังอยู่มุมกว้าง) ให้หมุดอยู่กลางพื้นที่ที่ไม่ถูกแผงสถานีบัง
   focus(lat: number, lng: number, animate: boolean): void;
   // วาง/ย้ายตัวการ์ตูนตำแหน่งผู้ใช้ แล้วบินไปที่นั่น
@@ -32,7 +34,7 @@ export function panelOffset(w: number, h: number): [number, number] {
   return w >= WIDE ? [-(Math.min(w * 0.4, 360) / 2 + 8), 0] : [0, h * 0.24];
 }
 
-// ขอบที่ถูกหัวเว็บ/แถบด้านล่างลอยบังอยู่ ไม่ให้หมุดไปซ่อนใต้ของพวกนั้นตอนเปิดหน้า
+// ขอบที่ถูกหัวเว็บ/แถบด้านล่างลอยบังอยู่ ไม่ให้ประเทศไทยไปซ่อนใต้ของพวกนั้นตอนเปิดหน้า
 export function startPadding(w: number) {
   const wide = w >= WIDE;
   return wide ? { top: 96, left: 60, right: 60, bottom: 72 } : { top: 112, left: 36, right: 36, bottom: 130 };

@@ -3,12 +3,16 @@
 import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { matchesStationQuery, type MapMarker } from '@/lib/map/markers';
+import type { DustboyStation } from '@/lib/dustboy';
+import { dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
 import { ME_ANCHOR, ME_SIZE, ME_SVG } from './map-me';
 import type { MapEngine, PinSpec } from './map-engine/types';
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const safe = (c: string | undefined, fallback: string) => (c && HEX.test(c) ? c : fallback);
+
+const DUST_ROWS = 40; // รายการแสดงสถานี DustBoy ไม่เกินเท่านี้ ที่เหลือหาด้วยช่องค้นหา
+const DUST_CREDIT = 'ข้อมูลจากเครื่องตรวจวัดคุณภาพอากาศ DustBoy ศูนย์ข้อมูลการเปลี่ยนแปลงสภาพภูมิอากาศ มช. (CCDC CMU)';
 
 // แผนที่สถานี + รายการสถานี: ตั้ง GOOGLE_MAPS_API_KEY = Google Maps, ไม่ตั้ง = Leaflet + OpenStreetMap
 // กดหมุด/รายการ: เลื่อน/ซูมกล้องไปที่สถานีและแสดงการ์ด AQI, กด X (หรือ Esc): ปิดการ์ด (ไม่ซูมออก)
@@ -17,15 +21,22 @@ export default function StationMap({
   noCoords,
   focus,
   googleKey,
+  levels,
+  cards,
 }: {
   markers: MapMarker[];
   noCoords: MapMarker[];
   focus?: string;
   googleKey?: string;
+  /** ระดับ AQI และการ์ดของแต่ละระดับ (ลำดับเดียวกัน) ใช้สร้างการ์ดของสถานี DustBoy */
+  levels: Array<{ max: number }>;
+  cards: LevelCard[];
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapEngine | null>(null);
   const pins = useRef<Record<string, HTMLElement>>({});
+  const [engineOn, setEngineOn] = useState<MapEngine | null>(null); // แผนที่พร้อมแล้ว (วางจุด DustBoy ได้)
+  const [dust, setDust] = useState<DustMarker[]>([]);
   const selectRef = useRef<(slug: string, animate?: boolean) => void>(() => {});
   const [sel, setSel] = useState<string | null>(null);
   const [q, setQ] = useState(''); // คำค้นในช่องค้นหาสถานี
@@ -70,14 +81,14 @@ export default function StationMap({
   // (ไม่ซูมออกแล้วซูมเข้า เพราะเวียนหัว) โดยเลื่อนศูนย์กลางให้หมุดอยู่กลางพื้นที่ที่ไม่ถูกแผงบัง
   const select = useCallback(
     (slug: string, animate = true) => {
-      const m = markers.find((x) => x.slug === slug);
+      const m = markers.find((x) => x.slug === slug) ?? dust.find((x) => x.slug === slug);
       const map = mapRef.current;
       if (!m || !map) return;
       map.focus(m.lat, m.lng, animate);
       setSel(slug);
       setListOpen(false); // แผงสถานีกับรายการอยู่ที่เดียวกัน: เลือกสถานีแล้วปิดรายการ
     },
-    [markers],
+    [markers, dust],
   );
   selectRef.current = select;
 
@@ -167,16 +178,44 @@ export default function StationMap({
         return;
       }
       mapRef.current = engine;
+      setEngineOn(engine);
       if (focus && markers.some((m) => m.slug === focus)) selectRef.current(focus, false);
     })();
     return () => {
       cancelled = true;
       engine?.destroy();
       mapRef.current = null;
+      setEngineOn(null);
       meEl.current = null;
       pins.current = {};
     };
   }, [markers, focus, googleKey, useGoogle]);
+
+  // สถานี DustBoy ทั้งหมด: ดึงหลังเปิดหน้า แผนที่กับสถานีหลักจึงไม่ต้องรอ (ดึงไม่ได้ = มีแต่สถานีหลักเหมือนเดิม)
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch('/api/dustboy', { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { stations?: DustboyStation[] } | null) => {
+        if (d?.stations) setDust(dustboyMarkers(d.stations, levels, cards));
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [levels, cards]);
+
+  useEffect(() => {
+    if (!engineOn || !dust.length) return;
+    const dots: PinSpec[] = dust.map((m) => {
+      const el = document.createElement('span');
+      el.className = 'map-dot' + (m.aqi === null ? ' is-empty' : '');
+      el.style.background = safe(m.level?.color, '#cbd5e1');
+      el.style.color = safe(m.level?.onColor, '#0f172a');
+      el.textContent = m.aqi === null ? '–' : String(m.aqi);
+      pins.current[m.slug] = el;
+      return { slug: m.slug, name: m.name, lat: m.lat, lng: m.lng, el };
+    });
+    engineOn.addDots(dots, (slug) => selectRef.current(slug));
+  }, [engineOn, dust]);
 
   // หมุดของสถานีที่เลือกเด่นขึ้น
   useEffect(() => {
@@ -192,9 +231,11 @@ export default function StationMap({
     return () => document.removeEventListener('keydown', onKey);
   }, [sel, close]);
 
-  const cur = sel ? markers.find((m) => m.slug === sel) ?? null : null;
+  const curMain = sel ? markers.find((m) => m.slug === sel) ?? null : null;
+  const cur = curMain ?? (sel ? dust.find((m) => m.slug === sel) ?? null : null);
   const shown = markers.filter((m) => matchesStationQuery(m, q));
   const shownNoCoords = noCoords.filter((m) => matchesStationQuery(m, q));
+  const shownDust = listOpen ? dust.filter((m) => matchesStationQuery(m, q)) : [];
 
   return (
     <div className={'map-layout' + (cur ? ' has-sel' : '') + (listOpen ? ' list-open' : '')}>
@@ -260,10 +301,11 @@ export default function StationMap({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && shown[0] && mapRef.current) {
+              const first = shown[0] ?? shownDust[0];
+              if (e.key === 'Enter' && first && mapRef.current) {
                 e.preventDefault();
                 setListOpen(false);
-                select(shown[0].slug);
+                select(first.slug);
               }
             }}
             placeholder="ค้นหาสถานี"
@@ -271,7 +313,7 @@ export default function StationMap({
             autoComplete="off"
           />
         </label>
-        {shown.length + shownNoCoords.length === 0 ? (
+        {shown.length + shownNoCoords.length + shownDust.length === 0 ? (
           <p className="map-none" role="status">
             ไม่พบสถานีที่ตรงกับ “{q.trim()}”
           </p>
@@ -317,7 +359,27 @@ export default function StationMap({
               </a>
             </li>
           ))}
+          {shownDust.slice(0, DUST_ROWS).map((m) => (
+            <li key={m.slug}>
+              <button type="button" className={'map-st map-st-btn' + (m.slug === sel ? ' is-current' : '')} title={m.name} onClick={() => select(m.slug)}>
+                <span className="map-st-aqi" style={{ background: safe(m.level?.color, '#e2e8f0'), color: safe(m.level?.onColor, '#475569') }}>
+                  {m.aqi ?? '–'}
+                </span>
+                <span className="map-st-text">
+                  <b>{m.name}</b>
+                  <small>DustBoy · {m.level ? m.level.text : 'ยังไม่มีข้อมูลล่าสุด'}</small>
+                </span>
+                <img className="map-st-logo" src={m.logo.src} alt={m.logo.alt} />
+              </button>
+            </li>
+          ))}
         </ul>
+        {shownDust.length ? (
+          <p className="map-dust-note">
+            {shownDust.length > DUST_ROWS ? `มีสถานี DustBoy อีก ${shownDust.length - DUST_ROWS} แห่ง พิมพ์ชื่อเพื่อค้นหา · ` : ''}
+            {DUST_CREDIT}
+          </p>
+        ) : null}
       </section>
       <section className="cal-card map-card" aria-label="แผนที่สถานี">
         <div ref={boxRef} className="map-box" role="application" aria-label="แผนที่สถานีตรวจวัดคุณภาพอากาศ"></div>
@@ -326,7 +388,7 @@ export default function StationMap({
             {mapErr}
           </p>
         ) : null}
-        {cur ? <StationPanel m={cur} onClose={close} /> : null}
+        {cur ? <StationPanel m={cur} hrefs={curMain?.hrefs} onClose={close} /> : null}
         {locMsg ? (
           <p className="map-locate-msg" role="status">
             {locMsg}
@@ -338,7 +400,8 @@ export default function StationMap({
 }
 
 // การ์ด AQI ของสถานีที่เลือก (หน้าตาเดียวกับการ์ดดัชนีคุณภาพอากาศหน้ารายละเอียด)
-function StationPanel({ m, onClose }: { m: MapMarker; onClose: () => void }) {
+// hrefs = สถานีที่มีหน้าของตัวเอง (DustBoy ไม่มี แสดงที่มาของข้อมูลแทนปุ่ม)
+function StationPanel({ m, hrefs, onClose }: { m: DustMarker; hrefs?: MapMarker['hrefs']; onClose: () => void }) {
   const c = m.card;
   const color = safe(c?.color, '#cbd5e1');
   const ink = safe(c?.ink, '#475569');
@@ -394,14 +457,18 @@ function StationPanel({ m, onClose }: { m: MapMarker; onClose: () => void }) {
       ) : (
         <p className="map-empty">ยังไม่มีข้อมูลล่าสุดของสถานีนี้</p>
       )}
-      <div className="map-panel-links">
-        <a href={m.hrefs.detail}>
-          <i className="fa-solid fa-chart-pie" aria-hidden="true"></i> รายละเอียด
-        </a>
-        <a href={m.hrefs.calendar}>
-          <i className="fa-solid fa-calendar-days" aria-hidden="true"></i> ปฏิทิน
-        </a>
-      </div>
+      {hrefs ? (
+        <div className="map-panel-links">
+          <a href={hrefs.detail}>
+            <i className="fa-solid fa-chart-pie" aria-hidden="true"></i> รายละเอียด
+          </a>
+          <a href={hrefs.calendar}>
+            <i className="fa-solid fa-calendar-days" aria-hidden="true"></i> ปฏิทิน
+          </a>
+        </div>
+      ) : (
+        <p className="map-dust-note">{DUST_CREDIT}</p>
+      )}
     </aside>
   );
 }

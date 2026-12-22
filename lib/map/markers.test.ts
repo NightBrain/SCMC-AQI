@@ -3,7 +3,7 @@ import { OFFICIAL_LEVELS } from '../config/defaults';
 import type { Station } from '../config/types';
 import { DEFAULT_TOPICS } from '../advice-topics';
 import { DEFAULT_ADVICE } from '../tiers';
-import { avgNoteFor, buildMarkers, matchesStationQuery, stationBase, validCoords } from './markers';
+import { avgNoteFor, buildMarkers, dustboyMarkers, levelCards, matchesStationQuery, stationBase, validCoords } from './markers';
 
 const cfg = { levels: OFFICIAL_LEVELS, advice: DEFAULT_ADVICE, topics: DEFAULT_TOPICS };
 
@@ -111,5 +111,22 @@ describe('station search on the map', () => {
   });
   it('no match', () => {
     expect(matchesStationQuery(one, 'lamphun')).toBe(false);
+  });
+});
+
+describe('dustboyMarkers', () => {
+  const base = { id: '5', name: 'รพ.สต.ทดสอบ', lat: 18.79, lng: 98.95, pm25: 20, avg: true, aqi: 38, stamp: '22/12/2026 08:00' };
+  const cards = levelCards(cfg);
+
+  it('ได้ระดับ การ์ด และคำอธิบายค่าเฉลี่ยตามค่าของสถานี', () => {
+    const [m] = dustboyMarkers([base], OFFICIAL_LEVELS, cards);
+    expect(m).toMatchObject({ slug: 'dustboy:5', aqi: 38, level: { text: OFFICIAL_LEVELS[1].text }, card: { pm25Avg: 20 } });
+    expect(m.card?.avgNote).toBe('ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ เวลา 08:00 น.');
+  });
+
+  it('ค่ารายชั่วโมงไม่เรียกว่าค่าเฉลี่ย และไม่มีค่า = ไม่มีการ์ด', () => {
+    const [hour, none] = dustboyMarkers([{ ...base, avg: false }, { ...base, id: '6', pm25: null, aqi: null }], OFFICIAL_LEVELS, cards);
+    expect(hour.card?.avgNote).toContain('ค่าปัจจุบัน ณ เวลา 08:00 น.');
+    expect(none).toMatchObject({ aqi: null, level: null, card: null });
   });
 });
