@@ -10,6 +10,7 @@ import './map-glass.css';
 // ปุ่มตำแหน่งของฉัน + ตัวการ์ตูนบนหน้าแผนที่
 import './map-me.css';
 import '../public-ui.css';
+import '../aos.css';
 
 const prompt = Prompt({
   preload: false,

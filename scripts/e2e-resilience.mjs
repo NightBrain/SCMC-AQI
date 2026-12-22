@@ -96,6 +96,36 @@ for (const p of PAGES) {
     check(!/s-maxage=\d{5,}/.test(cc) && /no-store|no-cache|max-age=0/.test(cc), `${p.name}: HTML cache-control is not long-lived (got "${cc}")`);
   }
 }
+// เอฟเฟกต์ AOS (lib/aos.ts) ต้องค่อย ๆ จางเข้าจริง ไม่ใช่กระโดดจากซ่อนเป็นแสดง ทั้งเปิดตรง ๆ และกดลิงก์จากหน้าแรก
+for (const [name, url, sel, click] of [
+  ['signage', '/', '.main-card'],
+  ['detail', '/detail', '.v3-aqi'],
+  ['detail (from the arrow on the home page)', '/', '.v3-aqi', '.details-link'],
+  ['map', '/map', '.map-legend'],
+]) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.addInitScript((s) => {
+    window.__op = [];
+    const f = () => {
+      const e = document.querySelector(s);
+      if (e) window.__op.push(+getComputedStyle(e).opacity);
+      if (window.__op.length < 400) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  }, sel);
+  await page.goto(base + url, { waitUntil: 'load' });
+  if (click) {
+    await page.waitForTimeout(2500);
+    await page.click(click);
+    await page.waitForURL('**/detail');
+  }
+  await page.waitForTimeout(3000);
+  const op = await page.evaluate(() => window.__op);
+  const mid = op.filter((o) => o > 0.05 && o < 0.95).length;
+  check(op[0] < 0.05 && mid >= 3 && op[op.length - 1] === 1, `${name}: AOS fades in smoothly (${mid} in-between frames, ends at ${op[op.length - 1]})`);
+  await ctx.close();
+}
 // 5) SEO: ข้อมูลที่ crawler อ่านได้จาก HTML ตรงๆ (ไม่ต้องรัน JS)
 {
   const meta = (html, attr, key) => {

@@ -6,5 +6,5 @@ export const dynamic = 'force-dynamic';
 
 // หน้าแรก = จอ signage ของสถานีหลัก
 export default function SignagePage() {
-  return <StationMarkup markup={MARKUP} />;
+  return <StationMarkup aos="home" markup={MARKUP} />;
 }

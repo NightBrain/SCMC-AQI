@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 const entries = [
   ['lib/legacy/entry-signage.ts', 'public/js/signage.js'],
   ['lib/legacy/entry-dashboard.ts', 'public/js/dashboard.js'],
+  ['lib/legacy/entry-aos.ts', 'public/js/aos.js'],
 ];
 for (const [entry, outfile] of entries) {
   await build({

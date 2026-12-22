@@ -380,7 +380,7 @@ export default function StationMap({
           </p>
         ) : null}
       </section>
-      <section className="cal-card map-card" aria-label="แผนที่สถานี">
+      <section className="cal-card map-card" suppressHydrationWarning aria-label="แผนที่สถานี">
         <div ref={boxRef} className="map-box" role="application" aria-label="แผนที่สถานีตรวจวัดคุณภาพอากาศ"></div>
         {mapErr ? (
           <p className="map-locate-msg" role="alert">

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import StationMap from '@/components/StationMap';
+import { AOS_SRC, aosMark } from '@/lib/aos';
 import { findStation, getSiteConfig } from '@/lib/config/store';
 import { loadReadings } from '@/lib/map/load';
 import { buildMarkers, levelCards, stationBase } from '@/lib/map/markers';
@@ -19,7 +20,7 @@ export default async function MapView({ slug }: { slug?: string }) {
   return (
     <main className="cal-page map-page map-glass">
       <header className="cal-head map-head">
-        <div className="cal-brand">
+        <div className="cal-brand" suppressHydrationWarning>
           <img className="cal-badge" src="/scmc-logo.png" alt="" width="44" height="44" />
           <div className="cal-brand-text">
             <h1 className="cal-brand-title">Air Quality Check <span className="cal-brand-by">by SCMC</span></h1>
@@ -33,7 +34,7 @@ export default async function MapView({ slug }: { slug?: string }) {
           {/* ปุ่มค้นหาสถานี + ตำแหน่งของฉัน (StationMap วางปุ่มลงช่องนี้) */}
           <div className="map-tools" id="map-tools"></div>
         </div>
-        <div className="cal-actions">
+        <div className="cal-actions" suppressHydrationWarning>
           <a className="cal-btn" href={base || '/'} aria-label="กลับหน้าแรก" title="กลับหน้าแรก">
             <i className="fa-solid fa-house" aria-hidden="true"></i>
           </a>
@@ -49,7 +50,7 @@ export default async function MapView({ slug }: { slug?: string }) {
       <h2 className="map-sr">แผนที่สถานี</h2>
       <StationMap markers={onMap} noCoords={noCoords} focus={current?.slug} googleKey={googleKey} levels={cfg.levels.map((l) => ({ max: l.max }))} cards={levelCards(cfg)} />
 
-      <ul className="cal-legend map-legend" aria-label="คำอธิบายสีของหมุด">
+      <ul className="cal-legend map-legend" suppressHydrationWarning aria-label="คำอธิบายสีของหมุด">
         {cfg.levels.map((l) => (
           <li key={l.id}>
             <span className="cal-dot" style={{ background: l.color }} aria-hidden="true"></span>
@@ -61,6 +62,9 @@ export default async function MapView({ slug }: { slug?: string }) {
         สีของหมุดคือระดับ AQI ล่าสุดของแต่ละสถานี ·{' '}
         {googleKey ? 'พื้นแผนที่ © Google (ผู้ใช้จะโหลดแผนที่จาก Google Maps)' : 'พื้นแผนที่ © OpenStreetMap contributors (ผู้ใช้จะโหลดภาพแผนที่จาก openstreetmap.org)'}
       </p>
+      {/* AOS ใส่ data-aos ให้ชิ้นที่มี suppressHydrationWarning ก่อน React เริ่มทำงาน */}
+      <script dangerouslySetInnerHTML={{ __html: aosMark('map') }} />
+      <script src={AOS_SRC} />
     </main>
   );
 }

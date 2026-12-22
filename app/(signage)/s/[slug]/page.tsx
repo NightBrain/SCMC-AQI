@@ -15,5 +15,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // จอ signage ของสถานี /s/<slug> (ไม่มีหรือปิดอยู่ = 404)
 export default async function StationSignagePage({ params }: Props) {
   const { slug } = await params;
-  return <StationMarkup markup={MARKUP} slug={slug} />;
+  return <StationMarkup aos="home" markup={MARKUP} slug={slug} />;
 }

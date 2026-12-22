@@ -1619,8 +1619,9 @@
 .weather-label { color: var(--text-1, #0f172a); font-weight: 700; }
 
 /* โหลดหน้าแรก: ยังไม่มีข้อมูลระดับ ปิด transition ไว้ ไม่ให้ตัวเลข AQI / พื้นหลังค่อย ๆ เปลี่ยนจากสีฟ้าเริ่มต้น
-   (dashboard.ts ใส่ .theme-ready หลังทาสีชุดแรก จากนั้นเปลี่ยนสถานี/อัปเดตค่ายังเปลี่ยนสีแบบนุ่มนวลเหมือนเดิม) */
-html:not(.theme-ready) *,
+   (dashboard.ts ใส่ .theme-ready หลังทาสีชุดแรก จากนั้นเปลี่ยนสถานี/อัปเดตค่ายังเปลี่ยนสีแบบนุ่มนวลเหมือนเดิม)
+   เว้นชิ้นที่ AOS กำลังเล่น (lib/aos.ts): ช่วงนั้นมี transition แค่ opacity / transform สีจึงไม่ค่อย ๆ เปลี่ยน */
+html:not(.theme-ready) *:not([data-aos]),
 html:not(.theme-ready) *::before,
 html:not(.theme-ready) *::after {
     transition: none !important;

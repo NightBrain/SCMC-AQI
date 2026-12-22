@@ -13,6 +13,7 @@ import './detail/layout-v3.css';
 // ธีม glass morphism ของเลย์เอาต์ v3 (ทดลอง) — ลบบรรทัดนี้เพื่อย้อนกลับเป็นการ์ดขาวทึบ
 import './detail/glass-v3.css';
 import '../public-ui.css';
+import '../aos.css';
 
 const prompt = Prompt({
   preload: false,

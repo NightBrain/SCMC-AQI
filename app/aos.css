@@ -1,0 +1,9 @@
+/* เอฟเฟกต์ AOS (lib/aos.ts) ระยะเลื่อนสั้นกว่าค่าเริ่มต้น 100px ให้ดูนุ่มและไม่เกิดแถบเลื่อนชั่วคราว */
+@import 'aos/dist/aos.css';
+
+html [data-aos='fade-up'][data-aos='fade-up'] { transform: translate3d(0, 28px, 0); }
+html [data-aos='fade-down'][data-aos='fade-down'] { transform: translate3d(0, -28px, 0); }
+html [data-aos][data-aos][data-aos].aos-animate:not([data-aos='appear']) { transform: translate3d(0, 0, 0); }
+/* จางเข้าอย่างเดียว ไม่แตะ transform: ชิ้นที่จัดกึ่งกลางด้วย transform และกล่องแผนที่ */
+[data-aos='appear'] { opacity: 0; transition-property: opacity; }
+[data-aos='appear'].aos-animate { opacity: 1; }

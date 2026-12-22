@@ -7,5 +7,5 @@ export const dynamic = 'force-dynamic';
 
 // หน้ารายละเอียดของสถานีหลัก
 export default function DashboardPage() {
-  return <StationMarkup markup={MARKUP} />;
+  return <StationMarkup aos="detail" markup={MARKUP} />;
 }
