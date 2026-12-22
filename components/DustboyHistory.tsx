@@ -25,6 +25,11 @@ export default function DustboyHistory({ id, initial, fetched }: { id: string; i
           return;
         }
         setS(next);
+        if (next.state === 'needed') {
+          // เว็บถูกเปิดใหม่ระหว่างดึง (เช่น deploy) งานเดิมหายไปแล้ว: สั่งดึงใหม่
+          timer = setTimeout(() => step('POST'), POLL_MS);
+          return;
+        }
         if (next.state !== 'loading') return;
       } catch {
         if (stop) return; // เน็ตหลุดชั่วคราว: ถามใหม่รอบหน้า
