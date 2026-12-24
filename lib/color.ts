@@ -12,11 +12,14 @@ export function isVeryLight(hex: string): boolean {
 }
 
 // ตัวเลขสีระดับต้องมีเส้นขอบตัวหนังสือหรือไม่: เฉพาะสีสว่างมากอย่างเหลือง ที่บนพื้นขาวแทบมองไม่เห็น
-// สีอื่น (ฟ้า/เขียว/ส้ม/แดง) ไม่มีขอบ (หน้าตาขอบ: CSS .num-outline = สีน้ำตาล 2px)
+// สีอื่น (ฟ้า/เขียว/ส้ม/แดง) ไม่มีขอบ (หน้าตาขอบ: CSS .num-outline = สีน้ำตาลเส้นบาง)
 export function needsOutline(hex: string): boolean {
   if (String(hex).replace('#', '').length !== 6) return false;
   return isVeryLight(hex);
 }
+
+// สีเส้นขอบของสีเหลือง (ค่าเดียวกับ .num-outline ใน CSS) ใช้กับหน้ายิ้มที่วาดด้วย SVG
+export var OUTLINE_COLOR = '#6f4413';
 
 // สีตัวหนังสือบนสีระดับเป็นขาวหรือไม่ (รองรับทั้ง 'white' แบบเดิมและรหัสสี)
 export function isWhite(c: string): boolean {

@@ -1,6 +1,6 @@
 // ตรรกะบริสุทธิ์ของหน้า /detail
 import { AQI_LEVELS, levelsToConfig } from './aqi-levels';
-import { isVeryLight } from './color';
+import { OUTLINE_COLOR, isVeryLight } from './color';
 import { DEFAULT_TOPICS } from './advice-topics';
 import type { Advice, AdviceTopic, LevelConfig } from './config/types';
 
@@ -22,8 +22,8 @@ export type PollutantStatus = { text: string; color: string; pct: number; level:
 // tier ของหน้า /detail สร้างจากระดับ AQI + คำแนะนำ (ค่าเริ่มต้น = เกณฑ์ทางการ หรือค่าที่ตั้งในหลังบ้าน)
 // color = สีของระดับ, light = สีเข้มของระดับ (ink) ใช้กับตัวหนังสือบนพื้นขาว, onColor = สีตัวหนังสือบนพื้นสีของระดับ
 function face(fill: string, feat: string, mouth: string, rim?: string): string {
-    return '<svg viewBox="0 0 80 80" width="100%" height="100%"><circle cx="40" cy="40" r="' + (rim ? '37' : '38') + '" fill="' + fill + '"'
-        + (rim ? ' stroke="' + rim + '" stroke-width="2.5"' : '') + '/>'
+    return '<svg viewBox="0 0 80 80" width="100%" height="100%"><circle cx="40" cy="40" r="38" fill="' + fill + '"'
+        + (rim ? ' stroke="' + rim + '" stroke-width="2" vector-effect="non-scaling-stroke"' : '') + '/>'
         + mouth.replace(/FEAT/g, feat) + '</svg>';
 }
 var EYES = '<circle cx="28" cy="32" r="5" fill="FEAT"/><circle cx="52" cy="32" r="5" fill="FEAT"/>';
@@ -37,10 +37,10 @@ var FACES = [
     '<path d="M22 30 L34 38 M34 30 L22 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M46 30 L58 38 M58 30 L46 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M26 56 Q40 46 54 56" stroke="FEAT" stroke-width="5" fill="none" stroke-linecap="round"/>'
 ];
 
-// หน้าตาของระดับ (index = LevelConfig.face): สีอ่อนมาก (เช่นเหลือง) ใช้ตา/ปากและขอบสีเข้มของระดับ ให้มองเห็นบนพื้นขาว
-export function tierFace(index: number, color: string, ink: string): string {
+// หน้าตาของระดับ (index = LevelConfig.face): สีอ่อนมาก (เช่นเหลือง) ใช้ตา/ปากและขอบสีน้ำตาลเดียวกับขอบตัวเลข ให้มองเห็นบนพื้นขาว
+export function tierFace(index: number, color: string): string {
     var light = isVeryLight(color);
-    return face(color, light ? ink : '#fff', FACES[Math.min(Math.max(index, 0), FACES.length - 1)], light ? ink : undefined);
+    return face(color, light ? OUTLINE_COLOR : '#fff', FACES[Math.min(Math.max(index, 0), FACES.length - 1)], light ? OUTLINE_COLOR : undefined);
 }
 
 // คำแนะนำเริ่มต้น (กิจกรรมกลางแจ้ง / หน้ากาก / การระบายอากาศ) ของแต่ละระดับ
@@ -59,7 +59,7 @@ export function buildTiers(levels: LevelConfig[], advice: Advice[], topics?: Adv
         return {
             max: l.max, light: l.ink, color: l.color, onColor: l.onColor, text: l.text,
             advice: tp.map(function (t) { return a[t.id] || ''; }),
-            face: tierFace(l.face, l.color, l.ink)
+            face: tierFace(l.face, l.color)
         };
     });
 }
@@ -110,12 +110,13 @@ export function getPollutantStatus(type: PollutantType, raw: unknown): Pollutant
 
 // ระดับของการ์ดสภาพอากาศ (ไม่มีเกณฑ์ทางการ ใช้ช่วงความสบายของแอปเอง) ใช้ทั้งสีการ์ด ข้อความใต้ตัวเลข และตารางใน popup
 // อุณหภูมิ น้ำเงิน → เขียว → เหลือง → ส้ม → แดง, ความชื้น ส้ม(แห้ง) → เขียว(กำลังดี) → ฟ้า(ชื้น)
-export type WeatherLevel = { text: string; color: string; range: string };
+// ink = สีเข้มสำหรับไอคอน/กราฟ เมื่อ color อ่อนเกินกว่าจะเห็นบนพื้นขาว (ตัวเลขใช้ color ตรง ๆ)
+export type WeatherLevel = { text: string; color: string; range: string; ink?: string };
 
 export var TEMP_LEVELS: WeatherLevel[] = [
     { text: 'เย็นสบาย', color: '#0284c7', range: 'ต่ำกว่า 22' },
     { text: 'สบายกำลังดี', color: '#16a34a', range: '22 – 27.9' },
-    { text: 'อุ่น', color: '#ca8a04', range: '28 – 33' },
+    { text: 'อุ่น', color: '#FFFF00', ink: '#ca8a04', range: '28 – 33' },
     { text: 'ร้อน', color: '#ea580c', range: '33.1 – 37.9' },
     { text: 'ร้อนจัด', color: '#dc2626', range: '38 ขึ้นไป' }
 ];

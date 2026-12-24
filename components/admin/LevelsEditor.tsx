@@ -192,7 +192,7 @@ export default function LevelsEditor({ initial, official, initialHealth, officia
               <button type="button" className="level-toggle" aria-expanded={open.has(l.id)} aria-controls={'level-body-' + l.id} onClick={() => toggle(l.id)}>
                 <svg className="level-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 <span className="level-no">ระดับที่ {i + 1}</span>
-                <span className="level-mini-face" dangerouslySetInnerHTML={{ __html: tierFace(l.face, HEX_RE.test(l.color) ? l.color : '#cccccc', HEX_RE.test(l.ink) ? l.ink : '#333333') }} />
+                <span className="level-mini-face" dangerouslySetInnerHTML={{ __html: tierFace(l.face, HEX_RE.test(l.color) ? l.color : '#cccccc') }} />
                 <span className="level-pill" style={{ background: l.color, color: l.onColor }}>{l.text || '—'}</span>
                 <span className="level-range">AQI {Number.isFinite(l.max) ? rangeText(maxes, i) : '?'}</span>
               </button>
@@ -207,7 +207,7 @@ export default function LevelsEditor({ initial, official, initialHealth, officia
             </div>
             <div className="level-body" id={'level-body-' + l.id}>
             <div className="level-preview">
-              <span className="level-face" dangerouslySetInnerHTML={{ __html: tierFace(l.face, HEX_RE.test(l.color) ? l.color : '#cccccc', HEX_RE.test(l.ink) ? l.ink : '#333333') }} />
+              <span className="level-face" dangerouslySetInnerHTML={{ __html: tierFace(l.face, HEX_RE.test(l.color) ? l.color : '#cccccc') }} />
               <span className="level-pill" style={{ background: l.color, color: l.onColor }}>{l.text || '—'}</span>
               <b className="level-num" style={{ color: l.ink }}>{Number.isFinite(l.max) ? l.max : '?'}</b>
             </div>
@@ -240,7 +240,7 @@ export default function LevelsEditor({ initial, official, initialHealth, officia
                       aria-label={FACE_NAMES[f]}
                       className={'face-opt' + (l.face === f ? ' is-on' : '')}
                       onClick={() => set(i, 'face', String(f))}
-                      dangerouslySetInnerHTML={{ __html: tierFace(f, HEX_RE.test(l.color) ? l.color : '#cccccc', HEX_RE.test(l.ink) ? l.ink : '#333333') }}
+                      dangerouslySetInnerHTML={{ __html: tierFace(f, HEX_RE.test(l.color) ? l.color : '#cccccc') }}
                     />
                   ))}
                 </div>

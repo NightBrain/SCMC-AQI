@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
-import { TIERS, allZeroSeries, buildTiers, getPollutantStatus, getTier, humStatus, pm10Slot, tempStatus, type PollutantType, type Tier } from '../tiers';
+import { TIERS, allZeroSeries, buildTiers, getPollutantStatus, getTier, humStatus, pm10Slot, tempStatus, type PollutantType, type Tier, type WeatherLevel } from '../tiers';
 import { applyTextZoomCompensation } from './text-zoom';
 import { METRIC_INFO } from './metric-info';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
@@ -98,6 +98,8 @@ export function startDashboard(): () => void {
       document.documentElement.style.setProperty('--theme-color', tier.color);
       document.documentElement.style.setProperty('--theme-text-light', tier.light);
       document.documentElement.style.setProperty('--theme-on', tier.onColor);
+      // ไอคอนใช้สีระดับตรง ๆ สีเหลืองมีเส้นขอบ (.theme-outline ใน detail.css)
+      document.documentElement.classList.toggle('theme-outline', needsOutline(tier.color));
       // ตัวเลข AQI / PM2.5 เฉลี่ย ใช้สีระดับตรง ๆ (ชุดเดียวกับการ์ดค่ารายชั่วโมง) สีที่กลืนกับพื้นขาวมีเส้นขอบสีเข้มของระดับ
       setNumColor($q('.hero-nums'), tier.color, tier.light);
       // ทาสีชุดแรกเสร็จแล้วค่อยเปิด transition (ก่อนหน้านี้ปิดไว้ ไม่ให้ตัวเลข/พื้นหลังค่อย ๆ เปลี่ยนจากสีฟ้าเริ่มต้นตอนเปิดหน้า)
@@ -146,12 +148,12 @@ export function startDashboard(): () => void {
       var temp = Number(data.temp);
       $('val-temp').innerText = isNaN(temp) ? '--' : temp.toFixed(1);
       var ts = tempStatus(data.temp);
-      setCardColor('temp', ts ? ts.color : null);
+      setCardColor('temp', ts);
 
       var hum = Number(data.hum);
       $('val-hum').innerText = isNaN(hum) ? '--' : String(Math.round(hum));
       var hs = humStatus(data.hum);
-      setCardColor('hum', hs ? hs.color : null);
+      setCardColor('hum', hs);
 
       var ws = (data.wind_speed !== undefined && data.wind_speed !== '-') ? data.wind_speed : data.ws;
       var wsNum = Number(ws);
@@ -271,11 +273,17 @@ export function startDashboard(): () => void {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStatValues);
 
   // การ์ดสภาพอากาศที่เปลี่ยนสีตามค่า: ไม่มีค่า (null) = กลับไปใช้สีประจำการ์ดใน CSS
-  function setCardColor(metric: string, color: string | null) {
+  function setCardColor(metric: string, lv: WeatherLevel | null) {
       var card = $q('.weather-grid [data-metric="' + metric + '"]');
       if (!card) return;
-      if (color) card.style.setProperty('--cx', color);
-      else card.style.removeProperty('--cx');
+      if (lv) {
+          card.style.setProperty('--cx', lv.ink || lv.color);
+          setNumColor(card, lv.color, lv.ink || lv.color);
+      } else {
+          card.style.removeProperty('--cx');
+          card.style.removeProperty('--num');
+          card.classList.remove('num-outline');
+      }
   }
 
   // สีตัวเลขตามระดับ: --num = สีระดับ, --num-line = เส้นขอบตัวหนังสือ (สีเข้มของระดับ) เฉพาะสีที่กลืนกับพื้นขาว
@@ -598,6 +606,10 @@ export function startDashboard(): () => void {
       var infoCard = $q('[data-metric="' + key + '"]');
       var infoColor = infoCard ? getComputedStyle(infoCard).getPropertyValue('--cx').trim() : '';
       metricModal.style.setProperty('--mc', infoColor || info.color);
+      // ตัวเลขค่าล่าสุดใช้สีเดียวกับตัวเลขบนการ์ด (สีตามเกณฑ์ตรง ๆ)
+      var infoNum = infoCard ? infoCard.style.getPropertyValue('--num').trim() : '';
+      metricModal.style.setProperty('--num', infoNum || infoColor || info.color);
+      metricModal.classList.toggle('num-outline', needsOutline(infoNum));
       var svgIcon = key === 'pm25' ? $q('[data-metric="pm25"] .pm25-icon') : null;
       $('metric-modal-icon').innerHTML = svgIcon ? svgIcon.outerHTML : '<i class="fa-solid ' + info.icon + '"></i>';
       $('metric-modal-title').innerText = info.title;

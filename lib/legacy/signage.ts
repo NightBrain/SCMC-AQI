@@ -3,7 +3,7 @@
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
-import { isVeryLight, isWhite, needsOutline } from '../color';
+import { OUTLINE_COLOR, isVeryLight, isWhite, needsOutline } from '../color';
 import { avgNoteFor } from '../avg-note';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
 import { isPreview, listenPreview } from './preview';
@@ -93,14 +93,14 @@ function getThermometerIcon(color: string): string {
   );
 }
 
-function getAqiIcon(color: string, type: string, ink?: string): string {
+function getAqiIcon(color: string, type: string): string {
   var mouth = type === 'happy' ? 'M30 70 Q50 85 70 70' : 'M30 80 Q50 65 70 80';
-  // สีสว่างมาก: ตา/ปากใช้สีเข้มของระดับ และมีขอบสีเข้ม จึงมองเห็นบนการ์ดที่อมสีเดียวกัน
-  var light = !!ink && isVeryLight(color);
-  var feat = light ? ink : 'white';
-  var rim = light ? ' stroke="' + ink + '" stroke-width="3"' : '';
+  // สีสว่างมาก: ตา/ปากและขอบใช้สีน้ำตาลเดียวกับขอบตัวเลข จึงมองเห็นบนการ์ดที่อมสีเดียวกัน
+  var light = isVeryLight(color);
+  var feat = light ? OUTLINE_COLOR : 'white';
+  var rim = light ? ' stroke="' + OUTLINE_COLOR + '" stroke-width="2" vector-effect="non-scaling-stroke"' : '';
   return (
-    '<svg viewBox="0 0 100 100" style="width:100%; height:100%;"><circle cx="50" cy="50" r="' + (light ? 47.5 : 48) + '" fill="' +
+    '<svg viewBox="0 0 100 100" style="width:100%; height:100%;"><circle cx="50" cy="50" r="48" fill="' +
     color +
     '"' + rim + ' /><circle cx="33" cy="40" r="6" fill="' + feat + '" /><circle cx="67" cy="40" r="6" fill="' + feat + '" /><path d="' +
     mouth +
@@ -222,7 +222,7 @@ function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   var footer = document.querySelector('.footer-info') as HTMLElement | null;
   if (footer) footer.style.color = isWhite(textOnColor) ? '#fff' : 'var(--tier-text, ' + textOnColor + ')';
 
-  $('status-icon').innerHTML = getAqiIcon(color, type, level.ink);
+  $('status-icon').innerHTML = getAqiIcon(color, type);
   $('weather-icon-box').innerHTML = getThermometerIcon(tempColor);
   var labels = document.querySelectorAll('.aqi-label');
   for (var li = 0; li < labels.length; li++) (labels[li] as HTMLElement).style.color = level.ink;

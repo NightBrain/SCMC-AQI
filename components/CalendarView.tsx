@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation';
 import { getAirSnapshot } from '@/lib/air-service';
+import { needsOutline } from '@/lib/color';
 import { sourceCredit } from '@/lib/air-sources';
 import StationCombo from '@/components/StationCombo';
 import { monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
 import type { DayStat } from '@/lib/history/daily';
-import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, metricOf, paintFor, parseMetric, type Metric } from '@/lib/history/metrics';
+import { availableMetrics, CALENDAR_METRICS, formatValue, legendFor, metricOf, paintFor, parseMetric, type Metric, type PaintCtx } from '@/lib/history/metrics';
 import { loadMonth } from '@/lib/history/month';
 import { SOURCE_LOGOS, sourceKindForLogo } from '@/lib/source-logo';
 import { dayTicks, defaultOn, layoutTrend, trendCharts, trendStats, type Box, type TrendChart } from '@/lib/history/trend';
@@ -196,7 +197,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
 
         {vals.length > 0 ? (
           <p className="cal-summary">
-            มีข้อมูล <b>{vals.length}</b> วัน · {metric.label} เฉลี่ย <b>{formatValue({ ...metric, dec: Math.max(metric.dec, 1) } as Metric, avg!)}</b>
+            มีข้อมูล <b>{vals.length}</b> วัน · {metric.label} เฉลี่ย <b {...numProps(metric, avg!, ctx)}>{formatValue({ ...metric, dec: Math.max(metric.dec, 1) } as Metric, avg!)}</b>
             {metric.unit ? ' ' + metric.unit : ''}
           </p>
         ) : (
@@ -225,7 +226,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
         {selDay ? <DayPanel day={selDay} stat={byDay.get(selDay)!} ctx={ctx} closeHref={hrefFor(slug, month)} /> : null}
       </section>
 
-      {charts.length > 0 ? <MultiChart charts={charts} month={month} sel={selDay ? +selDay.slice(8) : 0} /> : null}
+      {charts.length > 0 ? <MultiChart charts={charts} month={month} sel={selDay ? +selDay.slice(8) : 0} ctx={ctx} /> : null}
       </div>
 
       <p className="cal-note">
@@ -245,8 +246,17 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   );
 }
 
+// ตัวเลขค่าใช้สีตามเกณฑ์ของค่านั้น สีเหลืองมีเส้นขอบ (.num-outline ใน calendar.css)
+function numColor(m: Metric, v: number | null, ctx: PaintCtx): string {
+  return (m.kind !== 'weather' && v !== null && paintFor(m, v, ctx)?.background) || '';
+}
+function numProps(m: Metric, v: number | null, ctx: PaintCtx, base = '') {
+  const color = numColor(m, v, ctx);
+  return { className: (base + (needsOutline(color) ? ' num-outline' : '')).trim() || undefined, style: color ? { color } : undefined };
+}
+
 // รายละเอียดของวันที่เลือก: ทุกค่าที่มีของวันนั้น (ลิงก์ธรรมดา ไม่ต้องใช้ JS)
-function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: DayStat; ctx: import('@/lib/history/metrics').PaintCtx; closeHref: string }) {
+function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: DayStat; ctx: PaintCtx; closeHref: string }) {
   const [y, m, d] = day.split('-').map(Number);
   return (
     <section className="cal-day" aria-label={`ค่าทั้งหมดของวันที่ ${d} ${THAI_MONTHS[m - 1]} ${y + 543}`}>
@@ -267,7 +277,7 @@ function DayPanel({ day, stat, ctx, closeHref }: { day: string; stat: DayStat; c
             <li key={mt.key} className="cal-day-item">
               <span className="cal-day-label">{mt.label}</span>
               <span className="cal-day-val">
-                <b>{formatValue(mt, v)}</b>
+                <b {...numProps(mt, v, ctx)}>{formatValue(mt, v)}</b>
                 {mt.unit ? <small> {mt.unit}</small> : null}
               </span>
               {paint?.label ? (
@@ -311,7 +321,7 @@ for(i=0;i<chips.length;i++){S[chips[i].getAttribute('data-k')].on=chips[i].getAt
 function xOf(d){var w=D.w-D.l-D.r;return D.n>1?D.l+(d-1)/(D.n-1)*w:D.l+w/2;}
 function show(d){var k,v,el;
 for(i=0;i<chips.length;i++){k=chips[i].getAttribute('data-k');s=S[k];el=chips[i].querySelector('.cal-mc-v');
-v=d?s.vals[d-1]:null;el.textContent=d?(v===null?'–':v.toFixed(s.dec)):s.avg;
+v=d?s.vals[d-1]:null;el.textContent=d?(v===null?'–':v.toFixed(s.dec)):s.avg;el.style.color=s.cols[d||0].c;el.className='cal-mc-v'+(s.cols[d||0].o?' num-outline':'');
 if(d&&s.on&&v!==null){s.dot.setAttribute('d','M'+xOf(d)+' '+(D.t+D.h-(v-s.lo)/((s.hi-s.lo)||1)*D.h)+'h0');s.dot.style.display='';}else{s.dot.style.display='none';}}
 when.textContent=d?d+' '+D.month:'ค่าเฉลี่ยทั้งเดือน';
 if(d){x.setAttribute('x1',xOf(d));x.setAttribute('x2',xOf(d));x.style.display='';}else{x.style.display='none';}}
@@ -326,7 +336,7 @@ for(i=0;i<chips.length;i++){(function(b){b.onclick=function(){toggle(b);};})(chi
 });`;
 
 // กราฟรวมหลายเส้นของทั้งเดือน (SVG ที่เซิร์ฟเวอร์วาด) แต่ละเส้นปรับสเกลตามช่วงค่าของตัวเอง กรองเส้นได้จากปุ่ม
-function MultiChart({ charts, month, sel }: { charts: TrendChart[]; month: string; sel: number }) {
+function MultiChart({ charts, month, sel, ctx }: { charts: TrendChart[]; month: string; sel: number; ctx: PaintCtx }) {
   const on = defaultOn(charts.map((c) => c.metric.key));
   const n = charts[0].values.length;
   const monthTitle = thaiMonthTitle(month);
@@ -345,8 +355,15 @@ function MultiChart({ charts, month, sel }: { charts: TrendChart[]; month: strin
     n,
     sel,
     month: monthTitle,
-    series: charts.map((c) => ({ k: c.metric.key, dec: c.metric.dec, color: c.color, lo: c.lo, hi: c.hi, vals: c.values, avg: trendStats(c).avg })),
+    series: charts.map((c) => ({ k: c.metric.key, dec: c.metric.dec, color: c.color, lo: c.lo, hi: c.hi, vals: c.values, avg: trendStats(c).avg, cols: [] as Array<{ c: string; o: boolean }> })),
   };
+  // สีของตัวเลขบนปุ่ม: ลำดับ 0 = ค่าเฉลี่ยทั้งเดือน, 1.. = วันที่ (o = ต้องมีเส้นขอบ)
+  data.series.forEach((s, i) => {
+    s.cols = [charts[i].avg, ...charts[i].values].map((v) => {
+      const c = numColor(charts[i].metric, v, ctx);
+      return { c, o: needsOutline(c) };
+    });
+  });
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return (
     <section className="cal-card cal-mc" aria-labelledby="cal-mc-title">
@@ -368,7 +385,7 @@ function MultiChart({ charts, month, sel }: { charts: TrendChart[]; month: strin
                 <line x1="2" x2="20" y1="4" y2="4" stroke={c.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={c.dash || undefined} />
               </svg>
               <span className="cal-mc-label">{c.metric.label}</span>
-              <b className="cal-mc-v">{shown}</b>
+              <b {...numProps(c.metric, sel ? c.values[sel - 1] : c.avg, ctx, 'cal-mc-v')}>{shown}</b>
               {c.metric.unit ? <small>{c.metric.unit}</small> : null}
             </button>
           );

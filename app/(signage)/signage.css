@@ -745,5 +745,5 @@
 /* เว้นระยะตัวอักษรให้ขอบหนาของแต่ละตัวไม่ชนกัน */
 #aqi-value.num-outline, #pm25-value.num-outline { letter-spacing: 0.07em; margin-right: -0.07em; }
 
-/* เส้นขอบตัวเลข (มีเฉพาะตัวเลขสีเหลือง ดู needsOutline): สีน้ำตาล หนา 2px นอกตัวอักษร */
-#aqi-value.num-outline, #pm25-value.num-outline { -webkit-text-stroke: 4px #8a5a1c; paint-order: stroke fill; }
+/* เส้นขอบตัวเลข (มีเฉพาะตัวเลขสีเหลือง ดู needsOutline): สีน้ำตาลเส้นบาง 1.75px นอกตัวอักษร */
+#aqi-value.num-outline, #pm25-value.num-outline { -webkit-text-stroke: 3.5px #6f4413; paint-order: stroke fill; }

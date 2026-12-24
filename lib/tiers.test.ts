@@ -138,7 +138,7 @@ describe('weather card levels', () => {
   test('temperature bands match the card hint (22 / 33 °C)', () => {
     expect(tempStatus(21.9)).toMatchObject({ text: 'เย็นสบาย', color: '#0284c7' });
     expect(tempStatus(23)).toMatchObject({ text: 'สบายกำลังดี', color: '#16a34a' });
-    expect(tempStatus(33)).toMatchObject({ text: 'อุ่น', color: '#ca8a04' });
+    expect(tempStatus(33)).toMatchObject({ text: 'อุ่น', color: '#FFFF00', ink: '#ca8a04' });
     expect(tempStatus(33.1)).toMatchObject({ text: 'ร้อน', color: '#ea580c' });
     expect(tempStatus(38)).toMatchObject({ text: 'ร้อนจัด', color: '#dc2626' });
   });

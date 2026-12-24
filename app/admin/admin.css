@@ -294,6 +294,7 @@ body.admin { overflow-x: clip; }
 .badge-src-air4thai { background: #cffafe; color: #155e75; }
 .aqi-now { display: inline-flex; align-items: center; gap: 0.6rem; }
 .aqi-now b { font-size: 1.4rem; line-height: 1; }
+.aqi-now b.num-outline { -webkit-text-stroke: 3.5px #6f4413; paint-order: stroke fill; letter-spacing: 0.05em; }
 .link-list { padding-left: 1.2rem; }
 
 /* ---------- ตาราง: ค้นหา / ตัวกรอง / แบ่งหน้า ---------- */

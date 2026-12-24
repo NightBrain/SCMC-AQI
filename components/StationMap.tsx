@@ -3,6 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { needsOutline } from '@/lib/color';
 import type { DustboyStation } from '@/lib/dustboy';
 import { DUSTBOY_CREDIT } from '@/lib/source-logo';
 import { dustboyMarkers, matchesStationQuery, type DustMarker, type LevelCard, type MapMarker } from '@/lib/map/markers';
@@ -406,7 +407,7 @@ function StationPanel({ m, hrefs, onClose }: { m: DustMarker; hrefs?: MapMarker[
   const color = safe(c?.color, '#cbd5e1');
   const ink = safe(c?.ink, '#475569');
   return (
-    <aside className="map-panel" role="dialog" aria-label={'ดัชนีคุณภาพอากาศ ' + m.name} style={{ ['--lv' as string]: color, ['--ink' as string]: ink }}>
+    <aside className={'map-panel' + (needsOutline(color) ? ' num-outline' : '')} role="dialog" aria-label={'ดัชนีคุณภาพอากาศ ' + m.name} style={{ ['--lv' as string]: color, ['--ink' as string]: ink }}>
       <div className="map-sheet-handle" aria-hidden="true" />
       <button type="button" className="map-panel-x" onClick={onClose} aria-label="ปิด" title="ปิด">
         <i className="fa-solid fa-xmark" aria-hidden="true"></i>
