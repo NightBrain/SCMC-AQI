@@ -24,7 +24,7 @@ cp .env.example .env   # แล้วใส่ DB_PASSWORD / SESSION_SECRET (ค
 docker compose up -d --build
 ```
 
-compose มี 3 container: `scmc-aqi` (เว็บ), `scmc-aqi-db` (PostgreSQL 17 ของหลังบ้าน เก็บข้อมูลใน volume `pgdata` ไม่เปิด port ออกนอก) และ `scmc-aqi-db-backup` (สำรองฐานข้อมูล)
+compose มี 4 container: `app` (เว็บ Next.js), `scmc-aqi-web` (nginx ที่รับคน), `scmc-aqi-db` (PostgreSQL 17 ของหลังบ้าน เก็บข้อมูลใน volume `pgdata` ไม่เปิด port ออกนอก) และ `scmc-aqi-db-backup` (สำรองฐานข้อมูล)
 
 เปิด `http://<server>:6500/` (หมายเหตุ: Docker เปิด port ผ่าน iptables โดยตรง กฎของ `ufw` อาจไม่มีผล
 ถ้าไม่อยากเปิดออกอินเทอร์เน็ต ให้ผูกกับ `127.0.0.1` แล้วให้ reverse proxy รับหน้าด่านแทน)
@@ -56,8 +56,10 @@ HTTPS / โดเมน: ไม่ได้รวมมาให้ ใช้ re
 push เข้า `main` → Jenkins (เช็กทุก 1 นาที) build ตรวจชนิดข้อมูล และรันเทสต์ตาม `Dockerfile` → ผ่านแล้วส่ง image เข้า Registry (`10.155.55.16:5000`) แล้วสั่งทาง SSH ให้ `scripts/deploy.sh` บน server ดึง image นั้นไปเปิด
 เปลี่ยนรุ่น Node: แก้ใน `Dockerfile` ที่เดียว ไม่ต้องแก้ Jenkins
 server ไม่ได้ build เอง เพราะ build ใช้ RAM ราว 1 GB ถ้าทำบน server เล็กที่มีเว็บอื่นอยู่ด้วยจะทำให้ทุกเว็บช้า **อย่ารัน `docker compose up --build` บน server นั้น**
-ถ้า build หรือเทสต์ไม่ผ่านจะไม่แตะ server ถ้าเวอร์ชันใหม่เปิดไม่ขึ้นจะกลับไปใช้ image เดิมให้เอง `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
-หลัง deploy สำเร็จจะลบ image เก่าของเว็บนี้ และ build cache ที่ไม่ได้ใช้เกิน 7 วัน ไม่แตะ container, image และ volume ของเว็บอื่น
+เว็บไม่ดับระหว่าง deploy: เปิด app ตัวใหม่ข้างตัวเก่า ตรวจว่าใช้ได้ แล้วค่อยย้ายคนไป ถ้าตัวใหม่ใช้ไม่ได้ เว็บเดิมทำงานต่อ (ขั้นตอนอยู่ใน `scripts/zero-downtime.sh` ซึ่งใช้ร่วมกันหลายเว็บ ต้นฉบับอยู่ที่ `Jenkins_SCMC/zero-downtime/` ห้ามแก้สำเนาในโปรเจกต์นี้)
+ที่ยังดับไม่กี่วินาที: แก้ service `web` ใน `docker-compose.yml` ส่วนการแก้ `db` ต้องมีคนทำบน server เอง deploy จะเตือนใน Discord
+ถ้า build หรือเทสต์ไม่ผ่านจะไม่แตะ server `.env` และฐานข้อมูลอยู่บน server ไม่ผ่าน Jenkins
+หลัง deploy สำเร็จจะลบ image เก่าของเว็บนี้ และไฟล์ JS/CSS ของรุ่นที่เลิกใช้เกิน 7 วัน ไม่แตะ container, image และ volume ของเว็บอื่น
 Jenkins ส่งผลทุก build เป็น card เข้า Discord ด้วย credential `discord-webhook` (Secret text) กับสคริปต์ `discord/notify.php` ในโฟลเดอร์ home ของ Jenkins ซึ่งใช้ร่วมกันทุกเว็บ ถ้าส่งไม่ได้ deploy ยังทำงานตามปกติ
 
 ห้ามแก้ไฟล์ของโปรเจกต์บน server โดยตรง (deploy จะหยุดและแจ้งเตือน) ให้แก้ในเครื่องแล้ว push
@@ -97,7 +99,7 @@ chmod 600 ~/.ssh/authorized_keys
 - **ทั่วไป**: ชื่อผู้ใช้ + รหัสผ่านที่ตั้งในหน้าผู้ใช้ (เก็บแบบ hash)
 
 หน้าเว็บรับค่าใหม่ภายในราว 1–5 นาที (จอ signage ได้ค่าใหม่จาก `/api/air` ทุกรอบที่ดึงข้อมูล ไม่ต้องรีโหลด)
-การบันทึกทุกครั้งเขียนลง log ของ container (`docker logs scmc-aqi | grep '\[admin\]'`)
+การบันทึกทุกครั้งเขียนลง log ของ container (`docker compose logs app | grep '\[admin\]'` ในโฟลเดอร์ของโปรเจกต์ มีเฉพาะตั้งแต่ deploy ครั้งล่าสุด)
 
 ### ตั้งฐานข้อมูล
 
@@ -129,9 +131,9 @@ docker cp scmc-aqi-db-backup:/backups/<ชื่อไฟล์> .              
 กู้คืน (**ข้อมูลปัจจุบันจะถูกแทนด้วยข้อมูลในไฟล์**) หยุดเว็บก่อน แล้วค่อยเปิดกลับ:
 
 ```bash
-docker stop scmc-aqi
+docker compose stop app       # รันในโฟลเดอร์ของโปรเจกต์
 docker exec scmc-aqi-db-backup sh -c 'gunzip -c /backups/<ชื่อไฟล์> | psql "$DATABASE_URL" -q -1 -v ON_ERROR_STOP=1'
-docker start scmc-aqi
+docker compose start app
 ```
 
 **ใช้ PostgreSQL ที่มีอยู่แล้วแทน**: สร้าง database กับ user ให้แอป แล้วตั้ง `DATABASE_URL` ใน `.env`
