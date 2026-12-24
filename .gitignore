@@ -7,6 +7,8 @@ next-env.d.ts
 public/js
 release.tar.gz
 backups/
+# scripts/zero-downtime.sh เขียนบน server
+.deploy/
 .env
 .env.*
 !.env.example
