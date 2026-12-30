@@ -1,7 +1,9 @@
 // ใบรับรองของ Let's Encrypt ที่ air4thai.com ส่งมาไม่ครบ: เบราว์เซอร์/curl โหลดเองตาม AIA แต่ Node ไม่ทำ
 // ใช้เฉพาะตอนดึงข้อมูลจาก air4thai.com (ดู air4thaiFetch ใน lib/air-sources.ts) ฝังเป็นสตริงเพราะ Docker runner คัดลอกเฉพาะ .next/standalone
-// สายที่ใช้: air4thai.com -> YR1 -> Root YR (เซ็นรับรองโดย ISRG Root X1 ซึ่ง Node เชื่อถืออยู่แล้ว) จึงไม่ได้เพิ่ม root ใหม่
-// ตรวจแล้วว่าลายนิ้วมือตรงกับ https://letsencrypt.org/certs/gen-y/ (int-yr1.pem, root-yr-by-x1.pem)
+// สายที่ใช้: air4thai.com -> YR1 หรือ YR2 -> Root YR (เซ็นรับรองโดย ISRG Root X1 ซึ่ง Node เชื่อถืออยู่แล้ว) จึงไม่ได้เพิ่ม root ใหม่
+// ตรวจแล้วว่าลายนิ้วมือตรงกับ https://letsencrypt.org/certs/gen-y/ (int-yr1.pem, int-yr2.pem, root-yr-by-x1.pem)
+// Let's Encrypt สลับออกใบรับรอง RSA จาก YR1 และ YR2 ต่ออายุแต่ละครั้งได้ใบไหนก็ได้ จึงต้องมีทั้งคู่ (29 ธ.ค. 2026 Air4Thai เปลี่ยนจาก YR1 เป็น YR2
+// ตอนนั้นมีแค่ YR1 ทุกสถานีของ Air4Thai จึงดึงข้อมูลไม่ได้) ใบสำรอง YR3 ใช้เฉพาะตอนฉุกเฉิน ถ้าเปลี่ยนไปใช้จริงให้เพิ่มที่นี่
 
 // intermediate "YR1" หมดอายุ 2028-09-02
 // SHA-256: 13:94:96:34:D9:9C:D6:FD:6A:A8:0B:C0:34:FE:FA:CC:EB:19:69:FE:EF:98:65:86:71:3E:CD:BB:05:75:8D:3F
@@ -33,6 +35,39 @@ HOMcmZYQC0gtyR3SxfenIM/MxC3Ia2Ypab/kQ/CTnlIn2KQ5JUC6NYrGCbhFN9bp
 5lKJStEwCUnLpntcrXk5XVDCNv/5RyWpRThkGOV7GetKkQ0qAY8hCzWK6oqnAhDZ
 cjlYVdWfqOw3DIOX6EDNBgAqHarRVxyF9QZdOaXSyPJ0ueD2BYJEBgaCGQ8rAaU/
 Qc123V5LTXDZW4CcsPBDyhy4v+c8hClAyw/IkJlfBqxB9D+/wvIMHgECZ4ptP6o=
+-----END CERTIFICATE-----
+`;
+
+// intermediate "YR2" หมดอายุ 2028-09-02
+// SHA-256: 23:8B:85:A0:09:9C:65:B9:70:47:7D:57:24:F1:A1:D4:75:CE:50:58:CF:FE:4E:FA:87:33:89:9B:DB:86:3C:47
+export const LETSENCRYPT_YR2_PEM = `
+-----BEGIN CERTIFICATE-----
+MIIE2jCCAsKgAwIBAgIQTr0klH4k05SALYSlL9WzGTANBgkqhkiG9w0BAQsFADAu
+MQswCQYDVQQGEwJVUzENMAsGA1UEChMESVNSRzEQMA4GA1UEAxMHUm9vdCBZUjAe
+Fw0yNTA5MDMwMDAwMDBaFw0yODA5MDIyMzU5NTlaMDMxCzAJBgNVBAYTAlVTMRYw
+FAYDVQQKEw1MZXQncyBFbmNyeXB0MQwwCgYDVQQDEwNZUjIwggEiMA0GCSqGSIb3
+DQEBAQUAA4IBDwAwggEKAoIBAQDZ0LxwBppqh84luqMerV/eeL/fXQ7mLQQv1Lnp
+WKZbyvGpx6wh6AfnslAnF6ewTkcHA+gSOoBvm3Dfm06AuGiF+KRut4fAcowqnAQQ
+CW98+QPP/eOv/wug7Iyk4NkOxf2I6g2f55T6nJoOTLFcukeRq80JGQEYan+dPFr9
+OGUgQK2hGKgNkW87pappsOAuUJcroYhRt5uUis4qaZireiseu32gzDJNBAiKtsvd
+6HX4v25bpkRNcS/B/Gtc9kVbUpD+2PLPxdei3Tim55k4tfAEXwD2qyiPTxrTNq6l
+N+AMr5g2c1dNqkOTwjxeV6L5lpP1rGiYvLnRaPlOqyZRPW+5AgMBAAGjge4wgesw
+DgYDVR0PAQH/BAQDAgGGMBMGA1UdJQQMMAoGCCsGAQUFBwMBMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFEAVLSZ57TIgnt+ach3WMh+BDIEMMB8GA1UdIwQY
+MBaAFN7nW2DQIm1AKH0/DQH+pLVStFGUMDIGCCsGAQUFBwEBBCYwJDAiBggrBgEF
+BQcwAoYWaHR0cDovL3lyLmkubGVuY3Iub3JnLzATBgNVHSAEDDAKMAgGBmeBDAEC
+ATAnBgNVHR8EIDAeMBygGqAYhhZodHRwOi8veXIuYy5sZW5jci5vcmcvMA0GCSqG
+SIb3DQEBCwUAA4ICAQB0ZUQWZ9/Yn9COEpo+JfecMnB0h0vwDm/M66IqXqw3LoaL
+mx9lZvRTeDIS67PUeI3yCA2W6PKRD0/FE/G57lOmS+Xy5AaaL00ICGOqjNcCaMWW
+8o8nevHOd4i4lqgtznE/28QwlcdJyF8yBiWHpnyjhEpmNWJURgOCOg2xpwRMBCsj
+MScqYPtOhBeuYQvSwAEeTML2Ukh6uGuX4E14q65Ja8cdjF5bAldnP1eE4FBaAwsZ
+G2fOqqrKV03Y85Nw2btedP1AtliQuJZs/Jo/gXxXdc7LrH3McgnpnbTiAncX7yES
+hP6kzQejllqMCIt52HOjxDGWafS7Xw+DKwqmH+Eqy8dcbOuag/1AYlQoKNVK3F5q
+Hh6tEDiMqQcLIibGKteE6iHo4A/bIScbzrhXUYuism42ZYzmc48FMVIH3qy4L84E
+TdAH2gtxw0PAhvRVXp8HP7wfngpzsN/8xOTpeRSbM4+Qbc56G6+Bifmv6sk1ieQb
+NA3wJdl4DDUuQSV8hBgx6zoI1ZSGORprDFux7c6rhc77QZMSRrEgomBeklervEve
+86ylWmZ3WWHV6RLMi8xNvjd71r4EPIGgY7BZU/VPBkq+uA7Gb6mbJnFgV43uh3xy
+LRFgxIAphIukwTGSMZZR+AI+Qnp0BYTWovHXozOf3H8r6hozEoT02JHn0AeTfA==
 -----END CERTIFICATE-----
 `;
 
@@ -74,3 +109,6 @@ M71DMi+y1+TRSJVClEMwvA4yL++7q9XZx5r5wBRWB4kQTKH5qyoZnDw7iiuh1lID
 yDFx8r7i9vIJU5HS3moZLkYWAOilMaV9N56A9Bgb6dNcHkvg3NoaYA==
 -----END CERTIFICATE-----
 `;
+
+/** ใบทั้งหมดที่ต้องส่งให้ TLS ใน air4thaiFetch เพิ่มจากใบรับรองมาตรฐานของ Node */
+export const LETSENCRYPT_YR_CHAIN = [LETSENCRYPT_YR1_PEM, LETSENCRYPT_YR2_PEM, LETSENCRYPT_ROOT_YR_PEM];

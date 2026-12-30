@@ -3,7 +3,7 @@
 import https from 'node:https';
 import tls from 'node:tls';
 import type { AirData, AirPayload } from './air-server';
-import { LETSENCRYPT_ROOT_YR_PEM, LETSENCRYPT_YR1_PEM } from './certs/letsencrypt-yr';
+import { LETSENCRYPT_YR_CHAIN } from './certs/letsencrypt-yr';
 import { avgAtSeven, withHeldAvg } from './air-window';
 import type { SourceDetail } from './source-util';
 import { air4thaiStationId, isAir4Thai, isOpenAq, isWaqi } from './station-source';
@@ -113,7 +113,7 @@ export function adaptAir4ThaiHourly(json: unknown): AirPayload | null {
 const MAX_BODY = 1024 * 1024;
 
 /**
- * fetch สำหรับ air4thai.com: ใช้ใบรับรองมาตรฐานของ Node + ใบ intermediate (YR1 และ Root YR ที่ ISRG Root X1 เซ็นรับรอง) ที่เซิร์ฟเวอร์นั้นลืมส่ง
+ * fetch สำหรับ air4thai.com: ใช้ใบรับรองมาตรฐานของ Node + ใบ intermediate (YR1, YR2 และ Root YR ที่ ISRG Root X1 เซ็นรับรอง) ที่เซิร์ฟเวอร์นั้นลืมส่ง
  * (ยังตรวจใบรับรองและชื่อโฮสต์เต็มรูปแบบ ไม่ได้ปิดการตรวจ และไม่มีผลกับต้นทางอื่น)
  * รองรับเฉพาะส่วนที่ createAirService ใช้: init.signal และ Response ที่อ่าน text() ได้
  */
@@ -121,7 +121,7 @@ export function air4thaiFetch(input: string | URL, init?: { signal?: AbortSignal
   return new Promise((resolve, reject) => {
     const req = https.get(
       input,
-      { ca: [...tls.rootCertificates, LETSENCRYPT_YR1_PEM, LETSENCRYPT_ROOT_YR_PEM], headers: { accept: 'application/json' }, signal: init?.signal ?? undefined },
+      { ca: [...tls.rootCertificates, ...LETSENCRYPT_YR_CHAIN], headers: { accept: 'application/json' }, signal: init?.signal ?? undefined },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
