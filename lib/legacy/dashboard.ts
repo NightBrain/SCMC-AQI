@@ -683,6 +683,9 @@ export function startDashboard(): () => void {
   });
 
   on($('btn-refresh'), 'click', function () { manualRefresh(); });
+  // ปุ่มเดียวกันในแถบเมนูล่างจอของโทรศัพท์ (components/PhoneNav.tsx)
+  var phoneRefresh = $('btn-refresh-phone');
+  if (phoneRefresh) on(phoneRefresh, 'click', function () { manualRefresh(); });
   $qa('[data-metric]').forEach(function (card) {
       on(card, 'click', function () { selectMetric(card); });
       on(card, 'keydown', function (e) {

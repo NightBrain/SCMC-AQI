@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import PhoneNav from '@/components/PhoneNav';
 import { getAirSnapshot } from '@/lib/air-service';
 import { AOS_SRC, aosMark, type AosPage } from '@/lib/aos';
 import { sourceCredit } from '@/lib/air-sources';
@@ -30,11 +31,14 @@ export default async function StationMarkup({ markup, slug, aos }: { markup: str
   const withAos = html.replace('<script src="/js/', () => `<script>${aosMark(aos)}</script>\n    <script src="/js/`) + `<script src="${AOS_SRC}"></script>\n`;
   // สคริปต์ของหน้าแก้ DOM ภายในก่อน React hydrate เสร็จ จึงปิดการเทียบ innerHTML ตอน hydrate
   return (
-    <div
-      style={{ display: 'contents' }}
-      data-station={slug ?? ''}
-      suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: withAos }}
-    />
+    <>
+      <PhoneNav base={slug ? '/s/' + encodeURIComponent(slug) : ''} page={aos} />
+      <div
+        style={{ display: 'contents' }}
+        data-station={slug ?? ''}
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: withAos }}
+      />
+    </>
   );
 }

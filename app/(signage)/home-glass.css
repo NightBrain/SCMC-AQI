@@ -44,12 +44,18 @@ body::before {
 .main-card::before { display: none; }
 /* เส้นคั่นกลางการ์ด: เส้นบางสีจางแบบเส้นคั่นหน้ารายละเอียด */
 .divider { width: 1px; background: rgba(15, 23, 42, 0.12) !important; opacity: 1; }
+/* จอแนวตั้ง: เส้นคั่นเป็นแนวนอน (ถ้าไม่กำหนดความกว้างใหม่ จะเหลือเป็นจุดเดียวกลางการ์ด) */
+@media (max-aspect-ratio: 1/1) {
+  .divider { width: 70%; height: 1px; }
+}
 
 /* ---------- ตัวหนังสือบนพื้นอ่อน ---------- */
 .header-text { color: var(--tier-text); }
 /* สีขาวที่ signage.js ใส่ไว้ (สำหรับแถบสีเดิม) มองไม่เห็นบนพื้นอ่อน จึงใช้สีเข้มอมสีระดับแทน */
 #status-text-large { color: var(--tier-text) !important; text-shadow: none; }
 .footer-info { color: #475569 !important; }
+/* ที่มาของข้อมูล (สถานีของหน่วยงานอื่น): เดิมขาวสำหรับแถบสีเดิม บนพื้นอ่อนมองไม่เห็น */
+.data-source { color: #64748b; }
 /* โลโก้แหล่งข้อมูลหน้าชื่อสถานี: พื้นขาวรองโลโก้มีไว้สำหรับแถบสีเดิม บนพื้นอ่อนไม่ต้องมี */
 .footer-info .station-logo { background: none; padding: 0; border-radius: 0; }
 

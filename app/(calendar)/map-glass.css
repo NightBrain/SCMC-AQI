@@ -218,7 +218,7 @@
 /* ==========================================================
    รีดีไซน์หน้าแผนที่เฉพาะมือถือ (≤700px) แบบแอปแผนที่สมัยใหม่:
    - บน: แถบค้นหากระจกแถวเดียว + แถบคำอธิบายสี 1 บรรทัดกะทัดรัด (ซ่อนเมื่อเปิดชีต)
-   - ล่าง: แถบเมนูนำทางลอย (อยู่ในระยะนิ้วโป้ง) + ปุ่มตำแหน่งของฉัน (FAB) มุมขวาล่าง
+   - ล่าง: แถบเมนูกระจกของทุกหน้า (nav-glass.css) + ปุ่มตำแหน่งของฉัน (FAB) มุมขวาล่าง
    - รายการสถานี & การ์ดสถานี: Bottom Sheet ลื่นตา ไม่ชนแถบสีและเปิดพื้นที่แผนที่ด้านบนไว้ดูหมุดได้
    ========================================================== */
 @media (max-width: 700px) {
@@ -274,60 +274,13 @@
     pointer-events: none;
   }
 
-  /* แถบเมนูนำทางล่าง (Floating Bottom Dock): เหนือแถบ Google copyright พอดี อยู่ในระยะนิ้วโป้ง */
-  .map-glass .map-head .cal-actions {
-    position: fixed;
-    left: 0.65rem;
-    right: 0.65rem;
-    bottom: calc(1.75rem + env(safe-area-inset-bottom));
-    z-index: 1200;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem;
-    padding: 0.28rem;
-    border-radius: 999px;
-    background: var(--glass-bg);
-    transition: opacity 0.2s ease;
-  }
-  .map-glass .map-head .cal-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.36rem;
-    width: auto;
-    height: calc(2.5 * var(--top-nav-unit));
-    padding: 0 0.35rem;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text-1);
-    white-space: nowrap;
-  }
-  .map-glass .map-head .cal-btn:hover,
-  .map-glass .map-head .cal-btn:active {
-    background: rgba(15, 23, 42, 0.08);
-    color: var(--theme-text);
-    border-bottom-color: transparent;
-  }
-  .map-glass .map-head .cal-btn:hover i,
-  .map-glass .map-head .cal-btn:active i {
-    color: var(--theme-text);
-  }
-  .map-glass:has(.has-sel) .map-head .cal-actions,
-  .map-glass:has(.list-open) .map-head .cal-actions {
-    opacity: 0;
-    pointer-events: none;
-  }
-
   /* ปุ่มตำแหน่งของฉันแบบ FAB มุมขวาล่าง เหนือแถบเมนู */
   .map-glass .map-fab-locate {
     display: grid;
     place-items: center;
     position: fixed;
     right: 0.75rem;
-    bottom: calc(5.45rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--nav-room) + 11px);
     z-index: 1200;
     width: 2.9rem;
     height: 2.9rem;

@@ -138,7 +138,8 @@ export function attachStationCombo(o: ComboOptions): () => void {
     doc.removeEventListener('touchstart', onOutside, true);
     window.removeEventListener('resize', onResize);
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', place);
-    if (refocus) box.focus();
+    // ไม่ให้หน้าเลื่อน: หัวเว็บบนโทรศัพท์ตรึงอยู่บนจอ เบราว์เซอร์จะพยายามเลื่อนกลับไปหาตำแหน่งเดิมบนสุดของหน้า
+    if (refocus) box.focus({ preventScroll: true });
   }
 
   function onKey(e: KeyboardEvent) {

@@ -40,7 +40,8 @@
   .map-glass { --glass-bg: rgba(255, 255, 255, 0.96); }
 }
 
-/* Avoid large offscreen blur surfaces and continuous decorative animation on phones. */
+/* Avoid large offscreen blur surfaces and continuous decorative animation on phones.
+   The bottom navigation bar (nav-glass.css) keeps its blur: it is one small strip. */
 @media (max-width: 950px), (pointer: coarse) {
   body::before, .v3::before, .cal-glass::before {
     filter: none;
@@ -48,9 +49,9 @@
   }
 
   .main-card, .details-link, .aqi-modal-backdrop,
-  .v3 .v3-nav, .v3 .v3-aqi, .v3 .v3-right, .v3 .v3-weather,
-  .cal-glass .cal-btn, .cal-glass .cal-card, .cal-glass .cal-day,
-  .map-glass .map-head .cal-brand, .map-glass .map-head .cal-actions,
+  .v3 .v3-aqi, .v3 .v3-right, .v3 .v3-weather,
+  .cal-glass .cal-card, .cal-glass .cal-day,
+  .map-glass .map-head .cal-brand,
   .map-glass .map-fab-locate, .map-glass .map-legend, .map-glass .map-list,
   .map-glass .map-panel, .map-page .leaflet-control-attribution, .map-page .leaflet-bar a {
     -webkit-backdrop-filter: none !important;

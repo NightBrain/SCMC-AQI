@@ -58,7 +58,7 @@ export function setupModals(on: On): ModalController {
     document.documentElement.classList.remove('modal-open');
     if (openedBy) {
       openedBy.setAttribute('aria-expanded', 'false');
-      openedBy.focus();
+      openedBy.focus({ preventScroll: true }); // ปิดแล้วหน้าอยู่ที่เดิม แม้ปุ่มอยู่ชิดหัวเว็บหรือแถบล่างที่ตรึงไว้
       openedBy = null;
     }
   }

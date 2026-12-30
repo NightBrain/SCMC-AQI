@@ -567,39 +567,13 @@
     .v3 .weather-val-box > span + span { font-size: calc((1rem) / var(--tz, 1)) !important; }
 }
 
-/* ==========================================================
-   โทรศัพท์ (กว้างไม่เกิน 600px): ระยะขอบแคบลง เมนูเป็นปุ่มแคปซูลเท่ากัน
-   คำแนะนำเป็นรายการซ้าย-ขวา มลพิษ 3 + 2 เต็มแถว สภาพอากาศ 2 x 2 มีเส้นแบ่ง
-   ========================================================== */
-@media (max-width: 600px) {
-    .v3 { padding: 0.85rem 0.75rem 1.6rem; gap: 0.8rem; }
+/* เมนูย้ายไปอยู่ล่างจอ และหัวเว็บตรึงไว้บนจอ (nav-glass.css) */
+@media (max-width: 700px) {
+    /* html เป็นตัวเลื่อนหน้าอยู่แล้ว ถ้า body เป็นกล่องเลื่อนซ้อนอีกชั้น หัวเว็บจะตรึงไม่ติด (รวมตอนเปิด popup) */
+    body,
+    html.modal-open body { overflow: visible; }
 
-    /* หัวเว็บ: แถวเมนู = ปุ่มแคปซูลกว้างเท่ากัน + ปุ่มรีเฟรชวงกลม / แถวล่าง = เวลาอัปเดต */
-    .v3 header { gap: 0.75rem; }
-    .v3 .header-meta { gap: 0.45rem; }
-    .v3 .v3-nav {
-        flex: 1 1 0;
-        min-width: 0;
-        padding: 0.5rem 0.3rem;
-        border: 1px solid rgba(255, 255, 255, 0.85);
-        border-radius: 999px;
-        background: var(--glass-bg);
-        box-shadow: 0 0.3rem 0.8rem -0.4rem rgba(15, 23, 42, 0.2);
-        text-align: center;
-        font-size: calc((0.95rem) / var(--tz, 1));
-        line-height: 1.2;
-    }
-    .v3 .v3-nav:hover { border-bottom-color: rgba(255, 255, 255, 0.85); background: #fff; }
-    .v3 .v3-refresh {
-        flex: none;
-        width: 2.35rem;
-        height: 2.35rem;
-        margin: 0;
-        border: 1px solid rgba(255, 255, 255, 0.85);
-        background: var(--glass-bg);
-        box-shadow: 0 0.3rem 0.8rem -0.4rem rgba(15, 23, 42, 0.2);
-        font-size: calc((1rem) / var(--tz, 1));
-    }
+    /* เวลาอัปเดตเหลืออยู่บรรทัดเดียวใต้หัวเว็บ จัดกลาง */
     .v3 .live-chip {
         flex: 1 1 100%;
         margin: 0.1rem 0 0;
@@ -607,6 +581,16 @@
         font-size: calc((0.82rem) / var(--tz, 1));
         color: var(--text-3);
     }
+}
+
+/* ==========================================================
+   โทรศัพท์ (กว้างไม่เกิน 600px): ระยะขอบแคบลง
+   คำแนะนำเป็นรายการซ้าย-ขวา มลพิษ 3 + 2 เต็มแถว สภาพอากาศ 2 x 2 มีเส้นแบ่ง
+   ========================================================== */
+@media (max-width: 600px) {
+    .v3 { gap: 0.8rem; }
+
+    .v3 header { gap: 0.75rem; }
 
     /* การ์ด */
     .v3 .v3-main, .v3 .v3-board { gap: 0.8rem; }

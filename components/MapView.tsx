@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import PhoneNav from '@/components/PhoneNav';
 import StationMap from '@/components/StationMap';
 import { AOS_SRC, aosMark } from '@/lib/aos';
 import { findStation, getSiteConfig } from '@/lib/config/store';
@@ -46,6 +47,7 @@ export default async function MapView({ slug }: { slug?: string }) {
           </a>
         </div>
       </header>
+      <PhoneNav base={base} page="map" />
 
       <h2 className="map-sr">แผนที่สถานี</h2>
       <StationMap markers={onMap} noCoords={noCoords} focus={current?.slug} googleKey={googleKey} levels={cfg.levels.map((l) => ({ max: l.max }))} cards={levelCards(cfg)} />

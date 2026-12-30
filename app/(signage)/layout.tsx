@@ -7,7 +7,10 @@ import '../aqi-modal.css';
 import './signage.css';
 // ธีมให้เข้ากับหน้ารายละเอียด/ปฏิทิน/แผนที่ — ลบบรรทัดนี้เพื่อย้อนกลับ
 import './home-glass.css';
+// เลย์เอาต์ของโทรศัพท์ — ลบบรรทัดนี้เพื่อย้อนกลับเป็นเลย์เอาต์จอแนวตั้งเดิม
+import './home-phone.css';
 import '../public-ui.css';
+import '../nav-glass.css';
 import '../aos.css';
 
 const prompt = Prompt({

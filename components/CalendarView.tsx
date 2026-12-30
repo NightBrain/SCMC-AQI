@@ -3,6 +3,7 @@ import { getAirSnapshot } from '@/lib/air-service';
 import { getAqiLevelIndex } from '@/lib/aqi-levels';
 import { outlineFor } from '@/lib/color';
 import { sourceCredit } from '@/lib/air-sources';
+import PhoneNav from '@/components/PhoneNav';
 import StationCombo from '@/components/StationCombo';
 import { monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
 import type { DayStat } from '@/lib/history/daily';
@@ -94,6 +95,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
           </a>
         </div>
       </header>
+      <PhoneNav base={base} page="calendar" />
       {/* เลือกสถานีจาก dropdown: ไปที่ลิงก์ของสถานีนั้น (ES5 ธรรมดา ไม่ต้องรอ React) */}
       <script dangerouslySetInnerHTML={{ __html: "var s=document.getElementById('cal-station');if(s){s.onchange=function(){location.href=s.value;};}" }} />
       <noscript>

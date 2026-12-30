@@ -1,0 +1,148 @@
+/* ==========================================================
+   เลย์เอาต์หน้าแรกบนโทรศัพท์ (แนวตั้ง กว้างไม่เกิน 700px)
+   เดิมใช้เวที 100u x 160u ของจอแนวตั้งใน signage.css แล้วขยายช่องไฟให้เต็มจอ โทรศัพท์สูงกว่านั้นมาก (ราว 215u) จึงดูโล่ง
+   - บน: ชื่อหน้า / สถานี / เวลาของค่า
+   - การ์ดใหญ่: หน้าของระดับ ตัวเลข AQI ข้อความสถานะ และแถบสเกล อยู่ด้วยกัน
+   - การ์ดเล็กสองใบ: PM2.5 / อุณหภูมิ
+   - ล่างจอ: แถบเมนูกระจกแบบเดียวกับทุกหน้า (nav-glass.css) อยู่แทนปุ่มดูรายละเอียด เพราะในแถบมีลิงก์นั้นแล้ว
+   markup เดิมไม่เปลี่ยน: กล่องที่ห่อไว้สำหรับจอใหญ่ใช้ display: contents ชิ้นข้างในจึงเรียงบน grid ของหน้าได้ตรง ๆ
+   จอป้ายและแท็บเล็ตไม่โดน / ย้อนกลับ: ลบบรรทัด import './home-phone.css' ใน app/(signage)/layout.tsx
+   ========================================================== */
+@supports (display: contents) and (width: min(1px, 2px)) {
+  @media (max-width: 700px) and (max-aspect-ratio: 1/1) {
+    :root {
+      /* เวทีเหลือสูง 146u จากที่เหลือเหนือแถบเมนู จอที่เตี้ยกว่านั้นย่อทั้งหน้าลงให้พอดี */
+      --stage: calc(100 * var(--vh) - var(--nav-room));
+      --u: min(1vw, calc(var(--stage) / 146));
+      /* ความสูงที่เกินเวที: 0 เมื่อพอดีเวที, 1u เมื่อเหลืออีก 60u ใช้ขยายของในหน้าตามจอ แทนการเพิ่มช่องว่าง */
+      --tall: calc((var(--stage) - 146 * var(--u)) / 60);
+    }
+
+    .screen-container {
+      display: grid;
+      height: calc(100% - var(--nav-room));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows:
+        auto auto                                       /* 1 ชื่อหน้า, 2 สถานี */
+        calc(3 * var(--u) + 1.5 * var(--tall))
+        minmax(calc(3 * var(--u)), 1fr)                 /* 4 การ์ดใหญ่เริ่ม */
+        auto auto                                       /* 5 หน้า + ตัวเลข, 6 ข้อความสถานะ */
+        minmax(calc(1.5 * var(--u)), 0.5fr)
+        auto                                            /* 8 แถบสเกล */
+        minmax(calc(4 * var(--u)), 1fr)                 /* 9 การ์ดใหญ่จบ */
+        calc(3 * var(--u))
+        auto                                            /* 11 การ์ดเล็กสองใบ */
+        auto;                                           /* 12 ที่มาของข้อมูล (มีบางสถานี) */
+      column-gap: calc(3 * var(--u));
+      padding: calc(4 * var(--u) + 1.5 * var(--tall)) 12px calc(3 * var(--u)); /* ข้าง 12px = แนวเดียวกับแถบเมนู */
+    }
+    .main-card,
+    .aqi-section,
+    .temp-section { display: contents; }
+    .divider { display: none; }
+
+    /* แผ่นกระจกของการ์ดใหญ่ (กล่องเดิมไม่มีตัวตนแล้วใน display: contents) */
+    .screen-container::before {
+      content: '';
+      grid-area: 4 / 1 / 10 / 3;
+      border: 1px solid var(--glass-edge);
+      border-radius: calc(8 * var(--u));
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* ---------- บน ---------- */
+    .header-text {
+      position: static;
+      grid-area: 1 / 1 / 2 / 3;
+      width: auto;
+      padding: 0;
+      font-size: calc((8.4 * var(--u) + 1 * var(--tall)) / var(--tz, 1));
+      line-height: 1.25;
+    }
+    /* สองบรรทัด: โลโก้ + ชื่อสถานี / เวลาของค่า (ขนาด 0 ซ่อนเครื่องหมาย | ที่คั่นไว้สำหรับบรรทัดเดียว) */
+    .footer-info {
+      position: static;
+      grid-area: 2 / 1 / 3 / 3;
+      width: auto;
+      margin-top: calc(0.8 * var(--u));
+      padding: 0;
+      font-size: 0;
+      line-height: 1.4;
+    }
+    .footer-info > * { font-size: calc(3.8 * var(--u) / var(--tz, 1)); }
+    .footer-info #station-name { font-weight: 700; color: #334155; }
+    .footer-info #current-time {
+      display: block;
+      margin-top: calc(0.3 * var(--u));
+      font-size: calc(3.2 * var(--u) / var(--tz, 1));
+    }
+
+    /* ---------- การ์ดใหญ่ ---------- */
+    .aqi-row {
+      grid-area: 5 / 1 / 6 / 3;
+      flex-direction: column;
+    }
+    #status-icon {
+      width: calc(27 * var(--u) + 15 * var(--tall));
+      height: calc(27 * var(--u) + 15 * var(--tall));
+      margin: 0 0 calc(1 * var(--u) + 1.5 * var(--tall));
+    }
+    /* "AQI" อยู่ใต้ตัวเลข: ต่อท้ายแบบจอใหญ่ เลข 3 หลักจะดันออกนอกการ์ด */
+    .aqi-num {
+      flex-direction: column;
+      align-items: center;
+    }
+    #aqi-value {
+      font-size: calc((27 * var(--u) + 9 * var(--tall)) / var(--tz, 1));
+      line-height: 1;
+    }
+    .aqi-label {
+      margin: 0;
+      line-height: 1.15;
+    }
+    /* ความสูงตายตัว: lib/legacy/fit-status.ts ย่อ/แบ่งข้อความยาวให้พอดีกรอบนี้ */
+    #status-text-large {
+      position: relative;
+      top: auto;
+      grid-area: 6 / 1 / 7 / 3;
+      width: auto;
+      height: calc(12.5 * var(--u) + 3.5 * var(--tall));
+      margin-top: calc(0.8 * var(--u) + 1 * var(--tall));
+      padding: 0 calc(4 * var(--u));
+      font-size: calc(7.6 * var(--u) / var(--tz, 1));
+    }
+    .aqi-scale {
+      grid-area: 8 / 1 / 9 / 3;
+      justify-self: center;
+      width: calc(70 * var(--u));
+      margin: 0 calc(7 * var(--u)) 0 0;
+    }
+
+    /* ---------- การ์ดเล็กสองใบ ---------- */
+    .side-item,
+    .side-item + .side-item {
+      grid-area: 11 / 1 / 12 / 2;
+      justify-content: center;
+      height: calc(20 * var(--u) + 6 * var(--tall));
+      margin: 0;
+      border: 1px solid var(--glass-edge);
+      border-radius: calc(6 * var(--u));
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+    }
+    .side-item + .side-item { grid-column: 2 / 3; }
+    #pm25-value,
+    #temp-value { font-size: calc((9.6 * var(--u) + 0.6 * var(--tall)) / var(--tz, 1)); }
+
+    /* ---------- ที่มาของข้อมูล + แถบเมนู ---------- */
+    .data-source {
+      position: static;
+      grid-area: 12 / 1 / 13 / 3;
+      margin-top: calc(1.6 * var(--u));
+      font-size: calc(2.9 * var(--u) / var(--tz, 1));
+    }
+    .details-link { display: none; }
+    .phone-nav.on-home { display: flex; }
+  }
+}
