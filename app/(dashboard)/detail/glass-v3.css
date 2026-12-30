@@ -1,13 +1,13 @@
 /* ==========================================================
    ธีม glass morphism ของเลย์เอาต์ v3 (ทดลอง)
-   - พื้นหลังมีก้อนสีฟุ้ง ๆ (สีของระดับ AQI + ฟ้า + ม่วง) ให้กระจกมีอะไรให้เบลอ
+   - พื้นหลังเป็นสีของระดับ AQI สลับกับสีขาว ฟุ้งเข้าหากัน ให้กระจกมีอะไรให้เบลอ
    - การ์ดเป็นกระจกฝ้า: โปร่งแสง เบลอสิ่งที่อยู่ข้างหลัง ขอบสว่างบาง ๆ เงานุ่ม
    ทำงานเฉพาะใต้ .v3 / ย้อนกลับ: ลบบรรทัด import './detail/glass-v3.css' ใน app/(dashboard)/layout.tsx
    ========================================================== */
 
 .v3 {
     --hair: rgba(15, 23, 42, 0.08);
-    --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.4) 100%);
+    --glass-bg: rgba(255, 255, 255, 0.7);
     --glass-edge: rgba(255, 255, 255, 0.75);
     --glass-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -26,11 +26,13 @@
     z-index: -1;
     pointer-events: none;
     background:
-        radial-gradient(28% 34% at 12% 18%, color-mix(in srgb, var(--theme-color) 55%, transparent) 0%, transparent 100%),
-        radial-gradient(26% 32% at 88% 14%, rgba(56, 189, 248, 0.38) 0%, transparent 100%),
-        radial-gradient(30% 36% at 72% 88%, rgba(167, 139, 250, 0.34) 0%, transparent 100%),
-        radial-gradient(24% 30% at 30% 84%, color-mix(in srgb, var(--theme-color) 40%, transparent) 0%, transparent 100%);
-    filter: blur(2.5rem);
+        radial-gradient(34% 42% at 10% 14%, color-mix(in srgb, var(--theme-color) 75%, transparent) 0%, transparent 100%),
+        radial-gradient(32% 40% at 88% 12%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
+        radial-gradient(30% 40% at 24% 84%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
+        radial-gradient(38% 44% at 80% 86%, color-mix(in srgb, var(--theme-color) 65%, transparent) 0%, transparent 100%),
+        radial-gradient(34% 40% at 54% 42%, color-mix(in srgb, var(--theme-color) 38%, transparent) 0%, transparent 100%),
+        color-mix(in srgb, var(--theme-color) 24%, #fff);
+    filter: blur(2.5vmax); /* vmax ไม่ใช่ rem: ทุกหน้าได้พื้นหลังเดียวกัน */
     transition: background 0.8s ease;
 }
 

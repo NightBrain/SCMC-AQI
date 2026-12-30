@@ -1,6 +1,6 @@
 /* ==========================================================
    ธีม glass morphism ของหน้าปฏิทิน ให้หน้าตาเดียวกับหน้ารายละเอียด (glass-v3.css)
-   - พื้นหลังมีก้อนสีฟุ้ง ๆ ให้กระจกมีอะไรให้เบลอ
+   - พื้นหลังเป็นสีของระดับ AQI วันนี้ (--theme-color จาก CalendarView) สลับกับสีขาว
    - การ์ดเป็นกระจกฝ้า ขอบมนใหญ่ เงานุ่ม
    - เมนูหัวเว็บเป็นไอคอน หัวข้อไม่มีไอคอนนำหน้า
    ทำงานเฉพาะใต้ .cal-glass (หน้าปฏิทินเท่านั้น หน้าแผนที่ไม่โดน)
@@ -9,7 +9,7 @@
 
 .cal-glass {
   --hair: rgba(15, 23, 42, 0.08);
-  --glass-bg: linear-gradient(140deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.4) 100%);
+  --glass-bg: rgba(255, 255, 255, 0.7);
   --glass-edge: rgba(255, 255, 255, 0.75);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -28,11 +28,13 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(28% 34% at 12% 18%, rgba(146, 208, 80, 0.5) 0%, transparent 100%),
-    radial-gradient(26% 32% at 88% 14%, rgba(56, 189, 248, 0.38) 0%, transparent 100%),
-    radial-gradient(30% 36% at 72% 88%, rgba(167, 139, 250, 0.34) 0%, transparent 100%),
-    radial-gradient(24% 30% at 30% 84%, rgba(146, 208, 80, 0.36) 0%, transparent 100%);
-  filter: blur(2.5rem);
+    radial-gradient(34% 42% at 10% 14%, color-mix(in srgb, var(--theme-color) 75%, transparent) 0%, transparent 100%),
+    radial-gradient(32% 40% at 88% 12%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
+    radial-gradient(30% 40% at 24% 84%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
+    radial-gradient(38% 44% at 80% 86%, color-mix(in srgb, var(--theme-color) 65%, transparent) 0%, transparent 100%),
+    radial-gradient(34% 40% at 54% 42%, color-mix(in srgb, var(--theme-color) 38%, transparent) 0%, transparent 100%),
+    color-mix(in srgb, var(--theme-color) 24%, #fff);
+  filter: blur(2.5vmax); /* vmax ไม่ใช่ rem: ทุกหน้าได้พื้นหลังเดียวกัน */
 }
 
 /* ---------- หัวเว็บ: เมนูไอคอนแบบหน้ารายละเอียด ---------- */
@@ -302,7 +304,7 @@
     margin-top: 0.85rem;
     padding: 0.8rem 0.75rem;
     border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.7);
     border: 1px solid rgba(255, 255, 255, 0.85);
     box-shadow: none;
     -webkit-backdrop-filter: none;

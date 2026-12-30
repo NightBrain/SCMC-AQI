@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getAirSnapshot } from '@/lib/air-service';
+import { getAqiLevelIndex } from '@/lib/aqi-levels';
 import { outlineFor } from '@/lib/color';
 import { sourceCredit } from '@/lib/air-sources';
 import StationCombo from '@/components/StationCombo';
@@ -28,9 +29,14 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   const today = todayThai();
   const curMonth = today.slice(0, 7);
   // ช่องวันนี้ = ค่าที่หน้าแรกแสดงอยู่ตอนนี้ (ค่าเฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 ที่คงไว้ทั้งวัน) ไม่ใช่ค่าที่ยังสะสมไม่ครบในฐานข้อมูล
-  const days = month === curMonth ? withToday(data.days, today, await getAirSnapshot(station, 1000)) : data.days;
+  const snap = await getAirSnapshot(station, 1000);
+  const days = month === curMonth ? withToday(data.days, today, snap) : data.days;
   const levels = cfg.levels;
   const byDay = new Map(days.map((d) => [d.day, d]));
+  // พื้นหลังใช้สีของระดับวันนี้เหมือนหน้าแรก/หน้ารายละเอียด (ไม่มีค่าวันนี้ = สีเริ่มต้นใน calendar.css)
+  const nowAqi = parseFloat(String(snap?.aqi ?? byDay.get(today)?.aqi ?? ''));
+  const nowLevel = Number.isFinite(nowAqi) ? levels[getAqiLevelIndex(nowAqi, levels)] : null;
+  const theme = nowLevel ? { ['--theme-color' as string]: nowLevel.color, ['--theme-text' as string]: nowLevel.ink } : undefined;
   const metricKey = parseMetric(metricParam, CALENDAR_METRICS);
   const metric = metricOf(metricKey);
   const chips = availableMetrics(days, CALENDAR_METRICS);
@@ -60,7 +66,7 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   const credit = sourceCredit(station.sourceUrl);
 
   return (
-    <main className="cal-page cal-glass">
+    <main className="cal-page cal-glass" style={theme}>
       <header className="cal-head">
         <div className="cal-brand">
           <img className="cal-badge" src="/scmc-logo.png" alt="" width="44" height="44" />
