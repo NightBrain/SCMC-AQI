@@ -897,21 +897,24 @@ a.cal-cell.is-selected {
   font-weight: 800;
   color: var(--lv);
 }
-/* ตัวเลขค่าสีเหลือง: เส้นขอบสีน้ำตาลเหมือนหน้ารายละเอียด (ดู needsOutline) ตัวเลขเล็กในปฏิทินใช้ขอบบางลง */
+/* ตัวเลขค่า: เส้นขอบตามระดับเหมือนหน้ารายละเอียด (สีจาก outlineFor) ตัวเลขเล็กในปฏิทินใช้ขอบบางลง */
 .map-panel.num-outline .map-num b {
-  -webkit-text-stroke: 3.5px #6f4413;
+  -webkit-text-stroke: 3.5px var(--num-line);
   paint-order: stroke fill;
   letter-spacing: 0.05em;
   margin-right: -0.05em;
 }
-/* ไอคอนในแผงสถานี */
+/* ไอคอนในแผงสถานี: ขอบสีเดียวกับตัวเลข บางกว่าเพราะรูปเล็ก */
 .map-panel.num-outline .map-panel-head i,
 .map-panel.num-outline .map-advice-t i,
-.map-panel.num-outline .map-panel-links i,
+.map-panel.num-outline .map-panel-links i {
+  -webkit-text-stroke: 1.75px var(--num-line);
+  paint-order: stroke fill;
+}
 .cal-summary b.num-outline,
 .cal-day-val b.num-outline,
 .cal-mc-chip b.num-outline {
-  -webkit-text-stroke: 1.75px #6f4413;
+  -webkit-text-stroke: 1.75px var(--num-line);
   paint-order: stroke fill;
 }
 .cal-summary b.num-outline,

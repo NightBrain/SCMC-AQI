@@ -1162,7 +1162,7 @@
 
         /* กราฟมินิมอล: จุดรายชั่วโมงซ่อนไว้ (ยังชี้/แตะดูค่าได้) โชว์เฉพาะจุดล่าสุด */
         .c-dot { opacity: 0; transition: opacity 0.15s; }
-        .c-dot:hover, .c-dot:last-of-type { opacity: 1; }
+        .c-dot:hover, .c-dot:last-of-type, .c-dot.is-alone { opacity: 1; }
 
         /* กราฟ 24 ชม. อยู่กลางคอลัมน์ขวา */
         .trend-panel {
@@ -1627,38 +1627,38 @@ html:not(.theme-ready) *::after {
     transition: none !important;
 }
 
-/* เส้นขอบตัวเลข (มีเฉพาะตัวเลขสีเหลือง ดู needsOutline): สีน้ำตาลเส้นบาง
+/* เส้นขอบตัวเลขตามระดับ (สีจาก outlineFor ใน lib/color.ts): เส้นบาง
    (stroke 3.5px + paint-order: ครึ่งในถูกตัวอักษรทับ เหลือขอบนอก 1.75px) */
 .hero-nums.num-outline .hero-aqi-num,
 .stat-card.num-outline .stat-val,
 .weather-card.num-outline .weather-val-box > span:first-child,
 .info-modal.num-outline .info-hero-val {
-    -webkit-text-stroke: 3.5px #6f4413;
+    -webkit-text-stroke: 3.5px var(--num-line);
     paint-order: stroke fill;
 }
 .weather-val-box > span:first-child { color: var(--num, var(--cx)); }
+/* เว้นระยะเท่าการ์ดมลพิษ ให้ขอบของแต่ละตัวไม่ชนกัน */
+.weather-card.num-outline .weather-val-box > span:first-child { letter-spacing: 0.05em; margin-right: -0.05em; }
 .info-hero-val { color: var(--num, var(--mc)); }
 .info-modal.num-outline .info-hero-val { letter-spacing: 0.05em; }
 .info-modal.num-outline .info-hero-val small { -webkit-text-stroke: 0; letter-spacing: 0; }
 
-/* ไอคอนใช้สีตามเกณฑ์ตรง ๆ เหมือนตัวเลข (ข้อความข้าง ๆ ยังใช้สีเข้มของระดับ) สีเหลืองมีเส้นขอบบางกว่าตัวเลขเพราะรูปเล็ก */
-.act-icon-wrap i { color: var(--theme-color); }
+/* ไอคอนใช้สีตามเกณฑ์ตรง ๆ และเส้นขอบตามระดับเหมือนตัวเลข (ข้อความข้าง ๆ ยังใช้สีเข้มของระดับ) ขอบบางกว่าตัวเลขเพราะรูปเล็ก */
+.act-icon-wrap i { color: var(--theme-color); -webkit-text-stroke: 1.75px var(--theme-line, transparent); paint-order: stroke fill; }
 .info-fact-icon i { color: var(--num, var(--mc)); }
-html.theme-outline .act-icon-wrap i,
 .info-modal.num-outline .info-fact-icon i {
-    -webkit-text-stroke: 1.75px #6f4413;
+    -webkit-text-stroke: 1.75px var(--num-line);
     paint-order: stroke fill;
 }
-/* กล่องไอคอนหัว popup และปุ่ม i ของการ์ดที่เลือก: พื้นเหลือง ขอบและรูปสีน้ำตาล */
-.info-modal.num-outline .aqi-modal-icon {
-    background: var(--num);
-    color: #6f4413;
-    box-shadow: inset 0 0 0 1.25px #6f4413;
-}
+/* กล่องไอคอนหัว popup และปุ่ม i ของการ์ดที่เลือก: ขอบตามระดับ (พื้นเหลืองใช้รูปสีน้ำตาล สีขาวจะมองไม่เห็น) */
+.info-modal.num-outline .aqi-modal-icon { box-shadow: inset 0 0 0 1.25px var(--num-line); }
 .num-outline .card-info:hover,
 .num-outline .card-info[aria-expanded="true"],
-.num-outline.is-selected .card-info {
+.num-outline.is-selected .card-info { box-shadow: inset 0 0 0 1px var(--num-line); }
+.info-modal.is-light .aqi-modal-icon,
+.is-light .card-info:hover,
+.is-light .card-info[aria-expanded="true"],
+.is-light.is-selected .card-info {
     background: var(--num);
     color: #6f4413;
-    box-shadow: inset 0 0 0 1px #6f4413;
 }

@@ -10,7 +10,8 @@ import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
 import { isPreview, listenPreview } from './preview';
 import { setupStationPicker } from './station-picker';
 import { actionsInner, DEFAULT_TOPICS } from '../advice-topics';
-import { needsOutline } from '../color';
+import { isLightLevel, outlineFor } from '../color';
+import { chartSeries, segments } from '../chart-series';
 
 function $(id: string): HTMLElement {
   return document.getElementById(id) as HTMLElement;
@@ -98,10 +99,10 @@ export function startDashboard(): () => void {
       document.documentElement.style.setProperty('--theme-color', tier.color);
       document.documentElement.style.setProperty('--theme-text-light', tier.light);
       document.documentElement.style.setProperty('--theme-on', tier.onColor);
-      // ไอคอนใช้สีระดับตรง ๆ สีเหลืองมีเส้นขอบ (.theme-outline ใน detail.css)
-      document.documentElement.classList.toggle('theme-outline', needsOutline(tier.color));
-      // ตัวเลข AQI / PM2.5 เฉลี่ย ใช้สีระดับตรง ๆ (ชุดเดียวกับการ์ดค่ารายชั่วโมง) สีที่กลืนกับพื้นขาวมีเส้นขอบสีเข้มของระดับ
-      setNumColor($q('.hero-nums'), tier.color, tier.light);
+      // ไอคอนใช้สีระดับตรง ๆ มีเส้นขอบตามระดับ (--theme-line ใน detail.css)
+      document.documentElement.style.setProperty('--theme-line', outlineFor(tier.color));
+      // ตัวเลข AQI / PM2.5 เฉลี่ย ใช้สีระดับตรง ๆ (ชุดเดียวกับการ์ดค่ารายชั่วโมง) มีเส้นขอบตามระดับ
+      setNumColor($q('.hero-nums'), tier.color, outlineFor(tier.color));
       // ทาสีชุดแรกเสร็จแล้วค่อยเปิด transition (ก่อนหน้านี้ปิดไว้ ไม่ให้ตัวเลข/พื้นหลังค่อย ๆ เปลี่ยนจากสีฟ้าเริ่มต้นตอนเปิดหน้า)
       if (!document.documentElement.classList.contains('theme-ready')) {
           requestAnimationFrame(function () {
@@ -158,9 +159,11 @@ export function startDashboard(): () => void {
       var ws = (data.wind_speed !== undefined && data.wind_speed !== '-') ? data.wind_speed : data.ws;
       var wsNum = Number(ws);
       $('val-wind').innerText = isNaN(wsNum) ? '--' : wsNum.toFixed(2);
+      setFixedColor('wind_speed', !isNaN(wsNum));
 
       var press = Number(data.press || data.pressure);
       $('val-press').innerText = isNaN(press) ? '--' : String(Math.round(press));
+      setFixedColor('press', !isNaN(press));
 
       placeWeather(data);
       fitWeatherValues();
@@ -278,20 +281,31 @@ export function startDashboard(): () => void {
       if (!card) return;
       if (lv) {
           card.style.setProperty('--cx', lv.ink || lv.color);
-          setNumColor(card, lv.color, lv.ink || lv.color);
+          setNumColor(card, lv.color, outlineFor(lv.color, 0));
       } else {
           card.style.removeProperty('--cx');
           card.style.removeProperty('--num');
           card.classList.remove('num-outline');
+          card.classList.remove('is-light');
       }
   }
 
-  // สีตัวเลขตามระดับ: --num = สีระดับ, --num-line = เส้นขอบตัวหนังสือ (สีเข้มของระดับ) เฉพาะสีที่กลืนกับพื้นขาว
-  function setNumColor(el: HTMLElement | null, color: string, ink: string) {
+  // การ์ดที่สีไม่เปลี่ยนตามค่า (แรงลม / ความกดอากาศ): ตัวเลขใช้สีประจำการ์ดใน CSS เส้นขอบเป็นสีนั้นที่เข้มลง ไม่มีค่า = ไม่มีขอบ
+  function setFixedColor(metric: string, hasValue: boolean) {
+      var card = $q('.weather-grid [data-metric="' + metric + '"]');
+      if (!card) return;
+      if (!hasValue) return setCardColor(metric, null);
+      var cx = getComputedStyle(card).getPropertyValue('--cx').trim();
+      setNumColor(card, cx, outlineFor(cx, 0));
+  }
+
+  // สีตัวเลขตามระดับ: --num = สีระดับ, --num-line = สีเส้นขอบตัวเลข ('' = ไม่มีขอบ), .is-light = พื้นสีนี้ต้องใช้รูปสีเข้ม
+  function setNumColor(el: HTMLElement | null, color: string, line: string) {
       if (!el) return;
       el.style.setProperty('--num', color);
-      el.style.setProperty('--num-line', ink);
-      el.classList.toggle('num-outline', needsOutline(color));
+      el.style.setProperty('--num-line', line);
+      el.classList.toggle('num-outline', line !== '');
+      el.classList.toggle('is-light', isLightLevel(color));
   }
 
   function updateCard(key: PollutantType, val: unknown) {
@@ -308,7 +322,7 @@ export function startDashboard(): () => void {
           var lvl = st.level < 0 ? null : (lv ? lv[Math.min(st.level, lv.length - 1)] : TIERS[Math.min(st.level, TIERS.length - 1)]);
           var ink = lvl ? lvl.light : '#64748b';
           card.style.setProperty('--cx', ink);
-          setNumColor(card, lvl ? lvl.color : '#64748b', ink);
+          setNumColor(card, lvl ? lvl.color : '#64748b', lvl ? outlineFor(lvl.color) : '');
       }
       fitStatValues();
 
@@ -422,29 +436,16 @@ export function startDashboard(): () => void {
       var compact = w < 480;
       var padL = fs * (compact ? 2.9 : 4.6), padR = fs * (compact ? 1.2 : 1.6), padT = fs * 1.1, padB = fs * (compact ? 2 : 3.1);
 
-      var vals: number[] = [], times: string[] = [];
-      var daily = false;
-      // ชั่วโมงที่ไม่มีค่า ('-') ใช้ค่าก่อนหน้า ถ้าเป็นชั่วโมงแรกๆ ใช้ค่าจริงตัวแรกที่มี
-      var firstVal = 0;
-      for (var f = 0; f < h.length; f++) {
-          var fv = h[f][currentMetric];
-          if (fv !== '-' && fv !== undefined && fv !== null && !isNaN(Number(fv))) { firstVal = Number(fv); break; }
-      }
-      for (var i = 0; i < h.length; i++) {
-          var v = h[i][currentMetric];
-          var missing = v === '-' || v === undefined || v === null || isNaN(Number(v));
-          vals.push(missing ? (vals.length ? vals[vals.length - 1] : firstVal) : Number(v));
-          var parts = h[i].timestamp ? String(h[i].timestamp).split(' ') : [];
-          var t = parts[1];
-          // ข้อมูลรายวัน (ไม่มีเวลา, เช่น air4thai): ป้ายเป็น dd/mm
-          // ป้ายถูกใส่ลง SVG ผ่าน innerHTML: รับเฉพาะรูปแบบ HH:MM ไม่งั้นใช้ลำดับจุดแทน (กันข้อความแปลกปลอมจากต้นทาง)
-          if (!(t && /^\d\d:\d\d/.test(t)) && parts[0] && /^\d\d\/\d\d\/\d{4}$/.test(parts[0])) daily = true;
-          times.push(t && /^\d\d:\d\d/.test(t) ? t.slice(0, 5) : (parts[0] && /^\d\d\/\d\d\/\d{4}$/.test(parts[0]) ? parts[0].slice(0, 5) : i + ":00"));
-      }
+      // ชั่วโมงที่สถานีไม่ส่งค่า (v = null) เว้นว่างไว้ ไม่ลากเส้นผ่าน
+      var series = chartSeries(h, currentMetric);
+      var daily = series.daily;
+      var segs = segments(series.points);
+      var vals: number[] = [];
+      series.points.forEach(function (q) { if (q.v !== null) vals.push(q.v); });
 
       // ขอบบน/ล่างของแกน Y เว้นระยะตามช่วงข้อมูล (ไม่ปัดเป็นจำนวนเต็ม ค่าเล็กอย่าง CO 0.01-0.28 จึงยังเห็นเส้น)
-      var dataMin = Math.min.apply(null, vals);
-      var dataMax = Math.max.apply(null, vals);
+      var dataMin = vals.length ? Math.min.apply(null, vals) : 0;
+      var dataMax = vals.length ? Math.max.apply(null, vals) : 0;
       var span = dataMax - dataMin || Math.abs(dataMax) * 0.2 || 1;
       var min = dataMin - span * 0.12;
       var max = dataMax + span * 0.2;
@@ -452,18 +453,23 @@ export function startDashboard(): () => void {
       var labelDec = span < 1 ? 2 : (span < 10 ? 1 : 0);
 
       var plotH = hgt - padT - padB;
-      var step = (w - padL - padR) / Math.max(1, vals.length - 1);
-      var pts = [];
-      for (var j = 0; j < vals.length; j++) {
-          var x = padL + j * step;
-          var normY = (vals[j] - min) / (max - min);
-          pts.push({ x: x, y: padT + plotH - normY * plotH, v: vals[j], t: times[j] });
+      var step = (w - padL - padR) / Math.max(1, series.points.length - 1);
+      var pts: Array<{ x: number; y: number; v: number | null; t: string }> = [];
+      for (var j = 0; j < series.points.length; j++) {
+          var pv = series.points[j].v;
+          var normY = pv === null ? 0 : (pv - min) / (max - min);
+          pts.push({ x: padL + j * step, y: padT + plotH - normY * plotH, v: pv, t: series.points[j].t });
       }
 
       var baseY = padT + plotH;
-      var line = 'M ' + pts[0].x + ' ' + pts[0].y;
-      for (var k = 1; k < pts.length; k++) line += ' L ' + pts[k].x + ' ' + pts[k].y;
-      var area = line + ' L ' + pts[pts.length - 1].x + ' ' + baseY + ' L ' + pts[0].x + ' ' + baseY + ' Z';
+      // แต่ละช่วงที่มีค่าต่อเนื่องเป็นเส้นและพื้นใต้เส้นของตัวเอง
+      var line = '', area = '';
+      segs.forEach(function (sg) {
+          var d = 'M ' + pts[sg[0]].x + ' ' + pts[sg[0]].y;
+          for (var k = sg[0] + 1; k <= sg[1]; k++) d += ' L ' + pts[k].x + ' ' + pts[k].y;
+          line += d + ' ';
+          if (sg[1] > sg[0]) area += d + ' L ' + pts[sg[1]].x + ' ' + baseY + ' L ' + pts[sg[0]].x + ' ' + baseY + ' Z ';
+      });
 
       var rs = getComputedStyle(document.documentElement);
       var cGrid = rs.getPropertyValue('--chart-grid').trim() || 'rgba(255,255,255,0.08)';
@@ -476,11 +482,13 @@ export function startDashboard(): () => void {
           var gy = baseY - (g / 2) * plotH;
           var gv = (min + (g / 2) * (max - min)).toFixed(labelDec);
           svgHtml += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (w - padR) + '" y2="' + gy + '" stroke="' + cGrid + '" stroke-dasharray="3"/>';
-          svgHtml += '<text x="' + (padL - fs * 0.6) + '" y="' + (gy + fs * 0.35) + '" fill="' + cText + '" font-size="' + fs + '" text-anchor="end">' + gv + '</text>';
+          // ไม่มีค่าเลย: ไม่มีสเกลให้บอก
+          if (vals.length) svgHtml += '<text x="' + (padL - fs * 0.6) + '" y="' + (gy + fs * 0.35) + '" fill="' + cText + '" font-size="' + fs + '" text-anchor="end">' + gv + '</text>';
       }
 
-      svgHtml += '<path d="' + area + '" fill="url(#cg)"/>';
-      svgHtml += '<path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="' + Math.max(2, rem * 0.18) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      if (!vals.length) svgHtml += '<text x="' + (padL + (w - padL - padR) / 2) + '" y="' + (padT + plotH / 2 - fs * 0.5) + '" fill="' + cText + '" font-size="' + fs + '" text-anchor="middle">ไม่มีข้อมูลในช่วงนี้</text>';
+      if (area) svgHtml += '<path d="' + area + '" fill="url(#cg)"/>';
+      if (line) svgHtml += '<path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="' + Math.max(2, rem * 0.18) + '" stroke-linecap="round" stroke-linejoin="round"/>';
 
       // ป้ายเวลา: เว้นระยะไม่ให้ซ้อนกัน (ปกติทุก 4 จุด, จอแคบจะห่างขึ้น)
       var every = Math.max(4, Math.ceil((fs * 4.5) / step));
@@ -492,7 +500,10 @@ export function startDashboard(): () => void {
               lastLabelIdx = p;
               svgHtml += '<text x="' + pts[p].x + '" y="' + (baseY + fs * 1.45) + '" fill="' + cText + '" font-size="' + fs + '" text-anchor="middle">' + pts[p].t + '</text>';
           }
-          svgHtml += '<circle cx="' + pts[p].x + '" cy="' + pts[p].y + '" r="' + dotR + '" fill="' + cDot + '" stroke="' + col + '" stroke-width="2" class="c-dot" data-val="' + pts[p].v + '" data-time="' + pts[p].t + '" data-x="' + pts[p].x + '" data-y="' + pts[p].y + '" style="cursor:pointer"/>';
+          if (pts[p].v === null) continue;
+          // ค่าที่ก่อนและหลังไม่มีค่า ไม่มีเส้นให้เห็น จึงแสดงจุดไว้ตลอด
+          var alone = (p === 0 || pts[p - 1].v === null) && (isLast || pts[p + 1].v === null);
+          svgHtml += '<circle cx="' + pts[p].x + '" cy="' + pts[p].y + '" r="' + dotR + '" fill="' + cDot + '" stroke="' + col + '" stroke-width="2" class="c-dot' + (alone ? ' is-alone' : '') + '" data-val="' + pts[p].v + '" data-time="' + pts[p].t + '" data-x="' + pts[p].x + '" data-y="' + pts[p].y + '" style="cursor:pointer"/>';
       }
 
       // ชื่อแกน (ข้อความคงที่ของแอป ไม่ได้มาจากต้นทาง)
@@ -609,7 +620,9 @@ export function startDashboard(): () => void {
       // ตัวเลขค่าล่าสุดใช้สีเดียวกับตัวเลขบนการ์ด (สีตามเกณฑ์ตรง ๆ)
       var infoNum = infoCard ? infoCard.style.getPropertyValue('--num').trim() : '';
       metricModal.style.setProperty('--num', infoNum || infoColor || info.color);
-      metricModal.classList.toggle('num-outline', needsOutline(infoNum));
+      metricModal.style.setProperty('--num-line', infoCard ? infoCard.style.getPropertyValue('--num-line').trim() : '');
+      metricModal.classList.toggle('num-outline', !!infoCard && infoCard.classList.contains('num-outline'));
+      metricModal.classList.toggle('is-light', isLightLevel(infoNum));
       var svgIcon = key === 'pm25' ? $q('[data-metric="pm25"] .pm25-icon') : null;
       $('metric-modal-icon').innerHTML = svgIcon ? svgIcon.outerHTML : '<i class="fa-solid ' + info.icon + '"></i>';
       $('metric-modal-title').innerText = info.title;

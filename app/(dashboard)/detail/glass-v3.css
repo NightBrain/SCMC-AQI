@@ -47,7 +47,9 @@
 
 /* ช่องที่เลือก / ชี้: แสงขาวจาง ๆ แทนพื้นเทา ให้เข้ากับกระจก */
 .v3 .stat-card:hover,
-.v3 .weather-card:hover { background: rgba(255, 255, 255, 0.35); }
+.v3 .weather-card:hover,
+.v3 .stat-card.is-selected,
+.v3 .weather-card.is-selected { background: rgba(255, 255, 255, 0.35); }
 
 /* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: ใช้พื้นขาวทึบขึ้นแทน ตัวหนังสือยังอ่านง่าย */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

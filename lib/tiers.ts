@@ -1,6 +1,6 @@
 // ตรรกะบริสุทธิ์ของหน้า /detail
 import { AQI_LEVELS, levelsToConfig } from './aqi-levels';
-import { OUTLINE_COLOR, isVeryLight } from './color';
+import { isVeryLight, outlineFor } from './color';
 import { DEFAULT_TOPICS } from './advice-topics';
 import type { Advice, AdviceTopic, LevelConfig } from './config/types';
 
@@ -37,10 +37,10 @@ var FACES = [
     '<path d="M22 30 L34 38 M34 30 L22 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M46 30 L58 38 M58 30 L46 38" stroke="FEAT" stroke-width="4" stroke-linecap="round"/><path d="M26 56 Q40 46 54 56" stroke="FEAT" stroke-width="5" fill="none" stroke-linecap="round"/>'
 ];
 
-// หน้าตาของระดับ (index = LevelConfig.face): สีอ่อนมาก (เช่นเหลือง) ใช้ตา/ปากและขอบสีน้ำตาลเดียวกับขอบตัวเลข ให้มองเห็นบนพื้นขาว
+// หน้าตาของระดับ (index = LevelConfig.face): ขอบสีเดียวกับขอบตัวเลขของระดับ บนสีอ่อนมาก (เช่นเหลือง) ตา/ปากเป็นสีเดียวกับขอบ
 export function tierFace(index: number, color: string): string {
-    var light = isVeryLight(color);
-    return face(color, light ? OUTLINE_COLOR : '#fff', FACES[Math.min(Math.max(index, 0), FACES.length - 1)], light ? OUTLINE_COLOR : undefined);
+    var line = outlineFor(color);
+    return face(color, isVeryLight(color) ? line : '#fff', FACES[Math.min(Math.max(index, 0), FACES.length - 1)], line);
 }
 
 // คำแนะนำเริ่มต้น (กิจกรรมกลางแจ้ง / หน้ากาก / การระบายอากาศ) ของแต่ละระดับ

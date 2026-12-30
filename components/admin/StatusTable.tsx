@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo } from 'react';
-import { needsOutline } from '@/lib/color';
+import { outlineFor } from '@/lib/color';
 import type { LevelConfig } from '@/lib/config/types';
 import { EmptyRow, Pagination, TableToolbar, useTable, type FilterDef } from './table';
 
@@ -65,7 +65,7 @@ export default function StatusTable({ rows, levels }: { rows: StatusRow[]; level
                   <td>
                     {lv && r.aqi !== null ? (
                       <span className="aqi-now">
-                        <b className={needsOutline(lv.color) ? 'num-outline' : undefined} style={{ color: lv.color }}>{r.aqi}</b>
+                        <b className="num-outline" style={{ color: lv.color, ['--num-line' as string]: outlineFor(lv.color) }}>{r.aqi}</b>
                         <span className="level-pill" style={{ background: lv.color, color: lv.onColor }}>{lv.label}</span>
                       </span>
                     ) : (

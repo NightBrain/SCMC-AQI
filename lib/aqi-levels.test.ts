@@ -18,8 +18,8 @@ describe('getAqiLevelIndex', () => {
     expect(AQI_LEVELS.map((l) => l.max)).toEqual([25, 50, 100, 200, 300]);
     expect(AQI_LEVELS.map((l) => l.range)).toEqual(['0 - 25', '26 - 50', '51 - 100', '101 - 200', '201 ขึ้นไป']);
     expect(AQI_LEVELS.map((l) => l.label)).toEqual(['ดีมาก', 'ดี', 'ปานกลาง', 'เริ่มมีผลกระทบต่อสุขภาพ', 'มีผลกระทบต่อสุขภาพ']);
-    expect(AQI_LEVELS[0]).toMatchObject({ color: '#3BCCFF', type: 'happy' });
-    expect(AQI_LEVELS[4]).toMatchObject({ color: '#F04646', type: 'sad', textOnColor: 'white' });
+    expect(AQI_LEVELS[0]).toMatchObject({ color: '#3BCCFF', face: 0 });
+    expect(AQI_LEVELS[4]).toMatchObject({ color: '#F04646', face: 4, textOnColor: 'white' });
   });
 });
 

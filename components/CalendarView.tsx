@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getAirSnapshot } from '@/lib/air-service';
-import { needsOutline } from '@/lib/color';
+import { outlineFor } from '@/lib/color';
 import { sourceCredit } from '@/lib/air-sources';
 import StationCombo from '@/components/StationCombo';
 import { monthWeeks, parseMonth, shiftMonth, thaiMonthTitle, THAI_MONTHS, todayThai, MAX_MONTHS_BACK } from '@/lib/history/calendar';
@@ -246,13 +246,17 @@ export default async function CalendarView({ slug, month: monthParam, metric: me
   );
 }
 
-// ตัวเลขค่าใช้สีตามเกณฑ์ของค่านั้น สีเหลืองมีเส้นขอบ (.num-outline ใน calendar.css)
+// ตัวเลขค่าใช้สีและเส้นขอบตามระดับของค่านั้น (.num-outline ใน calendar.css)
 function numColor(m: Metric, v: number | null, ctx: PaintCtx): string {
   return (m.kind !== 'weather' && v !== null && paintFor(m, v, ctx)?.background) || '';
 }
 function numProps(m: Metric, v: number | null, ctx: PaintCtx, base = '') {
   const color = numColor(m, v, ctx);
-  return { className: (base + (needsOutline(color) ? ' num-outline' : '')).trim() || undefined, style: color ? { color } : undefined };
+  const line = outlineFor(color);
+  return {
+    className: (base + (line ? ' num-outline' : '')).trim() || undefined,
+    style: color ? { color, ['--num-line' as string]: line } : undefined,
+  };
 }
 
 // รายละเอียดของวันที่เลือก: ทุกค่าที่มีของวันนั้น (ลิงก์ธรรมดา ไม่ต้องใช้ JS)
@@ -321,7 +325,7 @@ for(i=0;i<chips.length;i++){S[chips[i].getAttribute('data-k')].on=chips[i].getAt
 function xOf(d){var w=D.w-D.l-D.r;return D.n>1?D.l+(d-1)/(D.n-1)*w:D.l+w/2;}
 function show(d){var k,v,el;
 for(i=0;i<chips.length;i++){k=chips[i].getAttribute('data-k');s=S[k];el=chips[i].querySelector('.cal-mc-v');
-v=d?s.vals[d-1]:null;el.textContent=d?(v===null?'–':v.toFixed(s.dec)):s.avg;el.style.color=s.cols[d||0].c;el.className='cal-mc-v'+(s.cols[d||0].o?' num-outline':'');
+v=d?s.vals[d-1]:null;el.textContent=d?(v===null?'–':v.toFixed(s.dec)):s.avg;el.style.color=s.cols[d||0].c;el.style.setProperty('--num-line',s.cols[d||0].o);el.className='cal-mc-v'+(s.cols[d||0].o?' num-outline':'');
 if(d&&s.on&&v!==null){s.dot.setAttribute('d','M'+xOf(d)+' '+(D.t+D.h-(v-s.lo)/((s.hi-s.lo)||1)*D.h)+'h0');s.dot.style.display='';}else{s.dot.style.display='none';}}
 when.textContent=d?d+' '+D.month:'ค่าเฉลี่ยทั้งเดือน';
 if(d){x.setAttribute('x1',xOf(d));x.setAttribute('x2',xOf(d));x.style.display='';}else{x.style.display='none';}}
@@ -355,13 +359,13 @@ function MultiChart({ charts, month, sel, ctx }: { charts: TrendChart[]; month: 
     n,
     sel,
     month: monthTitle,
-    series: charts.map((c) => ({ k: c.metric.key, dec: c.metric.dec, color: c.color, lo: c.lo, hi: c.hi, vals: c.values, avg: trendStats(c).avg, cols: [] as Array<{ c: string; o: boolean }> })),
+    series: charts.map((c) => ({ k: c.metric.key, dec: c.metric.dec, color: c.color, lo: c.lo, hi: c.hi, vals: c.values, avg: trendStats(c).avg, cols: [] as Array<{ c: string; o: string }> })),
   };
-  // สีของตัวเลขบนปุ่ม: ลำดับ 0 = ค่าเฉลี่ยทั้งเดือน, 1.. = วันที่ (o = ต้องมีเส้นขอบ)
+  // สีของตัวเลขบนปุ่ม: ลำดับ 0 = ค่าเฉลี่ยทั้งเดือน, 1.. = วันที่ (o = สีเส้นขอบ, '' = ไม่มีขอบ)
   data.series.forEach((s, i) => {
     s.cols = [charts[i].avg, ...charts[i].values].map((v) => {
       const c = numColor(charts[i].metric, v, ctx);
-      return { c, o: needsOutline(c) };
+      return { c, o: outlineFor(c) };
     });
   });
   const json = JSON.stringify(data).replace(/</g, '\\u003c');

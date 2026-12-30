@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { AQI_LEVELS } from './aqi-levels';
-import { isWhite } from './color';
+import { isWhite, outlineFor } from './color';
 import { humStatus, tempStatus, LIGHT_TEXT, TIERS, getCompass, getPollutantStatus, getTier, pm10Slot, allZeroSeries } from './tiers';
 
 describe('getTier', () => {
@@ -26,6 +26,8 @@ describe('getTier', () => {
       expect(t.text).toBe(AQI_LEVELS[i].text);
       expect(isWhite(t.onColor)).toBe(isWhite(AQI_LEVELS[i].textOnColor));
       expect(t.face).toContain('fill="' + AQI_LEVELS[i].color + '"');
+      expect(t.face).toContain('stroke="' + outlineFor(t.color) + '" stroke-width="2"');
+      expect(t.face).toContain('stroke="' + (t.color === '#FFFF00' ? '#c1bc00' : '#fff') + '" stroke-width="' + (i === 4 ? 4 : 5) + '"');
       expect(LIGHT_TEXT[t.color]).toBe(t.light);
     });
     expect(TIERS[0].advice.slice(0, 2)).toEqual(['ทำได้เต็มที่', 'ไม่ต้องใส่']);

@@ -43,7 +43,7 @@ describe('defaults', () => {
   test('official levels round-trip to the signage levels unchanged', () => {
     const back = levelsFromConfig(OFFICIAL_LEVELS);
     back.forEach((l, i) => {
-      expect(l).toMatchObject({ max: AQI_LEVELS[i].max, color: AQI_LEVELS[i].color, ink: AQI_LEVELS[i].ink, text: AQI_LEVELS[i].text, range: AQI_LEVELS[i].range, type: AQI_LEVELS[i].type });
+      expect(l).toMatchObject({ max: AQI_LEVELS[i].max, color: AQI_LEVELS[i].color, ink: AQI_LEVELS[i].ink, text: AQI_LEVELS[i].text, range: AQI_LEVELS[i].range, face: AQI_LEVELS[i].face });
     });
   });
   test('buildTiers with defaults equals TIERS', () => {

@@ -3,7 +3,9 @@
 import { fetchAir, isConfig, stationSlug } from '../air-client';
 import type { PublicConfig } from '../config/types';
 import { applyTextZoomCompensation } from './text-zoom';
-import { OUTLINE_COLOR, isVeryLight, isWhite, needsOutline } from '../color';
+import { fitStatus } from './fit-status';
+import { isVeryLight, isWhite, outlineFor } from '../color';
+import { tierFace } from '../tiers';
 import { avgNoteFor } from '../avg-note';
 import { setupAqiModal, setupModals, updateAqiModal } from './aqi-modal';
 import { isPreview, listenPreview } from './preview';
@@ -20,6 +22,8 @@ import {
 var CACHE_KEY = 'aqi-cache';
 // ค่า AQI ล่าสุดที่แสดงอยู่ ใช้เปิดกล่องเกณฑ์ AQI ที่ระดับปัจจุบัน
 var lastAqi = NaN;
+// ข้อความสถานะที่แสดงอยู่ ใช้จัดให้พอดีใหม่เมื่อขนาดจอเปลี่ยนหรือฟอนต์โหลดเสร็จ
+var statusText = '';
 // ระดับ AQI ที่ใช้อยู่: เริ่มจากค่าที่ bundle ไว้ แล้วแทนด้วยค่าจากหลังบ้านเมื่อ /api/air ส่ง config มา
 var LEVELS = AQI_LEVELS;
 var levelsKey = '';
@@ -93,21 +97,6 @@ function getThermometerIcon(color: string): string {
   );
 }
 
-function getAqiIcon(color: string, type: string): string {
-  var mouth = type === 'happy' ? 'M30 70 Q50 85 70 70' : 'M30 80 Q50 65 70 80';
-  // สีสว่างมาก: ตา/ปากและขอบใช้สีน้ำตาลเดียวกับขอบตัวเลข จึงมองเห็นบนการ์ดที่อมสีเดียวกัน
-  var light = isVeryLight(color);
-  var feat = light ? OUTLINE_COLOR : 'white';
-  var rim = light ? ' stroke="' + OUTLINE_COLOR + '" stroke-width="2" vector-effect="non-scaling-stroke"' : '';
-  return (
-    '<svg viewBox="0 0 100 100" style="width:100%; height:100%;"><circle cx="50" cy="50" r="48" fill="' +
-    color +
-    '"' + rim + ' /><circle cx="33" cy="40" r="6" fill="' + feat + '" /><circle cx="67" cy="40" r="6" fill="' + feat + '" /><path d="' +
-    mouth +
-    '" stroke="' + feat + '" stroke-width="6" fill="none" stroke-linecap="round" /></svg>'
-  );
-}
-
 function readCache(): Cached | null {
   try {
     var c = JSON.parse(localStorage.getItem(cacheKey()) as string);
@@ -176,11 +165,15 @@ function updateAqiMarker(aqi: number) {
 }
 
 // สีตัวเลขตามระดับ + เส้นขอบตัวหนังสือ (CSS .num-outline ใช้ --num-line)
-function paintNum(el: HTMLElement, color: string, ink: string) {
+function paintNum(el: HTMLElement, color: string, line: string) {
   el.style.color = color;
-  el.style.setProperty('--num-line', ink);
-  if (needsOutline(color)) el.classList.add('num-outline');
+  el.style.setProperty('--num-line', line);
+  if (line) el.classList.add('num-outline');
   else el.classList.remove('num-outline');
+}
+
+function refitStatus() {
+  if (statusText) fitStatus($('status-text-large'), statusText);
 }
 
 function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
@@ -189,7 +182,6 @@ function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   var level = LEVELS[getAqiLevelIndex(aqi, LEVELS)];
   var color = level.color;
   var text = level.text;
-  var type = level.type;
   var textOnColor = level.textOnColor;
   updateAqiMarker(aqi);
 
@@ -200,29 +192,31 @@ function renderUI(aqi: number, temp: number, ts: string, pm?: Pm) {
   var pmVal = $('pm25-value');
 
   aqiVal.innerText = String(aqi);
-  // ตัวเลขใช้สีระดับของ Air4Thai ตรง ๆ (ชุดเดียวกับหน้ารายละเอียด) สีที่กลืนกับพื้นขาวมีเส้นขอบตัวหนังสือสีเข้มของระดับ
-  paintNum(aqiVal, color, level.ink);
+  // ตัวเลขใช้สีระดับของ Air4Thai ตรง ๆ (ชุดเดียวกับหน้ารายละเอียด) มีเส้นขอบตามระดับ
+  paintNum(aqiVal, color, outlineFor(color));
   pmVal.innerText = pmText(pm);
-  paintNum(pmVal, color, level.ink);
+  paintNum(pmVal, color, outlineFor(color));
   // บรรทัดท้ายหน้า: ชื่อสถานี | คำอธิบายค่า (เฉลี่ยย้อนหลัง 24 ชม. ณ 07:00 / ค่าปัจจุบัน) แทนเวลาอัปเดตเดิม
   $('current-time').innerText = avgNoteFor(ts, pm && pm.pm25AvgAt, !!pm && pm.avgNone === true);
   tempVal.innerText = isNaN(temp) ? '--°C' : temp.toFixed(1) + '°C';
   var tempColor = getTempColor(temp);
-  tempVal.style.color = tempColor;
+  paintNum(tempVal, tempColor, isNaN(temp) ? '' : outlineFor(tempColor, 0));
 
   // ใช้ backgroundColor (ไม่ทับ background-image แสงกระจกใน CSS) และส่งสีระดับให้แสงพื้นหลังด้านบน
   $('bottom-bar').style.backgroundColor = color;
   document.documentElement.style.setProperty('--tier', color);
   document.documentElement.style.setProperty('--tier-ink', level.ink);
 
-  statusTxt.innerText = text;
+  statusText = text;
+  refitStatus();
   // พื้นสีอ่อน: ใช้สีเข้มอมสีระดับ (--tier-text ใน CSS) แทนดำล้วน ไม่ให้เด่นเกินการ์ด
   statusTxt.style.color = isWhite(textOnColor) ? '#fff' : 'var(--tier-text, ' + textOnColor + ')';
   // บรรทัดสถานี/เวลาอัปเดต: สีเดียวกับข้อความสถานะ (เดิมขาวตายตัว อ่านไม่ออกบนพื้นเหลือง/ฟ้า)
   var footer = document.querySelector('.footer-info') as HTMLElement | null;
   if (footer) footer.style.color = isWhite(textOnColor) ? '#fff' : 'var(--tier-text, ' + textOnColor + ')';
 
-  $('status-icon').innerHTML = getAqiIcon(color, type);
+  // หน้าตาชุดเดียวกับหน้ารายละเอียด ตามที่เลือกไว้ในหลังบ้าน
+  $('status-icon').innerHTML = tierFace(level.face, color);
   $('weather-icon-box').innerHTML = getThermometerIcon(tempColor);
   var labels = document.querySelectorAll('.aqi-label');
   for (var li = 0; li < labels.length; li++) (labels[li] as HTMLElement).style.color = level.ink;
@@ -292,6 +286,10 @@ export function startSignage(): () => void {
     show(r.aqi, r.temp, r.ts, r.pm);
     lastReal = r.ts || !isNaN(r.aqi) ? r : null;
   });
+  on(window, 'resize', refitStatus);
+  // ฟอนต์ Prompt มาทีหลังได้ (display: swap) ความกว้างข้อความจึงเปลี่ยน
+  var fonts = (document as unknown as { fonts?: EventTarget }).fonts;
+  if (fonts && 'addEventListener' in fonts) on(fonts, 'loadingdone', refitStatus);
   refresh();
   // โหลดหน้าใหม่ทุกชั่วโมงเพื่อรับโค้ดเวอร์ชันล่าสุด (?t= กันแคช)
   reloadTimer = setInterval(function () {
