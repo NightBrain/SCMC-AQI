@@ -1,19 +1,12 @@
 /* ==========================================================
    ธีม glass morphism ของเลย์เอาต์ v3 (ทดลอง)
-   - พื้นหลังเป็นสีของระดับ AQI สลับกับสีขาว ฟุ้งเข้าหากัน ให้กระจกมีอะไรให้เบลอ
-   - การ์ดเป็นกระจกฝ้า: โปร่งแสง เบลอสิ่งที่อยู่ข้างหลัง ขอบสว่างบาง ๆ เงานุ่ม
+   - พื้นหลังเป็นสีของระดับ AQI สลับกับสีขาว ฟุ้งเข้าหากัน
+   - การ์ดเป็นกระจกขุ่นสีขาว (สูตรอยู่ใน public-ui.css)
    ทำงานเฉพาะใต้ .v3 / ย้อนกลับ: ลบบรรทัด import './detail/glass-v3.css' ใน app/(dashboard)/layout.tsx
    ========================================================== */
 
 .v3 {
     --hair: rgba(15, 23, 42, 0.08);
-    --glass-bg: rgba(255, 255, 255, 0.7);
-    --glass-edge: rgba(255, 255, 255, 0.75);
-    --glass-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.25),
-        0 1.6rem 3.2rem -1.6rem rgba(15, 23, 42, 0.28),
-        0 0.2rem 0.6rem rgba(15, 23, 42, 0.04);
 }
 
 /* ก้อนสีพื้นหลัง: ตรึงกับหน้าจอ อยู่หลังการ์ด ไม่รับการคลิก
@@ -26,46 +19,59 @@
     z-index: -1;
     pointer-events: none;
     background:
-        radial-gradient(34% 42% at 10% 14%, color-mix(in srgb, var(--theme-color) 75%, transparent) 0%, transparent 100%),
+        radial-gradient(34% 42% at 10% 14%, color-mix(in srgb, var(--theme-color) 37.5%, transparent) 0%, transparent 100%),
         radial-gradient(32% 40% at 88% 12%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
         radial-gradient(30% 40% at 24% 84%, rgba(255, 255, 255, 0.95) 0%, transparent 100%),
-        radial-gradient(38% 44% at 80% 86%, color-mix(in srgb, var(--theme-color) 65%, transparent) 0%, transparent 100%),
-        radial-gradient(34% 40% at 54% 42%, color-mix(in srgb, var(--theme-color) 38%, transparent) 0%, transparent 100%),
-        color-mix(in srgb, var(--theme-color) 24%, #fff);
+        radial-gradient(38% 44% at 80% 86%, color-mix(in srgb, var(--theme-color) 32.5%, transparent) 0%, transparent 100%),
+        radial-gradient(34% 40% at 54% 42%, color-mix(in srgb, var(--theme-color) 19%, transparent) 0%, transparent 100%),
+        color-mix(in srgb, var(--theme-color) 12%, #fff);
     filter: blur(2.5vmax); /* vmax ไม่ใช่ rem: ทุกหน้าได้พื้นหลังเดียวกัน */
     transition: background 0.8s ease;
 }
 
-/* การ์ดกระจก */
+/* การ์ด */
 .v3 .v3-aqi,
 .v3 .v3-right,
 .v3 .v3-weather {
     background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(1.8rem) saturate(150%);
+    backdrop-filter: blur(1.8rem) saturate(150%);
     border: 1px solid var(--glass-edge);
     box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(1.4rem) saturate(170%);
-    backdrop-filter: blur(1.4rem) saturate(170%);
 }
 
-/* ช่องที่เลือก / ชี้: แสงขาวจาง ๆ แทนพื้นเทา ให้เข้ากับกระจก */
+/* ช่องที่เลือก / ชี้: ฟิล์มสีบาง ๆ ของค่านั้นทับบนกระจก มุมโค้ง ไม่มีเส้นขอบ (ผสมกับใส ไม่ใช่กับขาว ระดับเหลืองจึงยังพอเห็นบนกระจกที่อมเหลือง)
+   วาดด้วย ::after เพราะขอบของช่องเองคือเส้นคั่น ถ้าทำมุมโค้งที่ช่อง เส้นคั่นจะโค้งตามและตัวหนังสือจะชิดขอบ */
 .v3 .stat-card:hover,
 .v3 .weather-card:hover,
 .v3 .stat-card.is-selected,
-.v3 .weather-card.is-selected { background: rgba(255, 255, 255, 0.35); }
-
-/* เบราว์เซอร์ที่ไม่รองรับ backdrop-filter: ใช้พื้นขาวทึบขึ้นแทน ตัวหนังสือยังอ่านง่าย */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .v3 .v3-aqi,
-    .v3 .v3-right,
-    .v3 .v3-weather { background: rgba(255, 255, 255, 0.9); }
+.v3 .weather-card.is-selected { background: none; }
+.v3 .stat-card::after,
+.v3 .weather-card::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -0.65rem 0.45rem -0.6rem;
+    border-radius: 1.1rem;
+    background: color-mix(in srgb, var(--num, var(--cx)) 6%, transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
 }
+.v3 .weather-card::after { inset: -0.5rem 0.7rem -0.55rem; }
+.v3 .stat-card:hover::after,
+.v3 .weather-card:hover::after,
+.v3 .stat-card.is-selected::after,
+.v3 .weather-card.is-selected::after { opacity: 1; }
 
-/* มือถือ: เบลอน้อยลงเพื่อความลื่น */
+/* แท็บเล็ต: สองแถวชิดกันกว่าจอคอม กรอบของแถวบนกับแถวล่างต้องไม่ชนกัน */
 @media (max-width: 950px), (orientation: portrait) {
-    .v3 .v3-aqi,
-    .v3 .v3-right,
-    .v3 .v3-weather {
-        -webkit-backdrop-filter: blur(1rem) saturate(160%);
-        backdrop-filter: blur(1rem) saturate(160%);
-    }
+    .v3 .stat-card::after { inset: -0.5rem 0.3rem -0.5rem; }
+    .v3 .weather-card::after { inset: -0.45rem 0.4rem; }
+}
+/* โทรศัพท์: มีเส้นคั่นระหว่างแถว กรอบจึงอยู่ระหว่างเส้นคั่นพอดี (แถวแรก 3 ช่อง แถวสอง 2 ช่อง) */
+@media (max-width: 600px) {
+    .v3 .stat-card::after { inset: -0.4rem 0.15rem 0.35rem; border-radius: 0.9rem; }
+    .v3 .stat-card:nth-child(n+4)::after { inset: 0.35rem 0.15rem -0.4rem; }
+    .v3 .weather-card::after { inset: 0.3rem 0.25rem; border-radius: 0.9rem; }
 }

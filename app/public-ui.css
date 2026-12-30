@@ -20,6 +20,26 @@
   font-family: 'AQI Icons', 'Font Awesome 6 Free';
 }
 
+/* กระจกขุ่นสีขาวของทุกกล่อง (หน้าแรก / รายละเอียด / ปฏิทิน / แผนที่): ปรับความทึบและเงาที่นี่ที่เดียว
+   --glass-ink = สีเข้มของระดับ ใช้ย้อมขอบและเงา (เงาเทาบนพื้นสีจะดูหม่น) บนแผนที่ใช้สีเข้มกลาง ๆ
+   ความเบลอเขียนตรง ๆ ในแต่ละกล่อง เพราะ -webkit-backdrop-filter ของ Safari บางรุ่นอ่านค่าจากตัวแปรไม่ได้ */
+.v3, .cal-glass { --glass-ink: var(--theme-text); }
+.screen-container { --glass-ink: var(--tier-ink, #334155); }
+.map-glass { --glass-ink: #0f172a; }
+.screen-container, .v3, .cal-glass, .map-glass {
+  --glass-bg: rgba(255, 255, 255, 0.8);
+  --glass-edge: #fff;
+  --glass-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px color-mix(in srgb, var(--glass-ink) 9%, transparent),
+    0 1.4rem 2.8rem -1.6rem color-mix(in srgb, var(--glass-ink) 42%, transparent),
+    0 0.25rem 0.8rem -0.2rem color-mix(in srgb, var(--glass-ink) 12%, transparent);
+}
+/* เบราว์เซอร์ที่เบลอไม่ได้: กล่องบนแผนที่ทึบขึ้น ไม่ให้ชื่อถนนและหมุดลอดขึ้นมากวนตัวหนังสือ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .map-glass { --glass-bg: rgba(255, 255, 255, 0.96); }
+}
+
 /* Avoid large offscreen blur surfaces and continuous decorative animation on phones. */
 @media (max-width: 950px), (pointer: coarse) {
   body::before, .v3::before, .cal-glass::before {
@@ -37,10 +57,8 @@
     backdrop-filter: none !important;
   }
 
-  .map-glass .map-head .cal-brand, .map-glass .map-head .cal-actions,
-  .map-glass .map-legend, .map-glass .map-list, .map-glass .map-panel {
-    background: rgba(255, 255, 255, 0.96);
-  }
+  /* ไม่มีเบลอบนมือถือ: กล่องบนแผนที่จึงต้องทึบกว่าหน้าอื่น */
+  .map-glass { --glass-bg: rgba(255, 255, 255, 0.96); }
 }
 
 @media (max-width: 950px), (pointer: coarse), (prefers-reduced-motion: reduce) {

@@ -583,22 +583,20 @@
         padding: 0.5rem 0.3rem;
         border: 1px solid rgba(255, 255, 255, 0.85);
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.5);
+        background: var(--glass-bg);
         box-shadow: 0 0.3rem 0.8rem -0.4rem rgba(15, 23, 42, 0.2);
-        -webkit-backdrop-filter: blur(0.6rem);
-        backdrop-filter: blur(0.6rem);
         text-align: center;
         font-size: calc((0.95rem) / var(--tz, 1));
         line-height: 1.2;
     }
-    .v3 .v3-nav:hover { border-bottom-color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.75); }
+    .v3 .v3-nav:hover { border-bottom-color: rgba(255, 255, 255, 0.85); background: #fff; }
     .v3 .v3-refresh {
         flex: none;
         width: 2.35rem;
         height: 2.35rem;
         margin: 0;
         border: 1px solid rgba(255, 255, 255, 0.85);
-        background: rgba(255, 255, 255, 0.5);
+        background: var(--glass-bg);
         box-shadow: 0 0.3rem 0.8rem -0.4rem rgba(15, 23, 42, 0.2);
         font-size: calc((1rem) / var(--tz, 1));
     }
